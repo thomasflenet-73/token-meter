@@ -1,0 +1,200 @@
+import Charts
+import TokenMeterKit
+import SwiftUI
+
+/// Modèles (S-014): what each model cost over the period, in a table, and
+/// the cost of each family of models per day or week, stacked.
+struct ModelsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var hovered: Date?
+
+    var body: some View {
+        let usage = model.usage
+        Group {
+            if usage.loaded && usage.models.isEmpty {
+                ContentUnavailableView {
+                    Label("Aucun modèle", systemImage: SidebarItem.modeles.symbol)
+                } description: {
+                    Text("Aucune réponse de Claude \(UsageText.span(usage.period)). Choisissez une période plus longue.")
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: Space.lg) {
+                        header(usage)
+                            .gridProbe("header", area: "page")
+                        chart(usage)
+                            .gridProbe("chart", area: "page")
+                    }
+                    .padding(Space.margin)
+                    Divider()
+                    table
+                }
+                .gridArea("page", inset: 0)
+            }
+        }
+        .navigationTitle(SidebarItem.modeles.title)
+    }
+
+    private func header(_ usage: UsageModel) -> some View {
+        let totals = usage.periodTotals
+        let count = usage.models.count
+        return PageHeader(value: Formats.dollars(totals.cost), caption: UsageText.span(usage.period),
+                          detail: "\(Formats.integer(count)) modèle\(count > 1 ? "s" : "") · \(UsageText.detail(totals))") {
+            PeriodPicker()
+        }
+    }
+
+    // MARK: The table
+
+    private var table: some View {
+        @Bindable var usage = model.usage
+        return Table(usage.sortedModels, sortOrder: $usage.modelOrder) {
+            TableColumn("Modèle", value: \.name) { model in
+                HStack(spacing: Space.sm) {
+                    ModelSwatch(color: self.model.usage.color(of: model.id))
+                    Text(model.name).lineLimit(1)
+                }
+                .help(model.id)
+            }
+            .width(min: 112, ideal: 140)
+            TableColumn("Coût", value: \.cost) { model in
+                Text(UsageText.cost(model))
+                    .foregroundStyle(model.hasPrice ? .primary : .secondary)
+                    .monospacedDigit()
+            }
+            .width(min: 80, ideal: 96)
+            .alignment(.numeric)
+            TableColumn("Entrée", value: \.input) { model in
+                Text(Formats.tokenCount(model.input)).monospacedDigit()
+            }
+            .width(min: 56, ideal: 68)
+            .alignment(.numeric)
+            TableColumn("Sortie", value: \.output) { model in
+                Text(Formats.tokenCount(model.output)).monospacedDigit()
+            }
+            .width(min: 56, ideal: 68)
+            .alignment(.numeric)
+            TableColumn("Cache écrit", value: \.cacheWrite) { model in
+                Text(Formats.tokenCount(model.cacheWrite)).monospacedDigit()
+            }
+            .width(min: 72, ideal: 84)
+            .alignment(.numeric)
+            TableColumn("Cache lu", value: \.cacheRead) { model in
+                Text(Formats.tokenCount(model.cacheRead)).monospacedDigit()
+            }
+            .width(min: 64, ideal: 76)
+            .alignment(.numeric)
+            TableColumn("Réponses", value: \.responses) { model in
+                Text(Formats.integer(model.responses)).monospacedDigit()
+            }
+            .width(min: 64, ideal: 76)
+            .alignment(.numeric)
+            TableColumn("Part", value: \.shareSort) { model in
+                HStack(spacing: Space.sm) {
+                    ShareBar(fraction: model.share ?? 0, color: self.model.usage.color(of: model.id))
+                        .frame(width: 56)
+                        .opacity(model.share == nil ? 0 : 1)
+                    Text(UsageText.share(model))
+                        .monospacedDigit()
+                        .frame(width: 52, alignment: .trailing)
+                }
+            }
+            .width(min: 124, ideal: 132)
+            .alignment(.numeric)
+        }
+        .alternatingRowBackgrounds(.disabled)
+        .environment(\.defaultMinListRowHeight, ChartStyle.rowHeight)
+    }
+
+    // MARK: The stacked chart
+
+    /// One piece of a stacked bar: a model's cost on a day or a week.
+    private struct Piece: Identifiable {
+        var start: DayKey
+        var model: String
+        var name: String
+        /// Stack and legend order: the color slot, models with no slot after.
+        var order: Int
+        var cost: Double
+        var id: String { "\(start)|\(model)" }
+    }
+
+    private func pieces(_ usage: UsageModel) -> [Piece] {
+        usage.modelSeries
+            .filter { $0.totals.cost > 0 }
+            .map { point in
+                let id = point.model ?? ""
+                return Piece(start: point.start, model: id, name: ModelName.display(id),
+                             order: usage.modelSlots[id] ?? Int.max, cost: point.totals.cost)
+            }
+            .sorted { ($0.start, $0.order, $0.name) < ($1.start, $1.order, $1.name) }
+    }
+
+    private func chart(_ usage: UsageModel) -> some View {
+        let bucket = usage.period.bucket
+        let unit = ChartStyle.unit(bucket)
+        let domain = ChartStyle.domain(usage.chartRange, bucket: bucket)
+        let pieces = pieces(usage)
+        // Every model of the period, in stack order, with its total for VoiceOver.
+        var seen = Set<String>()
+        let legend = pieces.sorted { ($0.order, $0.name) < ($1.order, $1.name) }.filter { seen.insert($0.model).inserted }
+        let shown = hovered.map { ChartStyle.bucketStart(of: $0, bucket: bucket) }
+        return Card("\(UsageText.chartTitle(bucket)), par modèle") {
+            Chart {
+                ForEach(pieces) { piece in
+                    BarMark(x: .value("Jour", ChartStyle.date(piece.start), unit: unit, calendar: ChartStyle.calendar),
+                            y: .value("Coût", piece.cost), width: ChartStyle.barWidth)
+                        .foregroundStyle(by: .value("Modèle", piece.name))
+                        .opacity(shown == nil || shown == piece.start ? 1 : ChartStyle.dimmed)
+                }
+                if let shown {
+                    RuleMark(x: .value("Jour", ChartStyle.date(shown), unit: unit, calendar: ChartStyle.calendar))
+                        .foregroundStyle(.clear)
+                        .annotation(position: .top, spacing: 0,
+                                    overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
+                            bubble(pieces.filter { $0.start == shown }, start: shown, bucket: bucket, usage: usage)
+                        }
+                }
+            }
+            .chartForegroundStyleScale(domain: legend.map(\.name), range: legend.map { usage.color(of: $0.model) })
+            .chartLegend(position: .top, alignment: .leading, spacing: Space.md)
+            .chartXScale(domain: domain)
+            .chartXSelection(value: $hovered)
+            .chartXAxis {
+                AxisMarks(values: .automatic(desiredCount: 6)) { value in
+                    if let date = value.as(Date.self), ChartStyle.labelFits(date, in: domain) {
+                        AxisValueLabel { Text(ChartStyle.axisLabel(date)) }
+                    }
+                }
+            }
+            .chartYAxis {
+                AxisMarks(values: .automatic(desiredCount: 4)) { value in
+                    AxisGridLine(stroke: ChartStyle.gridLine)
+                    AxisValueLabel { if let dollars = value.as(Double.self) { Text(ChartStyle.axisDollars(dollars)) } }
+                }
+            }
+            .frame(height: ChartStyle.height)
+            .accessibilityLabel("\(UsageText.chartTitle(bucket)), par modèle")
+            .accessibilityValue(legend.map { model in
+                "\(model.name) \(Formats.dollars(pieces.filter { $0.model == model.model }.reduce(0) { $0 + $1.cost }))"
+            }.joined(separator: ", "))
+        }
+    }
+
+    private func bubble(_ pieces: [Piece], start: DayKey, bucket: Bucket, usage: UsageModel) -> some View {
+        let total = pieces.reduce(0) { $0 + $1.cost }
+        return ChartBubble {
+            Text(UsageText.bar(total > 0 ? Totals(responses: 1, cost: total) : nil, start: start, bucket: bucket))
+                .fontWeight(.semibold)
+            // Top of the bar first, like the stack.
+            ForEach(pieces.reversed()) { piece in
+                HStack(spacing: Space.sm) {
+                    ModelSwatch(color: usage.color(of: piece.model))
+                    Text(piece.name)
+                    Spacer(minLength: Space.md)
+                    Text(Formats.dollars(piece.cost))
+                }
+            }
+        }
+    }
+}

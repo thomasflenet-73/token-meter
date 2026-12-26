@@ -1,0 +1,156 @@
+import AppKit
+import TokenMeterKit
+import SwiftUI
+
+// Token Meter
+//   TokenMeter                      the app
+//   APP_STORE=<file> TokenMeter     use another database (tests, experiments)
+//   APP_LOGS=<dir> TokenMeter       read these logs instead of ~/.claude/projects (only with APP_STORE)
+//   APP_TODAY=2026-12-01 TokenMeter pretend today is this day (only with APP_STORE), for stable snapshots
+//   APP_SNAPSHOT=<dir> TokenMeter   save a PNG of every sidebar page and Settings tab in light and dark mode, then quit
+//   TokenMeter --fond               start without a window or Dock icon (the login agent, S-026; off until ticket 13)
+//   TokenMeter --selftest           run the self-test on a /tmp store and quit with 0 or 1 (tools/selftest.sh)
+//   APP_ACCENT=<id> TokenMeter      run with another accent from Theme.all (UI/Theme.swift)
+//   APP_GRID=1 TokenMeter           draw the 8 pt grid and the layout probes over the window
+
+@main
+struct TokenMeterApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @State private var model = AppModel()
+    /// View > Mesure does not follow an @Observable: the menu watches this mirror.
+    @ObservedObject private var measureMenu = MeasureMenuState.shared
+    /// View > Période, the same way.
+    @ObservedObject private var periodMenu = PeriodMenuState.shared
+
+    var body: some Scene {
+        Window("Token Meter", id: "main") {
+            ContentView()
+                .environment(model)
+                .themed()
+                .overlay { if GridOverlay.enabled { GridOverlay() } }
+                .frame(minWidth: 760, minHeight: 480)
+        }
+        .defaultSize(width: 1100, height: 720)
+        // Started at login by the launch agent (S-026): no window, only the widget's feed.
+        .defaultLaunchBehavior(Background.launchedHidden ? .suppressed : .automatic)
+        .windowToolbarStyle(.unified)
+        .commands {
+            SidebarCommands()
+            ToolbarCommands()
+            CommandGroup(replacing: .newItem) {}
+            CommandGroup(after: .sidebar) {
+                Menu("Mesure") {
+                    ForEach(Array(Measure.allCases.enumerated()), id: \.element) { index, measure in
+                        Toggle(measure.title, isOn: Binding(
+                            get: { measureMenu.measure == measure },
+                            set: { _ in model.activity.measure = measure }))
+                            .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [.command, .option])
+                    }
+                }
+                Menu("Période") {
+                    ForEach(Array(Period.allCases.enumerated()), id: \.element) { index, period in
+                        Toggle(period.title, isOn: Binding(
+                            get: { periodMenu.period == period },
+                            set: { _ in model.usage.period = period }))
+                            .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [.command, .control])
+                    }
+                }
+                // S-019: opens the Activité page on the detail of the case the keyboard is on (today at first), or closes it.
+                Button("Détail du jour") {
+                    model.sidebar = .activite
+                    model.activity.toggleDetail(model.activity.focusDay ?? DayKey(Store.today))
+                }
+                .keyboardShortcut("d", modifiers: .command)
+            }
+        }
+
+        Settings {
+            SettingsView()
+                .environment(model)
+                .themed()
+        }
+        .windowResizability(.contentSize)
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let center = NotificationCenter.default
+        center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
+            guard let window = note.object as? NSWindow else { return }
+            // Let the window finish closing before counting what is left.
+            Task { @MainActor in Background.windowClosed(window) }
+        }
+        center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { _ in
+            Task { @MainActor in Background.windowShown() }
+        }
+        // Test and snapshot runs (APP_STORE set) stay in the background: no Dock
+        // icon, and they never take the focus from someone working on this Mac.
+        // Started at login (S-026): no Dock icon until a window opens.
+        if Store.isOverridden || Background.launchedHidden {
+            NSApp.setActivationPolicy(.accessory)
+            return
+        }
+        // Started from a terminal, the process is not a foreground app yet.
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate()
+    }
+
+    /// S-025: closing the window keeps Token Meter running for the widget.
+    /// Without the widget (`Features`), closing the window quits.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { !Features.widgetAndLogin }
+
+    /// Opening Token Meter while it runs without a window (Finder, Spotlight,
+    /// Launchpad, Dock): SwiftUI opens the window again, and the Dock icon comes back.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        Background.windowShown()
+        return true
+    }
+
+    /// The self-test's result becomes the exit code, after a normal quit.
+    func applicationWillTerminate(_ notification: Notification) {
+        if SelfTest.requested { exit(SelfTest.exitCode) }
+    }
+}
+
+/// Where the data lives, and where the logs are read from.
+///   database: ~/Library/Application Support/Token Meter/TokenMeter.sqlite
+///   logs:     ~/.claude/projects, read only, never written
+enum Store {
+    private static let env = ProcessInfo.processInfo.environment
+
+    /// True when APP_STORE points somewhere else (tests, snapshots, self-test).
+    static var isOverridden: Bool {
+        !(env["APP_STORE"] ?? "").isEmpty
+    }
+
+    static var url: URL {
+        if let path = env["APP_STORE"], !path.isEmpty {
+            return URL(fileURLWithPath: path)
+        }
+        let dir = URL.applicationSupportDirectory.appending(path: "Token Meter", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appending(path: "TokenMeter.sqlite")
+    }
+
+    /// Claude Code's logs. APP_LOGS is honored only with a test store, so fake
+    /// logs never land in the real database.
+    static var logsFolder: URL {
+        if isOverridden, let path = env["APP_LOGS"], !path.isEmpty {
+            return URL(fileURLWithPath: path, isDirectory: true)
+        }
+        return URL.homeDirectory.appending(path: ".claude/projects", directoryHint: .isDirectory)
+    }
+
+    /// "Today" for the heatmap: APP_TODAY (yyyy-MM-dd, test store only), else now.
+    static var today: Date {
+        if isOverridden, let text = env["APP_TODAY"], !text.isEmpty {
+            let parser = DateFormatter()
+            parser.locale = Locale(identifier: "en_US_POSIX")
+            parser.timeZone = .current
+            parser.dateFormat = "yyyy-MM-dd HH:mm"
+            if let date = parser.date(from: text + " 18:00") { return date }
+        }
+        return .now
+    }
+}

@@ -1,0 +1,80 @@
+# Token Meter : règles de calcul et fonctionnement
+
+Ce qui est vrai de l'app aujourd'hui. Une règle change ici en même temps que dans le code (`Sources/TokenMeterKit/Contract.swift`). Pour l'instant, seul Claude Code est lu.
+
+## Ce qui est une réponse (S-001)
+
+- Seules les lignes `"type":"assistant"` avec un `message.usage` comptent. Les lignes dont `message.model` vaut `<synthetic>` ne comptent pas (messages fabriqués par Claude Code, sans appel). Une ligne illisible (JSON cassé) est ignorée sans erreur.
+- Clé : `"<message.id>|<requestId>"`. Si l'un des deux manque : `"line:<chemin du journal>#<position de la ligne en octets>"`, jamais fusionnée.
+- Le dédoublonnage est global, entre tous les journaux : une session reprise recopie des réponses d'une autre (vu sur de vrais journaux).
+- Fusion de deux lignes de même clé : on garde les tokens, le `stop_reason`, la vitesse, la géo et le modèle de la ligne préférée. Préférée : celle qui a un `stop_reason` ; si les deux en ont un ou aucune n'en a, celle qui a le plus de tokens en sortie ; à égalité, celle déjà gardée. L'horodatage est le plus ancien des deux. La session, le `cwd` et `isSubagent` restent ceux de la première ligne lue.
+- Session d'une réponse : le nom du journal sans `.jsonl` pour un journal principal ; le nom du dossier parent de `subagents/` pour un sous-agent (c'est l'identifiant de la session mère). Pas le champ `sessionId` de la ligne (une session reprise contient des lignes d'une autre session).
+- Projet d'une session : le premier `cwd` du journal principal. Le `cwd` change souvent en cours de session : on ne s'en sert pas réponse par réponse.
+- Journal : tout fichier `*.jsonl` sous le dossier des journaux, à la racine d'un dossier de projet (`<projet>/<session>.jsonl`) ou n'importe où sous `<projet>/<session>/subagents/`, sous-dossiers compris (Claude Code range les agents des workflows dans `subagents/workflows/<workflow>/`). Les autres fichiers (`.meta.json`, `.prefix.json`…) sont ignorés. Ces journaux de workflows portent des réponses que rien d'autre ne compte.
+- Une ligne finale sans retour à la ligne n'est pas lue : Claude Code est peut-être en train de l'écrire. Elle sera lue au passage suivant.
+- Une dernière ligne sans retour à la ligne n'est pas lue même si son JSON est complet. Quand `usage.cache_creation` (le détail 5 min / 1 h) manque, tout `cache_creation_input_tokens` compte en écriture 5 min. La session d'une réponse recopiée dans une session reprise dépend de l'ordre de lecture ; c'est accepté, car une reprise reste dans le même projet et aucun total n'en dépend. Une ligne sans horodatage lisible est ignorée.
+
+## Ce que vaut une réponse (S-002)
+
+Prix vérifiés le 2026-12-01 sur https://platform.claude.com/docs/en/about-claude/pricing, en dollars par million de tokens. **Il y manque Opus 5.6 et Sonnet 5.6** : leurs réponses sont au prix inconnu, jusqu'à la table des prix tenue à jour.
+
+| Modèle (id exact) | Entrée | Écriture cache 5 min | Écriture cache 1 h | Lecture cache | Sortie |
+| --- | --- | --- | --- | --- | --- |
+| `claude-opus-5-5` | 4 | 5 | 8 | 0,20 | 20 |
+| `claude-opus-5` | 5 | 6,25 | 10 | 0,50 | 25 |
+| `claude-opus-4-8` | 5 | 6,25 | 10 | 0,50 | 25 |
+| `claude-fable-5-2` | 8 | 10 | 16 | 0,20 | 40 |
+| `claude-fable-5-1` | 10 | 12,50 | 20 | 0,25 | 50 |
+| `claude-fable-5` | 10 | 12,50 | 20 | 1 | 50 |
+| `claude-sonnet-5-5` | 2 | 2,50 | 4 | 0,10 | 10 |
+| `claude-sonnet-5` | 2 | 2,50 | 4 | 0,20 | 10 |
+| `claude-haiku-5-5`, prompt de 100 000 tokens ou moins | 0,10 | 0,125 | 0,20 | 0,01 | 0,50 |
+| `claude-haiku-5-5`, prompt de plus de 100 000 tokens | 0,50 | 0,625 | 1 | 0,05 | 2,50 |
+| `claude-haiku-4-5-20251001` | 1 | 1,25 | 2 | 0,10 | 5 |
+
+- Coût = (entrée × prix entrée + écriture 5 min × prix 5 min + écriture 1 h × prix 1 h + lecture × prix lecture + sortie × prix sortie) / 1 000 000 + recherches web × 0,01 $.
+- Un id est cherché tel quel ; s'il est absent et finit par une date `-AAAAMMJJ`, on le cherche sans la date. Sinon : prix inconnu (`nil`), jamais 0 $.
+- Palier Haiku 5.5 : prompt = entrée + écritures de cache + lectures de cache (sortie exclue). Au-delà de 100 000, toute la réponse passe au tarif haut.
+- Mode rapide (`speed: "fast"`) sur `claude-opus-5-5`, `claude-opus-5` et `claude-fable-5-2` : tous les prix par token doublent (entrée, sortie et cache, car les multiplicateurs de cache s'appliquent sur le prix rapide). Sur un autre modèle, la vitesse ne change rien.
+- `inference_geo: "us"` : tous les prix par token × 1,1, sauf pour `claude-haiku-4-5-…`. Les recherches web ne changent pas.
+- Mode rapide et géo us ensemble : les deux multiplicateurs s'appliquent (× 2 × 1,1).
+- Une réponse au prix inconnu compte dans les réponses, les tokens et les recherches web, jamais dans le coût.
+- Le coût n'est jamais stocké : il se calcule au moment de la question, à partir des tokens bruts.
+
+## Formats (glossaire)
+
+Tout chiffre affiché passe par `Formats` (ne jamais comparer à une chaîne tapée à la main dans un test : appeler `Formats`). Espace insécable (U+00A0) avant `$` et avant l'unité, espace fine insécable (U+202F) entre les milliers comme en fr_FR, séparateur de milliers et virgule décimale du français (`1 234,56 $`). Tokens : chiffre exact jusqu'à 9 999 (`8 450 tokens`), puis `12,3 k tokens`, puis `1,2 M tokens` à partir d'un million. Réponses : `0 réponse`, `1 réponse`, `2 réponses`. Dates : `mardi 3 novembre 2026`, et `mardi 1er décembre 2026` pour le premier du mois, mois `janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc.`, jours `lun. mar. mer. jeu. ven. sam. dim.`.
+
+## Jour, fuseau et « aujourd'hui »
+
+Un jour est une `DayKey` dans le fuseau du Mac. Les snapshots et l'auto-test fixent le fuseau à Paris et aujourd'hui au 2026-12-01 (`tools/env.sh`).
+
+## Périodes, habitudes et pages
+
+- Vue d'ensemble en périodes glissantes : 24 dernières heures à la seconde (rechargées toutes les 5 minutes), 7 et 30 derniers jours. Ailleurs, une période finit aujourd'hui et le compte (« 12 mois » = 365 jours, comme la carte).
+- Un même choix de période (7 jours, 30 jours par défaut, 12 mois, Tout) pour Projets, Modèles et « Mes habitudes ». Il est sur la ligne de titre de ce qu'il change : sur Activité, il ne change pas la carte.
+- Graphiques : barres par jour jusqu'à 30 jours, par semaine (depuis lundi) au-delà.
+- Un id de modèle daté est rangé avec son modèle. La part d'un modèle est sa part du coût connu.
+- Le nombre de sessions d'un projet sur une période se lit entre la première et la dernière réponse de chaque session.
+- Heures : somme sur la période. Jours de la semaine : moyenne par jour actif. La nuit du passage à l'heure d'hiver, les deux « 2 h » vont dans la barre 2 h.
+- Série en cours : jours d'affilée jusqu'à aujourd'hui, ou jusqu'à hier quand aujourd'hui n'a pas encore de réponse. À égalité, la plus longue série est la plus récente. Les jours après aujourd'hui ne comptent pas.
+
+## Graphique de Modèles
+
+Un segment par modèle : pas de regroupement par famille. Les huit couleurs de la palette de référence du skill dataviz vont aux huit modèles qui ont le plus coûté depuis le début (rang sur tout l'historique, pour qu'une période ne repeigne jamais un modèle) ; les suivants sont gris mais gardent leur nom. Des nuances d'une même couleur par famille ont été essayées et écartées : trois versions d'Opus ne se distinguaient pas assez, surtout pour un œil daltonien.
+
+## Le widget et l'ouverture à la connexion (pas encore dans l'app)
+
+- Le code est gardé : la cible `TokenMeterWidget`, `WidgetFeed`, `WidgetCard`, `LoginItem` et la vie en fond (`Background.swift`). `build.sh` fabrique la cible du widget pour qu'elle continue de compiler, mais ne la met pas dans l'app.
+- `Features.widgetAndLogin` vaut `false` : pas de widget dans l'app, pas d'agent de connexion dans `Contents/Library/LaunchAgents`, pas d'onglet Général dans les Réglages, aucun fichier pour le widget, et fermer la fenêtre quitte l'app.
+- L'app est signée sans certificat, donc sans équipe Apple et sans groupe d'apps : le widget ne peut pas encore recevoir ses chiffres comme dans la version d'origine. Le ticket du widget décide comment.
+- Point d'entrée du widget : lié avec le `main` de Swift, il plante au chargement et la galerie l'ignore sans rien dire. Il faut `-e _NSExtensionMain` à l'édition des liens (`Package.swift`).
+
+## Défauts connus, acceptés
+
+- Un journal réécrit qui partage des réponses avec un autre peut en perdre.
+- Une base abîmée au milieu n'est pas réparée.
+- Le nombre de sessions d'un projet peut en compter une de trop si une réponse est datée après aujourd'hui. Les coûts, tokens et réponses ne sont pas touchés.
+- Mémoire et processeur sur 24 heures jamais mesurés.
+- Sans autorisation d'enregistrement d'écran, les captures rendent la barre latérale et le segment choisi en blanc : c'est la capture de secours, pas l'app. Pour ces zones, regarder l'app elle-même.
+- Avertissement AppKit « reentrant operation in its NSTableView delegate » pendant les captures, quand le détail d'un projet s'ouvre par programme.

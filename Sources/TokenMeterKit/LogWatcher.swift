@@ -1,0 +1,133 @@
+import CoreServices
+import Foundation
+import Synchronization
+
+/// What the watcher noticed since the engine last asked.
+struct WatchedChanges: Sendable, Equatable {
+    /// Paths under the logs folder, relative to it, that changed.
+    var paths: Set<String> = []
+    /// Something was lost or too big to list: look at everything.
+    var everything = false
+    var isEmpty: Bool { paths.isEmpty && !everything }
+}
+
+/// Watches the logs folder with FSEvents (per-file events, about half a
+/// second of latency so bursts arrive together). It does nothing else: no
+/// timer, nothing runs while the logs are quiet. Changes pile up until the
+/// engine takes them with `take()`; `wake` fires once per batch.
+final class LogWatcher: Sendable {
+    private let box: Box
+    private let streamHolder = Mutex<StreamRef?>(nil)
+    private let queue = DispatchQueue(label: "tokenmeter.logwatcher", qos: .utility)
+    /// Marks `queue`, so `stop()` knows whether it runs on it.
+    private static let queueKey = DispatchSpecificKey<Bool>()
+    /// One element per batch of changes.
+    let wake: AsyncStream<Void>
+
+    /// The FSEvents stream, touched only to start and stop it.
+    struct StreamRef: @unchecked Sendable { let ref: FSEventStreamRef }
+
+    final class Box: Sendable {
+        let pending = Mutex(WatchedChanges())
+        let realRoot: String
+        let continuation: AsyncStream<Void>.Continuation
+        init(realRoot: String, continuation: AsyncStream<Void>.Continuation) {
+            self.realRoot = realRoot
+            self.continuation = continuation
+        }
+    }
+
+    /// `root` is the logs folder. Returns nil when the stream cannot start.
+    init?(root: URL, latency: TimeInterval = 0.5) {
+        guard let real = Self.realPath(root.path) else { return nil }
+        let (stream, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        wake = stream
+        box = Box(realRoot: real, continuation: continuation)
+
+        queue.setSpecific(key: Self.queueKey, value: true)
+        // The stream keeps its own reference to the box: a change delivered
+        // while the watcher goes away must never reach freed memory (it did,
+        // about one test run in ten, signal 11).
+        var context = FSEventStreamContext(
+            version: 0, info: Unmanaged.passUnretained(box).toOpaque(),
+            retain: { info in
+                guard let info else { return nil }
+                _ = Unmanaged<Box>.fromOpaque(info).retain()
+                return info
+            },
+            release: { info in
+                guard let info else { return }
+                Unmanaged<Box>.fromOpaque(info).release()
+            },
+            copyDescription: nil)
+        let callback: FSEventStreamCallback = { _, info, count, paths, flags, _ in
+            guard let info else { return }
+            let box = Unmanaged<Box>.fromOpaque(info).takeUnretainedValue()
+            let list = unsafeBitCast(paths, to: CFArray.self) as? [String] ?? []
+            var changes = WatchedChanges()
+            let prefix = box.realRoot + "/"
+            for i in 0..<min(count, list.count) {
+                let lost = FSEventStreamEventFlags(kFSEventStreamEventFlagMustScanSubDirs
+                    | kFSEventStreamEventFlagUserDropped | kFSEventStreamEventFlagKernelDropped
+                    | kFSEventStreamEventFlagRootChanged)
+                if flags[i] & lost != 0 { changes.everything = true; continue }
+                let p = list[i]
+                if p == box.realRoot { changes.everything = true } else if p.hasPrefix(prefix) {
+                    changes.paths.insert(String(p.dropFirst(prefix.count)))
+                }
+            }
+            if !changes.isEmpty {
+                box.pending.withLock {
+                    $0.paths.formUnion(changes.paths)
+                    $0.everything = $0.everything || changes.everything
+                }
+                box.continuation.yield()
+            }
+        }
+        let flags = FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagUseCFTypes
+            | kFSEventStreamCreateFlagWatchRoot)
+        guard let ref = FSEventStreamCreate(
+            kCFAllocatorDefault, callback, &context, [real] as CFArray,
+            FSEventStreamEventId(kFSEventStreamEventIdSinceNow), latency, flags) else { return nil }
+        FSEventStreamSetDispatchQueue(ref, queue)
+        guard FSEventStreamStart(ref) else {
+            FSEventStreamInvalidate(ref)
+            FSEventStreamRelease(ref)
+            return nil
+        }
+        streamHolder.withLock { $0 = StreamRef(ref: ref) }
+    }
+
+    /// The changes since the last call.
+    func take() -> WatchedChanges {
+        box.pending.withLock { value in
+            defer { value = WatchedChanges() }
+            return value
+        }
+    }
+
+    func stop() {
+        let holder = streamHolder.withLock { holder -> StreamRef? in
+            defer { holder = nil }
+            return holder
+        }
+        guard let ref = holder?.ref else { return }
+        FSEventStreamStop(ref)
+        FSEventStreamInvalidate(ref)
+        // A delivery may still be running on the queue: let it end before the
+        // stream goes away. (On the queue itself, it is the one running.)
+        if DispatchQueue.getSpecific(key: Self.queueKey) == nil { queue.sync {} }
+        FSEventStreamRelease(ref)
+        box.continuation.finish()
+    }
+
+    deinit { stop() }
+
+    /// The path with every symbolic link resolved (FSEvents reports real
+    /// paths: `/private/var/...` for a folder in `/var/...`).
+    static func realPath(_ path: String) -> String? {
+        guard let p = realpath(path, nil) else { return nil }
+        defer { free(p) }
+        return String(cString: p)
+    }
+}

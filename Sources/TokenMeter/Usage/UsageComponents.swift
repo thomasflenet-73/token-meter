@@ -1,0 +1,176 @@
+import TokenMeterUI
+import Charts
+import TokenMeterKit
+import SwiftUI
+
+/// The period of Projets, Modèles and « Mes habitudes » (S-015): on the title
+/// line of what it changes, at the right, on the three pages.
+struct PeriodPicker: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var usage = model.usage
+        Picker("Période", selection: $usage.period) {
+            ForEach(Period.allCases, id: \.self) { period in
+                Text(period.title).tag(period)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+        .help("Choisir la période des projets, des modèles et des habitudes")
+        .accessibilityLabel("Période")
+    }
+}
+
+/// A project's name, and its parent folder in gray when another project has
+/// the same name (S-012).
+struct ProjectName: View {
+    let project: ProjectUsage
+
+    var body: some View {
+        HStack(spacing: Space.sm) {
+            Text(project.name)
+                .foregroundStyle(project.path == nil ? .secondary : .primary)
+            if let parent = project.parent {
+                Text(parent).foregroundStyle(.secondary)
+            }
+        }
+        .lineLimit(1)
+        .truncationMode(.middle)
+        .help(help)
+    }
+
+    private var help: String {
+        guard let path = project.path else { return "Réponses dont le projet n'est pas connu" }
+        return path
+    }
+}
+
+/// The color of each model in the charts, the table and a project's detail.
+/// One color per model (every model, not families): the eight
+/// hues of the dataviz reference palette, in its order, go to the eight
+/// models that cost the most since the beginning; any other model is gray.
+/// The rank is taken over all time, so changing the period never repaints a
+/// model. Validated with the dataviz palette checks (light on #ECECEC, dark on
+/// #262626): neighbors stay apart, color-blind eyes included. Four light
+/// colors sit under 3:1 on the window: the legend, the bubble and the table
+/// name every model.
+enum ModelColor {
+    static let slots: [Color] = [
+        Color(light: 0x2A78D6, dark: 0x3987E5),   // blue
+        Color(light: 0xEB6834, dark: 0xD95926),   // orange
+        Color(light: 0x1BAF7A, dark: 0x199E70),   // aqua
+        Color(light: 0xEDA100, dark: 0xC98500),   // yellow
+        Color(light: 0xE87BA4, dark: 0xD55181),   // magenta
+        Color(light: 0x008300, dark: 0x0CA30C),   // green
+        Color(light: 0x6250D6, dark: 0x9085E9),   // violet
+        Color(light: 0xE34948, dark: 0xE66767),   // red
+    ]
+    /// Models past the eighth, and models with no price.
+    static let other = Color(light: 0x8A8984, dark: 0x8F8E88)
+
+    /// The slot of every priced model, by cost over all time: 0 is the most expensive.
+    static func slots(_ allTime: [ModelUsage]) -> [String: Int] {
+        var result: [String: Int] = [:]
+        for (index, model) in allTime.filter(\.hasPrice).sorted(by: { $0.cost > $1.cost }).enumerated() {
+            result[model.id] = index
+        }
+        return result
+    }
+
+    static func color(slot: Int?) -> Color {
+        guard let slot, slots.indices.contains(slot) else { return other }
+        return slots[slot]
+    }
+}
+
+/// A small dot in a model's color, next to its name.
+struct ModelSwatch: View {
+    let color: Color
+
+    var body: some View {
+        Circle()
+            .fill(color)
+            .frame(width: ChartStyle.swatch, height: ChartStyle.swatch)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Sizes of the charts' marks (skill dataviz: thin marks, rounded data ends).
+enum ChartStyle {
+    static let barRadius: CGFloat = 4
+    static let swatch: CGFloat = 8
+    static let height: CGFloat = 180
+    static let smallHeight: CGFloat = 148
+    /// A bar fills most of its day or week: thin bars read as noise.
+    static let barWidth: MarkDimension = .ratio(0.8)
+    /// A table row, a little taller than the system's so the lines breathe.
+    static let rowHeight: CGFloat = 32
+    /// The horizontal lines behind the bars: hairlines, so the bars come first.
+    static let gridLine = StrokeStyle(lineWidth: 0.5)   // grid: ok a hairline, not a spacing
+    /// The other bars while one is under the mouse.
+    static let dimmed = 0.45
+
+    /// Weeks start on Monday in the charts, whatever the Mac's region says.
+    static let calendar: Calendar = {
+        var calendar = Calendar.current
+        calendar.firstWeekday = 2
+        return calendar
+    }()
+
+    /// Midnight at the start of a day, where its bar starts.
+    static func date(_ day: DayKey) -> Date {
+        calendar.startOfDay(for: day.date(calendar: calendar))
+    }
+
+    static func unit(_ bucket: Bucket) -> Calendar.Component { bucket == .day ? .day : .weekOfYear }
+
+    /// The x domain of a chart: from the first bar's start to the end of today's bar.
+    static func domain(_ range: ClosedRange<DayKey>, bucket: Bucket) -> ClosedRange<Date> {
+        let first = bucket.start(of: range.lowerBound), last = bucket.start(of: range.upperBound)
+        let end = calendar.date(byAdding: .day, value: bucket == .day ? 1 : 7, to: date(last))!
+        return date(first)...end
+    }
+
+    /// The bar a selected date falls in.
+    static func bucketStart(of date: Date, bucket: Bucket) -> DayKey {
+        bucket.start(of: DayKey(date, calendar: calendar))
+    }
+
+    /// False for a date too close to the right end of the chart: its label
+    /// would be cut to « … ». The grid line stays.
+    static func labelFits(_ date: Date, in domain: ClosedRange<Date>) -> Bool {
+        let span = domain.upperBound.timeIntervalSince(domain.lowerBound)
+        return domain.upperBound.timeIntervalSince(date) >= span * 0.08
+    }
+
+    /// "3 nov." under a bar.
+    static func axisLabel(_ date: Date) -> String {
+        let day = DayKey(date, calendar: calendar)
+        return "\(day.day == 1 ? "1er" : "\(day.day)")\u{00A0}\(Formats.monthShort(day.month))"
+    }
+
+    /// "5 $", "12 $" on the y axis; cents only when a step has some ("2,50 $").
+    static func axisDollars(_ value: Double) -> String {
+        let text = Formats.dollars(value)
+        return text.hasSuffix(",00\u{00A0}$") ? String(text.dropLast(5)) + "\u{00A0}$" : text
+    }
+}
+
+/// A floating label over a chart, for the bar under the mouse.
+struct ChartBubble<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xs) { content }
+            .font(.callout)
+            .monospacedDigit()
+            .fixedSize()
+            .padding(.horizontal, Space.md)
+            .padding(.vertical, Space.sm)
+            .background(Color(nsColor: .windowBackgroundColor), in: .rect(cornerRadius: Space.sm))
+            .overlay { RoundedRectangle(cornerRadius: Space.sm).strokeBorder(.separator) }
+            .shadow(radius: Space.sm, y: 2)
+    }
+}

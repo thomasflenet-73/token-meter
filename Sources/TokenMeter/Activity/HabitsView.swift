@@ -1,0 +1,114 @@
+import Charts
+import TokenMeterKit
+import SwiftUI
+
+/// « Mes habitudes », under the map: the busiest hours (S-016) and the
+/// busiest days of the week (S-017), over the period of Projets and Modèles,
+/// on the measure of the map.
+struct HabitsView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let usage = model.usage
+        let measure = model.activity.measure
+        VStack(alignment: .leading, spacing: Space.lg) {
+            SectionHeader(title: "Mes habitudes") { PeriodPicker() }
+            if usage.hasHabits {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: Space.gutter) { charts(usage, measure) }
+                    VStack(alignment: .leading, spacing: Space.gutter) { charts(usage, measure) }
+                }
+            } else {
+                Text("Aucune réponse \(UsageText.span(usage.period)). Choisissez une période plus longue.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func charts(_ usage: UsageModel, _ measure: Measure) -> some View {
+        HabitChart(
+            title: "Heures les plus actives",
+            subtitle: HabitText.hoursSubtitle(measure, usage.period),
+            bars: usage.hours.map { hour in
+                HabitChart.Bar(id: hour.hour, label: Formats.hour(hour.hour), value: hour.totals.value(measure),
+                               sentence: HabitText.hour(hour, measure))
+            },
+            axisLabels: stride(from: 0, to: 24, by: 3).map(Formats.hour),
+            measure: measure)
+        HabitChart(
+            title: "Jours les plus actifs",
+            subtitle: HabitText.weekdaysSubtitle(measure, usage.period),
+            bars: usage.weekdays.map { day in
+                HabitChart.Bar(id: day.weekday, label: Formats.weekdayShort(day.weekday), value: day.average(measure),
+                               sentence: HabitText.weekday(day, measure))
+            },
+            axisLabels: nil,
+            measure: measure)
+    }
+}
+
+/// One bar chart of « Mes habitudes », with the sentence of the bar under the mouse.
+private struct HabitChart: View {
+    struct Bar: Identifiable {
+        var id: Int
+        var label: String
+        var value: Double
+        /// What the bubble and VoiceOver say.
+        var sentence: String
+    }
+
+    let title: String
+    let subtitle: String
+    let bars: [Bar]
+    /// The labels under the x axis, nil for every bar.
+    let axisLabels: [String]?
+    let measure: Measure
+
+    @State private var hovered: String?
+
+    var body: some View {
+        Card(title, note: subtitle) {
+            Chart {
+                ForEach(bars) { bar in
+                    BarMark(x: .value("Moment", bar.label), y: .value("Valeur", bar.value), width: ChartStyle.barWidth)
+                        .foregroundStyle(Palette.accent.opacity(hovered == nil || hovered == bar.label ? 1 : ChartStyle.dimmed))
+                        .cornerRadius(ChartStyle.barRadius)
+                }
+                if let hovered, let bar = bars.first(where: { $0.label == hovered }) {
+                    RuleMark(x: .value("Moment", bar.label))
+                        .foregroundStyle(.clear)
+                        .annotation(position: .top, spacing: 0,
+                                    overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
+                            ChartBubble { Text(bar.sentence) }
+                        }
+                }
+            }
+            .chartXSelection(value: $hovered)
+            .chartXAxis {
+                AxisMarks(values: axisLabels ?? bars.map(\.label)) { _ in
+                    AxisValueLabel()
+                }
+            }
+            .chartYAxis {
+                AxisMarks(values: .automatic(desiredCount: 4)) { value in
+                    AxisGridLine(stroke: ChartStyle.gridLine)
+                    AxisValueLabel { if let number = value.as(Double.self) { Text(axisText(number)) } }
+                }
+            }
+            .frame(height: ChartStyle.smallHeight)
+            .accessibilityLabel("\(title), \(subtitle)")
+            .accessibilityValue(bars.filter { $0.value > 0 }.map(\.sentence).joined(separator: ", "))
+        }
+        .frame(minWidth: 320, maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// "5 $", "12,3 k", "40" on the y axis.
+    private func axisText(_ value: Double) -> String {
+        switch measure {
+        case .dollars: ChartStyle.axisDollars(value)
+        case .tokens: Formats.tokenCount(Int(value.rounded()))
+        case .responses: Formats.integer(Int(value.rounded()))
+        }
+    }
+}

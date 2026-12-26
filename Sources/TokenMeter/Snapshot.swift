@@ -1,0 +1,274 @@
+import AppKit
+import TokenMeterKit
+import TokenMeterUI
+import IOKit.pwr_mgt
+import SwiftUI
+
+/// Screenshot mode for agents.
+///   APP_STORE=/tmp/test.store APP_SNAPSHOT=/tmp/shots ~/Applications/Token Meter.app/Contents/MacOS/TokenMeter
+/// writes <page>-light.png and <page>-dark.png for every sidebar page, and
+/// settings-<tab>-light.png and settings-<tab>-dark.png for every Settings tab, then quits.
+/// Each PNG gets a <page>-<mode>-layout.json with the grid probes (tools/check-layout.swift).
+/// APP_SNAPSHOT_PAGES=all,starred limits the pages. Add "settings" to include Settings.
+/// Add APP_ACCENT=<id> to see the pages in another accent.
+enum Snapshot {
+    static func runIfRequested(model: AppModel, openSettings: OpenSettingsAction) {
+        let env = ProcessInfo.processInfo.environment
+        guard let dir = env["APP_SNAPSHOT"], !dir.isEmpty else { return }
+        // Snapshots never run against the real database.
+        guard Store.isOverridden else {
+            print("SNAPSHOT refused: set APP_STORE to a file in /tmp")
+            NSApp.terminate(nil)
+            return
+        }
+        let only = env["APP_SNAPSHOT_PAGES"].map { Set($0.split(separator: ",").map(String.init)) }
+        Task {
+            // A sleeping display gives screencapture nothing. Declaring user
+            // activity wakes it; the assertion keeps it on until the run quits.
+            var activity: IOPMAssertionID = 0
+            IOPMAssertionDeclareUserActivity("Snapshots" as CFString, kIOPMUserActiveLocal, &activity)
+            var awake: IOPMAssertionID = 0
+            IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
+                                        IOPMAssertionLevel(kIOPMAssertionLevelOn), "Snapshots" as CFString, &awake)
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            try? await Task.sleep(for: .seconds(1.5))
+            // The engine reads the fake logs first; the pictures show the map, not the banner.
+            await model.activity.waitForRead()
+            model.activity.dismissBanner()
+            try? await Task.sleep(for: .seconds(1))
+            ActivityModel.MeasureStore.reset()
+            model.activity.measure = .dollars
+            Preferences.PeriodChoice.reset()
+            model.usage.period = .standard
+            await model.usage.refreshNow()
+            for mode in ["light", "dark"] {
+                NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+                for page in SidebarItem.allCases where only?.contains(page.rawValue) ?? true {
+                    model.sidebar = page
+                    try? await Task.sleep(for: .seconds(0.8))
+                    capture(to: "\(dir)/\(page.rawValue)-\(mode).png")
+                }
+                if only?.contains("activite") ?? true {
+                    // The extras are pictures of the Activité page: go back to it first.
+                    model.sidebar = .activite
+                    try? await Task.sleep(for: .seconds(0.8))
+                    await activityExtras(model.activity, dir: dir, mode: mode)
+                }
+                if only?.contains("projets") ?? true { await projectExtras(model, dir: dir, mode: mode) }
+                if only?.contains("modeles") ?? true { await modelExtras(model, dir: dir, mode: mode) }
+            }
+            if only == nil || only?.contains("settings") == true {
+                let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
+                openSettings()
+                try? await Task.sleep(for: .seconds(1))
+                for mode in ["light", "dark"] {
+                    NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+                    for tab in SettingsTab.shown {
+                        model.settingsTab = tab
+                        try? await Task.sleep(for: .seconds(0.8))
+                        let settings = NSApp.windows.first { $0.isVisible && $0 !== main && !$0.isSheet }
+                        capture(to: "\(dir)/settings-\(tab.rawValue)-\(mode).png", window: settings)
+                    }
+                }
+            }
+            if Features.widgetAndLogin, only == nil || only?.contains("widget") == true { widgetShots(model.widget, dir: dir) }
+            ActivityModel.MeasureStore.reset()
+            Preferences.PeriodChoice.reset()
+            Preferences.Page.reset()
+            print("SNAPSHOT done \(dir)")
+            // An open sheet refuses terminate, and the run would wait forever.
+            for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
+            NSApp.terminate(nil)
+        }
+    }
+
+    /// Projets with a project's detail open (S-013), over 30 days then 12 months.
+    private static func projectExtras(_ model: AppModel, dir: String, mode: String) async {
+        func settle() async { try? await Task.sleep(for: .seconds(1)) }
+        model.sidebar = .projets
+        model.usage.selectedProject = model.usage.projects.first?.id
+        await settle()
+        capture(to: "\(dir)/projets-detail-\(mode).png")
+        model.usage.period = .months12
+        await settle()
+        capture(to: "\(dir)/projets-12m-\(mode).png")
+        model.usage.selectedProject = nil
+        model.usage.period = .standard
+        await settle()
+    }
+
+    /// Modèles over 12 months (bars per week) and over 7 days.
+    private static func modelExtras(_ model: AppModel, dir: String, mode: String) async {
+        func settle() async { try? await Task.sleep(for: .seconds(1)) }
+        model.sidebar = .modeles
+        model.usage.period = .months12
+        await settle()
+        capture(to: "\(dir)/modeles-12m-\(mode).png")
+        model.usage.period = .days7
+        await settle()
+        capture(to: "\(dir)/modeles-7j-\(mode).png")
+        model.usage.period = .standard
+        await settle()
+    }
+
+    /// The Activité page in its other states: another measure, the bubble on
+    /// a case, the detail of a day, the reading banner (stories S-003, S-005, S-006, S-019).
+    private static func activityExtras(_ activity: ActivityModel, dir: String, mode: String) async {
+        func settle() async { try? await Task.sleep(for: .seconds(0.8)) }
+        await activity.refreshNow()
+        activity.measure = .tokens
+        await settle()
+        capture(to: "\(dir)/activite-tokens-\(mode).png")
+        activity.measure = .responses
+        await settle()
+        capture(to: "\(dir)/activite-reponses-\(mode).png")
+        activity.measure = .dollars
+        // Bubble on an active day with a dark case, then on a day with unknown prices.
+        let layout = activity.data.layout
+        let strong = layout.days.last { (activity.data.level(of: $0) ?? 0) >= 3 && layout.place(of: $0)?.column ?? 0 < 51 }
+        activity.hoverDay = strong
+        await settle()
+        capture(to: "\(dir)/activite-bulle-\(mode).png")
+        // A Monday of the second to last column: the bubble goes below its case.
+        activity.hoverDay = (0...51).reversed().compactMap { layout.day(column: $0, row: 0) }.first { (activity.data.level(of: $0) ?? 0) >= 1 }
+        await settle()
+        capture(to: "\(dir)/activite-bulle-haut-\(mode).png")
+        activity.hoverDay = layout.days.last { activity.usage[$0]?.unknownPriceResponses ?? 0 > 0 && activity.usage[$0]?.cost ?? 0 > 0 }
+        await settle()
+        capture(to: "\(dir)/activite-bulle-inconnu-\(mode).png")
+        activity.hoverDay = layout.days.last { activity.data.level(of: $0) == 0 && layout.isInWindow($0) }
+        await settle()
+        capture(to: "\(dir)/activite-bulle-vide-\(mode).png")
+        activity.hoverDay = nil
+        // S-019: the detail of a day that has a model with no price, then of an empty day.
+        if let day = layout.days.last(where: { activity.usage[$0]?.unknownPriceResponses ?? 0 > 0 && activity.usage[$0]?.cost ?? 0 > 0 }) {
+            activity.toggleDetail(day)
+            await settle()
+            capture(to: "\(dir)/activite-jour-\(mode).png")
+        }
+        if let empty = layout.days.last(where: { activity.data.level(of: $0) == 0 && layout.isInWindow($0) }) {
+            activity.toggleDetail(empty)
+            await settle()
+            capture(to: "\(dir)/activite-jour-vide-\(mode).png")
+        }
+        activity.closeDetail()
+        await settle()   // the panel fades out before the next picture
+        // The reading banner, in the middle of a read.
+        activity.apply(.reading(done: 412, total: 1512))
+        await settle()
+        capture(to: "\(dir)/lecture-\(mode).png")
+        activity.apply(.finished(sessions: 1512, unreadable: ["/x/a.jsonl", "/x/b.jsonl", "/x/c.jsonl"]))
+        await settle()
+        capture(to: "\(dir)/lecture-erreur-\(mode).png")
+        activity.dismissBanner()
+        await settle()
+        // A very wide window and the narrowest one (the map stays left, then scrolls to today).
+        if let window = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }) {
+            let original = window.contentView?.bounds.size ?? NSSize(width: 1100, height: 720)
+            window.setContentSize(NSSize(width: 1900, height: original.height))
+            await settle()
+            capture(to: "\(dir)/activite-large-\(mode).png")
+            window.setContentSize(NSSize(width: 760, height: original.height))
+            await settle()
+            capture(to: "\(dir)/activite-etroit-\(mode).png")
+            activity.hoverDay = layout.days.last { (activity.data.level(of: $0) ?? 0) >= 3 }
+            await settle()
+            capture(to: "\(dir)/activite-etroit-bulle-\(mode).png")
+            activity.hoverDay = nil
+            window.setContentSize(original)
+            await settle()
+        }
+    }
+
+    /// The desktop widget (S-027), drawn from the file the app just wrote for it:
+    /// widget-<medium|large>-<light|dark>.png, the same without color as the
+    /// desktop shows it behind other windows (-vibrant), an old file (-ancien),
+    /// and the widget before Token Meter's first file (widget-vide).
+    private static func widgetShots(_ feed: WidgetFeed, dir: String) {
+        guard let snapshot = feed.written else {
+            print("SNAPSHOT no widget file")
+            return
+        }
+        // macOS widget sizes, in points, with the system's 16 pt margins.
+        let sizes: [WidgetCard.Size: CGSize] = [.medium: CGSize(width: 338, height: 158), .large: CGSize(width: 338, height: 354)]   // grid: ok the sizes macOS gives widgets
+        var old = snapshot
+        old.updatedAt = snapshot.updatedAt.addingTimeInterval(-2 * 3600)
+        let now = snapshot.updatedAt
+        for scheme in [ColorScheme.light, .dark] {
+            let mode = scheme == .light ? "light" : "dark"
+            for size in WidgetCard.Size.allCases {
+                let frame = sizes[size]!
+                func shot(_ name: String, _ card: WidgetCard) {
+                    let view = card
+                        .padding(16)
+                        .frame(width: frame.width, height: frame.height)
+                        .background(scheme == .light ? Color(white: 0.97) : Color(white: 0.14), in: .rect(cornerRadius: 20))
+                        .padding(8)
+                        .environment(\.colorScheme, scheme)
+                    let renderer = ImageRenderer(content: view)
+                    renderer.scale = 2
+                    guard let image = renderer.nsImage, let tiff = image.tiffRepresentation,
+                          let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return }
+                    let path = "\(dir)/\(name)-\(mode).png"
+                    try? png.write(to: URL(fileURLWithPath: path))
+                    print("SNAPSHOT \(path)")
+                }
+                shot("widget-\(size.rawValue)", WidgetCard(snapshot: snapshot, size: size, now: now))
+                shot("widget-\(size.rawValue)-vibrant", WidgetCard(snapshot: snapshot, size: size, now: now, vibrant: true))
+                shot("widget-\(size.rawValue)-ancien", WidgetCard(snapshot: old, size: size, now: now))
+            }
+            let frame = sizes[.medium]!
+            let empty = WidgetCard(snapshot: nil, size: .medium, now: now)
+                .padding(16).frame(width: frame.width, height: frame.height)
+                .background(scheme == .light ? Color(white: 0.97) : Color(white: 0.14), in: .rect(cornerRadius: 20))
+                .padding(8).environment(\.colorScheme, scheme)
+            let renderer = ImageRenderer(content: empty)
+            renderer.scale = 2
+            if let tiff = renderer.nsImage?.tiffRepresentation,
+               let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+                try? png.write(to: URL(fileURLWithPath: "\(dir)/widget-vide-\(mode).png"))
+            }
+        }
+    }
+
+    /// Captures the real window with screencapture, so glass, sidebars, and
+    /// materials look exactly as on screen. That needs Screen Recording
+    /// permission for the app that started this one (your terminal, or Claude).
+    /// Without it, falls back to drawing the view hierarchy, which leaves
+    /// sidebars and glass blank.
+    private static func capture(to path: String, window: NSWindow? = nil) {
+        // Another app can hide this one while snapshots run (computer use hides
+        // apps it does not control). Hidden windows cannot be captured.
+        if NSApp.isHidden { NSApp.unhideWithoutActivation() }
+        guard let window = window ?? NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }) else {
+            print("SNAPSHOT no window")
+            return
+        }
+        // Never activate the app: snapshots run while someone works on this Mac.
+        // The window is drawn as it is (the capture below falls back to drawing
+        // the view hierarchy, which does not need the window in front).
+        let size = window.contentView?.bounds.size ?? .zero
+        GridProbes.shared.write(to: path.replacingOccurrences(of: ".png", with: "-layout.json"), window: size)
+        try? FileManager.default.removeItem(atPath: path)
+        // The first capture of a run sometimes misses the window. Try three times.
+        for _ in 1...3 {
+            let shot = Process()
+            shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            shot.arguments = ["-x", "-o", "-l", String(window.windowNumber), path]
+            try? shot.run()
+            shot.waitUntilExit()
+            if FileManager.default.fileExists(atPath: path) {
+                print("SNAPSHOT \(path)")
+                return
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        guard let view = window.contentView?.superview ?? window.contentView,
+              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        if let data = rep.representation(using: .png, properties: [:]) {
+            try? data.write(to: URL(fileURLWithPath: path))
+            print("SNAPSHOT \(path) (fallback: no Screen Recording permission, sidebars and glass are blank)")
+        }
+    }
+}

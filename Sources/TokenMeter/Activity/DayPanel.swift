@@ -1,0 +1,93 @@
+import TokenMeterKit
+import SwiftUI
+
+/// The detail of the clicked day, under the map (S-019): its totals, its
+/// hours of activity, its projects and its models with their cost. Escape,
+/// the close button or a click on the same case closes it.
+struct DayPanel: View {
+    @Environment(AppModel.self) private var model
+    let detail: DayDetail
+
+    var body: some View {
+        Card(title) {
+            Button("Fermer", systemImage: "xmark") { model.activity.closeDetail() }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
+                .keyboardShortcut(.cancelAction)
+                .help("Fermer le détail du jour (Échap)")
+        } content: {
+            if detail.isEmpty {
+                Text("Aucune réponse ce jour-là.")
+                    .foregroundStyle(.secondary)
+            } else {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(HabitText.dayTotals(detail))
+                        .monospacedDigit()
+                    if let hours = HabitText.activeHours(detail) {
+                        Text(hours)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: Space.section) { lists }
+                    VStack(alignment: .leading, spacing: Space.lg) { lists }
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Détail du \(Formats.longDate(detail.day))")
+    }
+
+    /// « Mardi 3 novembre 2026 »
+    private var title: String {
+        let date = Formats.longDate(detail.day)
+        return date.prefix(1).uppercased() + date.dropFirst()
+    }
+
+    @ViewBuilder private var lists: some View {
+        list("Projets") {
+            ForEach(detail.projects) { project in
+                line {
+                    ProjectName(project: project)
+                } cost: {
+                    Text(Formats.dollars(project.cost))
+                }
+            }
+        }
+        list("Modèles") {
+            ForEach(detail.models) { item in
+                line {
+                    HStack(spacing: Space.sm) {
+                        ModelSwatch(color: model.usage.color(of: item.id))
+                        Text(item.name).lineLimit(1)
+                    }
+                    .help(item.id)
+                } cost: {
+                    Text(UsageText.cost(item))
+                        .foregroundStyle(item.hasPrice ? .primary : .secondary)
+                }
+            }
+        }
+    }
+
+    private func list<Rows: View>(_ title: String, @ViewBuilder rows: () -> Rows) -> some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+            rows()
+        }
+        .frame(minWidth: 220, maxWidth: 360, alignment: .leading)
+    }
+
+    private func line<Name: View, Cost: View>(@ViewBuilder name: () -> Name, @ViewBuilder cost: () -> Cost) -> some View {
+        HStack(spacing: Space.md) {
+            name()
+            Spacer(minLength: Space.md)
+            cost().monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
+    }
+}

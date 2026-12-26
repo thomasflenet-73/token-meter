@@ -1,0 +1,556 @@
+import AppKit
+import TokenMeterKit
+import TokenMeterUI
+
+/// Self-test for agents: runs the app's real functions on a test store,
+/// prints PASS or FAIL per check, and quits with exit code 0 or 1.
+///   APP_STORE=/tmp/TokenMeter-self.store ~/Applications/Token Meter.app/Contents/MacOS/TokenMeter --selftest
+/// (tools/selftest.sh does this.) Add a check for every story with logic.
+@MainActor
+enum SelfTest {
+    static var requested: Bool { CommandLine.arguments.contains("--selftest") }
+    /// Read by AppDelegate.applicationWillTerminate.
+    static var exitCode: Int32 = 0
+    private static var failures = 0
+    private static var count = 0
+
+    /// The window comes back during the run (S-025) and asks again: one run only.
+    private static var started = false
+
+    static func runIfRequested(model: AppModel) {
+        guard requested, !started else { return }
+        started = true
+        // Print each line at once, so a crash keeps the lines before it.
+        setvbuf(stdout, nil, _IOLBF, 0)
+        guard Store.isOverridden else {
+            print("SELFTEST refused: set APP_STORE to a file in /tmp")
+            finish(code: 1)
+            return
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(0.5))
+            check("the test store is in /tmp", Store.url.path.hasPrefix("/tmp") || Store.url.path.hasPrefix("/private/tmp"))
+            check("the logs are a copy of the fake logs in /tmp", Store.logsFolder.path.hasPrefix("/tmp") || Store.logsFolder.path.hasPrefix("/private/tmp"))
+
+            if CommandLine.arguments.contains("--second-launch") {
+                await secondLaunchChecks(model.activity)
+                rememberedChoicesChecks(model)
+            } else {
+                await engineChecks(model.activity, usage: model.usage)
+                await activityChecks()
+                // Choices the second launch must find again (S-010, S-015).
+                model.sidebar = .modeles
+                model.usage.period = .months12
+                if Features.widgetAndLogin {
+                    await widgetChecks(model)
+                    await backgroundChecks(model)
+                } else {
+                    await leftOutChecks(model)
+                }
+            }
+
+            print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
+            finish(code: failures == 0 ? 0 : 1)
+        }
+    }
+
+    /// When this process started, from the kernel: the clock S-007 counts from.
+    static let processStart: Date = {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0 else { return .now }
+        let start = info.kp_proc.p_starttime
+        return Date(timeIntervalSince1970: Double(start.tv_sec) + Double(start.tv_usec) / 1_000_000)
+    }()
+
+    /// Totals of the fake logs, computed outside the app (tools/reference.py).
+    private struct Reference {
+        var responses = 0, unknown = 0, tokens = 0, cost = 0.0
+        var days: [String: (responses: Int, tokens: Int, cost: Double)] = [:]
+        var projects: [String: (responses: Int, tokens: Int, cost: Double)] = [:]
+        /// Dated ids folded into their model, as the Modèles page shows them.
+        var models: [String: (responses: Int, tokens: Int, cost: Double)] = [:]
+
+        static func load() -> Reference? {
+            guard let path = ProcessInfo.processInfo.environment["APP_REFERENCE"],
+                  let data = FileManager.default.contents(atPath: path),
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+            var ref = Reference()
+            ref.responses = json["responses"] as? Int ?? -1
+            ref.unknown = json["unknownPriceResponses"] as? Int ?? -1
+            ref.tokens = (json["tokens"] as? [String: Any])?["total"] as? Int ?? -1
+            ref.cost = json["knownCost"] as? Double ?? -1
+            for (day, value) in json["days"] as? [String: [String: Any]] ?? [:] {
+                ref.days[day] = (value["responses"] as? Int ?? -1, value["tokens"] as? Int ?? -1, value["cost"] as? Double ?? -1)
+            }
+            for (path, value) in json["projects"] as? [String: [String: Any]] ?? [:] {
+                ref.projects[path] = (value["responses"] as? Int ?? -1, value["tokens"] as? Int ?? -1, value["cost"] as? Double ?? -1)
+            }
+            for (id, value) in json["models"] as? [String: [String: Any]] ?? [:] {
+                var sums = ref.models[ModelName.key(id)] ?? (0, 0, 0)
+                sums.responses += value["responses"] as? Int ?? 0
+                sums.tokens += value["tokens"] as? Int ?? 0
+                sums.cost += (value["cost"] as? Double) ?? Double(value["cost"] as? Int ?? 0)
+                ref.models[ModelName.key(id)] = sums
+            }
+            return ref
+        }
+
+        /// Sum of the reference days from `first` to `last`, both counted.
+        func sum(from first: DayKey, to last: DayKey) -> (responses: Int, cost: Double) {
+            days.filter { $0.key >= first.description && $0.key <= last.description }
+                .values.reduce((0, 0.0)) { ($0.0 + $1.responses, $0.1 + $1.cost) }
+        }
+    }
+
+    private static func sums(_ usage: [DayKey: DayUsage]) -> (responses: Int, unknown: Int, tokens: Int, cost: Double) {
+        usage.values.reduce((0, 0, 0, 0.0)) { ($0.0 + $1.responses, $0.1 + $1.unknownPriceResponses, $0.2 + $1.tokens, $0.3 + $1.cost) }
+    }
+
+    /// The real engine on a copy of the fake logs (S-001, S-003, S-008, S-009).
+    private static func engineChecks(_ activity: ActivityModel, usage: UsageModel) async {
+        await activity.waitForRead()
+        check("S-003 the first launch reads the logs with a progress bar", activity.sawReading)
+        check("S-003 the read is over", activity.readFinishedAt != nil)
+
+        // S-003: the journals are never written (every file is older than this launch).
+        let folder = Store.logsFolder
+        let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])?
+            .compactMap { $0 as? URL } ?? []
+        let touched = files.filter { ((try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) >= processStart }
+        check("S-003 no journal was modified by the read", !files.isEmpty && touched.isEmpty, touched.prefix(3).map(\.lastPathComponent).joined(separator: ", "))
+
+        // S-001: the app's totals equal the totals computed outside the app.
+        guard let ref = Reference.load() else {
+            check("S-001 Fixtures/reference.json is readable (APP_REFERENCE)", false)
+            return
+        }
+        let total = sums(activity.usage)
+        check("S-001 responses equal reference.json", total.responses == ref.responses, "\(total.responses) vs \(ref.responses)")
+        check("S-001 tokens equal reference.json", total.tokens == ref.tokens, "\(total.tokens) vs \(ref.tokens)")
+        check("S-001 unknown-price responses equal reference.json", total.unknown == ref.unknown, "\(total.unknown) vs \(ref.unknown)")
+        check("S-002 known cost equals reference.json", abs(total.cost - ref.cost) < 1e-5, "\(total.cost) vs \(ref.cost)")
+        let wrongDays = activity.usage.filter { day, usage in
+            guard let expected = ref.days[day.description] else { return true }
+            return expected.responses != usage.responses || expected.tokens != usage.tokens || abs(expected.cost - usage.cost) > 1e-5
+        }
+        check("S-001 every day equals reference.json", wrongDays.isEmpty && activity.usage.count == ref.days.count,
+              "\(wrongDays.count) wrong days, \(activity.usage.count) vs \(ref.days.count) days")
+        await usageChecks(usage, ref)
+        await habitsChecks(activity, usage, ref)
+
+        // S-008: a new answer in a new session of a new project shows up in under 5 seconds.
+        let before = sums(activity.usage)
+        let updatesBefore = activity.updates
+        let project = folder.appending(path: "-Users-demo-Documents-Selftest", directoryHint: .isDirectory)
+        let id = UUID().uuidString.lowercased()
+        let line = #"{"type":"assistant","timestamp":"2026-11-15T10:00:00.000Z","requestId":"req_selftest_\#(id)","sessionId":"\#(id)","cwd":"/Users/demo/Documents/Selftest","message":{"id":"msg_selftest_\#(id)","model":"claude-opus-5-5","role":"assistant","stop_reason":"end_turn","usage":{"input_tokens":1000,"output_tokens":500,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"server_tool_use":{"web_search_requests":0},"speed":"standard"}}}"# + "\n"
+        try? FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        try? line.write(to: project.appending(path: "\(id).jsonl"), atomically: false, encoding: .utf8)
+        let added = ContinuousClock.now
+        while sums(activity.usage).responses == before.responses, ContinuousClock.now - added < .seconds(5) {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        let waited = ContinuousClock.now - added
+        let after = sums(activity.usage)
+        check("S-008 a new answer arrives in under 5 s, without any action", after.responses == before.responses + 1 && activity.updates > updatesBefore, "\(waited)")
+        check("S-008 its cost is counted (0,014 $)", abs(after.cost - before.cost - 0.014) < 1e-9)
+        // The other pages follow without any action.
+        let followed = ContinuousClock.now
+        while usage.report.totals(.all).responses != after.responses, ContinuousClock.now - followed < .seconds(3) {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        check("S-008 Projets and Modèles follow the new answer",
+              usage.report.totals(.all).responses == after.responses
+                && usage.report.projects(.all).contains { $0.path == "/Users/demo/Documents/Selftest" })
+
+        // S-009: Claude Code deletes an old journal; the map and the totals stay the same.
+        if let old = files.first(where: { $0.lastPathComponent.hasPrefix("5eed0001-") }) {
+            try? FileManager.default.removeItem(at: old)
+            try? await Task.sleep(for: .seconds(2))
+            await activity.refreshNow()
+            let kept = sums(activity.usage)
+            check("S-009 deleting a journal keeps its responses", kept.responses == after.responses && abs(kept.cost - after.cost) < 1e-9)
+        } else {
+            check("S-009 the journal to delete exists", false)
+        }
+    }
+
+    /// S-027: the widget's file holds Vue d'ensemble's figures and the map's colors.
+    private static func widgetChecks(_ model: AppModel) async {
+        let usage = model.usage, activity = model.activity, feed = model.widget
+        await usage.refreshNow()
+        let read = feed.file.flatMap(WidgetSnapshot.read)
+        check("S-027 the app writes the widget's file next to the test store, never in the real one",
+              read != nil && (feed.file?.path.hasPrefix("/tmp") ?? false))
+        guard let read else { return }
+        let o = usage.overview
+        check("S-027 the widget's figures are Vue d'ensemble's (24 h, 7 and 30 days)",
+              abs(read.last24h - o.last24h.cost) < 1e-9 && abs(read.last7Days - o.last7Days.cost) < 1e-9
+                && abs(read.last30Days - o.last30Days.cost) < 1e-9 && read.last30Days > 0)
+        check("S-027 the widget's projects are Vue d'ensemble's top projects",
+              read.topProjects.map(\.name) == o.topProjects.map(\.name) && !read.topProjects.isEmpty)
+        let today = DayKey(Store.today)
+        check("S-027 the widget's map ends today", read.today == today.description)
+        // Every case has the color of the same day on the Activité page in dollars.
+        let year = HeatmapData(layout: HeatmapLayout(today: today), usage: activity.usage, measure: .dollars)
+        let weeks = HeatmapLayout(today: today, columns: WidgetSnapshot.columns)
+        var wrong = 0, filled = 0
+        for column in 0..<WidgetSnapshot.columns {
+            for row in 0..<HeatmapLayout.rowCount {
+                let level = read.level(column: column, row: row, of: WidgetSnapshot.columns)
+                if let day = weeks.day(column: column, row: row) {
+                    if level != year.level(of: day) { wrong += 1 }
+                    if level > 0 { filled += 1 }
+                } else if level != -1 { wrong += 1 }
+            }
+        }
+        check("S-027 every case of the 26 weeks has the Activité page's level in dollars", wrong == 0 && filled > 0, "\(wrong) wrong cases")
+        let medium = (0..<WidgetSnapshot.mediumColumns).allSatisfy { column in
+            (0..<7).allSatisfy { read.level(column: column, row: $0, of: WidgetSnapshot.mediumColumns)
+                == read.level(column: column + WidgetSnapshot.columns - WidgetSnapshot.mediumColumns, row: $0, of: WidgetSnapshot.columns) }
+        }
+        check("S-027 the medium widget shows the last 12 of those weeks", medium)
+        let now = Date.now
+        check("S-027 WidgetKit is asked again at most every 10 minutes (the widget also reads every 15)",
+              WidgetFeed.reloadInterval <= 15 * 60 && WidgetFeed.delay(lastReload: nil, now: now) == 0
+                && abs(WidgetFeed.delay(lastReload: now.addingTimeInterval(-60), now: now) - 540) < 1e-6
+                && WidgetFeed.delay(lastReload: now.addingTimeInterval(-700), now: now) == 0)
+        check("S-027 an old file says when it was updated, a fresh one says nothing",
+              WidgetCard.staleText(updatedAt: now.addingTimeInterval(-600), now: now) == nil
+                && WidgetCard.staleText(updatedAt: now.addingTimeInterval(-3600), now: now)?.hasPrefix("À jour") == true)
+    }
+
+    /// S-025 and S-026: the window closes, Token Meter keeps feeding the widget,
+    /// and opening it again brings the window back.
+    private static func backgroundChecks(_ model: AppModel) async {
+        check("S-025 closing the last window does not quit",
+              AppDelegate().applicationShouldTerminateAfterLastWindowClosed(NSApp) == false)
+        guard let window = NSApp.windows.first(where: { $0.canBecomeMain && $0.isVisible }) else {
+            check("S-025 the main window is open", false)
+            return
+        }
+        // If closing quit the app, the run must not pass.
+        exitCode = 1
+        window.close()
+        try? await Task.sleep(for: .seconds(1))
+        exitCode = 0
+        check("S-025 the window closed and the Dock icon goes, Token Meter still runs",
+              !Background.dockWanted && Background.visibleWindows().isEmpty)
+
+        // A new answer while the window is closed still reaches the widget.
+        let feed = model.widget
+        let before = feed.written?.last7Days ?? -1
+        let project = Store.logsFolder.appending(path: "-Users-demo-Documents-Fond", directoryHint: .isDirectory)
+        let id = UUID().uuidString.lowercased()
+        let line = #"{"type":"assistant","timestamp":"2026-12-01T09:00:00.000Z","requestId":"req_fond_\#(id)","sessionId":"\#(id)","cwd":"/Users/demo/Documents/Fond","message":{"id":"msg_fond_\#(id)","model":"claude-opus-5-5","role":"assistant","stop_reason":"end_turn","usage":{"input_tokens":1000,"output_tokens":500,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"server_tool_use":{"web_search_requests":0},"speed":"standard"}}}"# + "\n"
+        try? FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        try? line.write(to: project.appending(path: "\(id).jsonl"), atomically: false, encoding: .utf8)
+        let added = ContinuousClock.now
+        while abs((feed.written?.last7Days ?? -1) - before - 0.014) > 1e-9, ContinuousClock.now - added < .seconds(8) {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        let onDisk = feed.file.flatMap(WidgetSnapshot.read)?.last7Days ?? -1
+        check("S-025 with the window closed, a new answer reaches the widget's file (+0,014 $ on 7 days)",
+              abs(onDisk - before - 0.014) < 1e-9, "\(before) -> \(onDisk)")
+
+        // Opening Token Meter again, as the Finder does: a reopen Apple event.
+        let event = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEReopenApplication),
+                                           targetDescriptor: NSAppleEventDescriptor(processIdentifier: getpid()),
+                                           returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+        _ = try? event.sendEvent(options: [.noReply], timeout: 2)
+        let reopened = ContinuousClock.now
+        while !NSApp.windows.contains(where: { $0.canBecomeMain && $0.isVisible }), ContinuousClock.now - reopened < .seconds(4) {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        check("S-025 opening Token Meter again brings the window and the Dock icon back",
+              NSApp.windows.contains { $0.canBecomeMain && $0.isVisible } && Background.dockWanted)
+
+        // S-026: the agent that starts Token Meter at login, without a window.
+        let agent = NSDictionary(contentsOf: Background.agentPlistURL)
+        check("S-026 the login agent is in the app and starts it with --fond",
+              agent?["BundleProgram"] as? String == "Contents/MacOS/TokenMeter"
+                && (agent?["ProgramArguments"] as? [String])?.contains(Background.launchArgument) == true
+                && agent?["RunAtLoad"] as? Bool == true, Background.agentPlistURL.path)
+        let login = model.loginItem
+        login.isOn = true
+        let on = login.state == .on
+        login.isOn = false
+        check("S-026 the login switch turns on and off (test runs never register the agent)", on && login.state == .off)
+    }
+
+    /// Until ticket 13 (`Features`): no widget file, no login agent, no Général
+    /// tab, and closing the last window quits like most single-window apps.
+    private static func leftOutChecks(_ model: AppModel) async {
+        // Give a load of the pages the time to finish: it would write the widget's file.
+        let start = ContinuousClock.now
+        while !model.usage.loaded, ContinuousClock.now - start < .seconds(5) {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        check("P-010 the pages loaded", model.usage.loaded)
+        check("P-010 the app writes no widget file", model.widget.file.map { !FileManager.default.fileExists(atPath: $0.path) } ?? true)
+        check("P-010 the app holds no login agent", !FileManager.default.fileExists(atPath: Background.agentPlistURL.path))
+        check("P-010 the app holds no widget", !FileManager.default.fileExists(
+            atPath: Bundle.main.bundleURL.appending(path: "Contents/PlugIns").path))
+        check("P-010 Réglages shows no Général tab", !SettingsTab.shown.contains(.general))
+        check("P-010 closing the last window quits", AppDelegate().applicationShouldTerminateAfterLastWindowClosed(NSApp))
+    }
+
+    /// The same database, launched again (tools/selftest.sh runs it after the first pass).
+    private static func secondLaunchChecks(_ activity: ActivityModel) async {
+        await activity.waitForRead()
+        check("S-007 the second launch shows no progress bar", !activity.sawReading)
+        let shown = activity.firstDataAt.map { $0.timeIntervalSince(processStart) } ?? .infinity
+        check("S-007 the map has its numbers in under 1 s after launch", shown < 1, String(format: "%.2f s", shown))
+        if let ref = Reference.load() {
+            let total = sums(activity.usage)
+            // The first pass added two answers (S-008, and S-025 with the widget) and deleted a journal (S-009).
+            let added = Features.widgetAndLogin ? 2 : 1
+            check("S-009 nothing was lost after the deleted journal", total.responses == ref.responses + added, "\(total.responses) vs \(ref.responses + added)")
+        }
+    }
+
+    /// Vue d'ensemble, Projets, Modèles and the period on the fake logs (S-011 to S-015).
+    private static func usageChecks(_ usage: UsageModel, _ ref: Reference) async {
+        usage.period = .standard
+        await usage.refreshNow()
+        let report = usage.report
+        let today = DayKey(Store.today)
+        check("S-011 today is 2026-12-01 for the pages", report.today == DayKey(year: 2026, month: 12, day: 1))
+
+        // S-011: the 24 last hours, the 7 and the 30 last days (rolling).
+        let o = usage.overview
+        let twoDays = ref.sum(from: today.adding(days: -1), to: today)
+        let week = ref.sum(from: today.adding(days: -6), to: today), month = ref.sum(from: today.adding(days: -29), to: today)
+        check("S-011 the 24 last hours hold some of the last two days", o.last24h.responses > 0 && o.last24h.responses <= twoDays.responses
+              && o.last24h.cost <= twoDays.cost + 1e-9, "\(o.last24h.responses) vs at most \(twoDays.responses)")
+        check("S-011 the 7 last days equal reference.json",
+              o.last7Days.responses == week.responses && abs(o.last7Days.cost - week.cost) < 1e-5, "\(o.last7Days.cost) vs \(week.cost)")
+        check("S-011 the 30 last days equal reference.json",
+              o.last30Days.responses == month.responses && abs(o.last30Days.cost - month.cost) < 1e-5, "\(o.last30Days.cost) vs \(month.cost)")
+        check("S-011 at most 5 projects, the most expensive of 30 days first",
+              !o.topProjects.isEmpty && o.topProjects == Array(report.projects(.days30).prefix(Overview.topCount)))
+        let before = ref.sum(from: today.adding(days: -13), to: today.adding(days: -7))
+        check("S-011 the 7 days before equal reference.json (the trend's base)",
+              o.previous7Days.responses == before.responses && abs(o.previous7Days.cost - before.cost) < 1e-5, "\(o.previous7Days.cost) vs \(before.cost)")
+        check("S-011 the bars of the 30 last days add up to the 30 last days",
+              abs(o.daily.reduce(0) { $0 + $1.totals.cost } - o.last30Days.cost) < 1e-5 && o.daily.count <= 30)
+        check("S-011 the models of the 30 last days add up to the 30 last days",
+              abs(o.models.reduce(0) { $0 + $1.cost } - o.last30Days.cost) < 1e-5)
+        check("S-011 the 12 weeks have 12 columns", usage.miniMapData.layout.columns == 12)
+
+        // S-012: every project, as reference.json (grouped on the full path).
+        let all = report.projects(.all)
+        let wrong = all.filter { p in
+            guard let e = ref.projects[p.path ?? ""] else { return true }
+            return e.responses != p.responses || e.tokens != p.tokenTotal || abs(e.cost - p.cost) > 1e-5
+        }
+        check("S-012 every project equals reference.json", wrong.isEmpty && all.count == ref.projects.count,
+              "\(wrong.map(\.name)) \(all.count) vs \(ref.projects.count)")
+        check("S-012 projects come most expensive first", all.map(\.cost) == all.map(\.cost).sorted(by: >))
+        check("S-012 the two api projects show their parent folder",
+              all.filter { $0.name == "api" }.allSatisfy { $0.parent != nil } && all.filter { $0.name == "api" }.count == 2)
+        check("S-012 other projects show no parent", all.filter { $0.name != "api" }.allSatisfy { $0.parent == nil })
+
+        // S-013: a project's bars add up to its total.
+        if let top = usage.projects.first {
+            let bars = usage.series(project: top.id)
+            check("S-013 the bars of a project add up to its cost",
+                  abs(bars.reduce(0) { $0 + $1.totals.cost } - top.cost) < 1e-9 && bars.allSatisfy { $0.start >= today.adding(days: -29) })
+            check("S-013 its split by model adds up too",
+                  usage.models(project: top.id).reduce(0) { $0 + $1.totals.responses } == top.responses)
+        } else {
+            check("S-013 a project has responses in 30 days", false)
+        }
+
+        // S-014: every model, dated ids folded in, the one with no price last.
+        let models = report.models(.all)
+        let wrongModels = models.filter { m in
+            guard let e = ref.models[m.id] else { return true }
+            return e.responses != m.responses || e.tokens != m.tokenTotal || abs(e.cost - m.cost) > 1e-5
+        }
+        check("S-014 every model equals reference.json", wrongModels.isEmpty && models.count == ref.models.count,
+              "\(wrongModels.map(\.id)) \(models.count) vs \(ref.models.count)")
+        check("S-014 a model with no price says « Prix inconnu »",
+              models.last.map { !$0.hasPrice && UsageText.cost($0) == "Prix inconnu" && $0.share == nil } ?? false)
+
+        // S-015: the period changes the tables, and is remembered.
+        Preferences.PeriodChoice.reset()
+        check("S-015 the period starts on 30 jours", Preferences.PeriodChoice.load() == .days30)
+        for period in [Period.days7, .days30, .months12, .all] {
+            usage.period = period
+            let first = period.firstDay(today: today) ?? DayKey(year: 2000, month: 1, day: 1)
+            let expected = ref.sum(from: first, to: today)
+            let shown = usage.projects.reduce((0, 0.0)) { ($0.0 + $1.responses, $0.1 + $1.cost) }
+            check("S-015 \(period.title): the projects add up to reference.json",
+                  shown.0 == expected.responses && abs(shown.1 - expected.cost) < 1e-5, "\(shown) vs \(expected)")
+            check("S-015 \(period.title): the models too",
+                  usage.models.reduce(0) { $0 + $1.responses } == expected.responses)
+            check("S-015 \(period.title) is remembered", Preferences.PeriodChoice.load() == period)
+        }
+        check("S-015 the menu mirror follows the period", PeriodMenuState.shared.period == .all)
+        usage.period = .standard
+    }
+
+    /// « Mes habitudes », the streaks and the detail of a day on the fake logs (S-016 to S-019).
+    private static func habitsChecks(_ activity: ActivityModel, _ usage: UsageModel, _ ref: Reference) async {
+        func key(_ text: String) -> DayKey? {
+            let p = text.split(separator: "-").compactMap { Int($0) }
+            return p.count == 3 ? DayKey(year: p[0], month: p[1], day: p[2]) : nil
+        }
+        let report = usage.report
+        let today = report.today
+        for period in Period.allCases {
+            usage.period = period
+            let first = report.firstDay(of: period)
+            let expected = ref.sum(from: first, to: today)
+            let hours = usage.hours
+            let hourCost = hours.reduce(0) { $0 + $1.totals.cost }, hourResponses = hours.reduce(0) { $0 + $1.totals.responses }
+            check("S-016 \(period.title): the 24 hours add up to reference.json",
+                  hours.map(\.hour) == Array(0..<24) && hourResponses == expected.responses && abs(hourCost - expected.cost) < 1e-5,
+                  "\(hourResponses) vs \(expected.responses)")
+            let active = ref.days.filter { $0.key >= first.description && $0.key <= today.description && $0.value.responses > 0 }.count
+            let week = usage.weekdays
+            check("S-017 \(period.title): Monday to Sunday, each active day counted once",
+                  week.map(\.weekday) == Array(1...7) && week.reduce(0) { $0 + $1.activeDays } == active
+                    && week.reduce(0) { $0 + $1.totals.responses } == expected.responses,
+                  "\(week.reduce(0) { $0 + $1.activeDays }) vs \(active) days")
+        }
+        usage.period = .standard
+        activity.measure = .responses
+        check("S-016 the bars follow the measure",
+              HabitText.hour(usage.hours[14], .responses) == HabitText.hour(usage.hours[14], activity.measure)
+                && usage.hours[14].totals.value(activity.measure) == Double(usage.hours[14].totals.responses))
+        activity.measure = .dollars
+
+        // S-018: the streaks, walked again from the days of reference.json.
+        let days = Set(ref.days.filter { $0.value.responses > 0 }.keys.compactMap(key)).filter { $0 <= today }
+        var current = 0
+        var cursor = days.contains(today) ? today : today.adding(days: -1)
+        while days.contains(cursor) { current += 1; cursor = cursor.adding(days: -1) }
+        var best = 0, run = 0
+        var previous: DayKey?
+        for day in days.sorted() {
+            run = previous.map { $0.adding(days: 1) == day } == true ? run + 1 : 1
+            best = max(best, run)
+            previous = day
+        }
+        let streaks = usage.streaks
+        check("S-018 the current streak equals reference.json", streaks.current == current, "\(streaks.current) vs \(current)")
+        check("S-018 the longest streak equals reference.json", streaks.longest?.length == best, "\(streaks.longest?.length ?? 0) vs \(best)")
+        if let longest = streaks.longest {
+            check("S-018 the longest streak's days are all active",
+                  (0..<longest.length).allSatisfy { days.contains(longest.first.adding(days: $0)) } && longest.first.adding(days: longest.length - 1) == longest.last)
+        }
+        print("INFO \(HabitText.current(streaks)) ; \(HabitText.longest(streaks) ?? "-")")
+
+        // S-019: a click opens the detail of the day, a second click or Escape closes it.
+        guard let day = ref.days.filter({ $0.value.responses > 0 }).keys.compactMap(key).filter({ $0 <= today }).max(),
+              let expected = ref.days[day.description] else {
+            check("S-019 an active day exists", false)
+            return
+        }
+        activity.toggleDetail(day)
+        let detail = usage.dayDetail
+        check("S-019 a click opens the detail of that day", detail?.day == day)
+        if let detail {
+            check("S-019 the day's totals equal reference.json",
+                  detail.totals.responses == expected.responses && abs(detail.totals.cost - expected.cost) < 1e-5)
+            check("S-019 its projects add up to the day",
+                  abs(detail.projects.reduce(0) { $0 + $1.cost } - detail.totals.cost) < 1e-9
+                    && detail.projects.reduce(0) { $0 + $1.responses } == detail.totals.responses)
+            check("S-019 its models add up to the day",
+                  abs(detail.models.reduce(0) { $0 + $1.cost } - detail.totals.cost) < 1e-9
+                    && detail.models.reduce(0) { $0 + $1.responses } == detail.totals.responses)
+            check("S-019 it says the hours of activity", HabitText.activeHours(detail) != nil
+                  && detail.first.map { DayKey($0) == day } == true && detail.last.map { DayKey($0) == day } == true)
+        }
+        activity.toggleDetail(day)
+        check("S-019 a click on the same case closes it", usage.dayDetail == nil && activity.selectedDay == nil)
+        activity.toggleDetail(day)
+        activity.toggleDetail(day.adding(days: -1))
+        check("S-019 a click on another case shows that day", usage.dayDetail?.day == day.adding(days: -1))
+        activity.closeDetail()
+        check("S-019 Escape closes it", usage.dayDetail == nil)
+    }
+
+    /// The second launch finds the page and the period of the first (S-010, S-015).
+    private static func rememberedChoicesChecks(_ model: AppModel) {
+        check("S-010 the last page is opened again", model.sidebar == .modeles, "\(String(describing: model.sidebar))")
+        check("S-015 the period is found again", model.usage.period == .months12, model.usage.period.title)
+        Preferences.Page.reset()
+        Preferences.PeriodChoice.reset()
+    }
+
+    /// The Activité page's logic (S-003 banner, S-005 sentence, S-006 measure).
+    private static func activityChecks() async {
+        let today = Store.today
+        func fresh() -> ActivityModel {
+            ActivityModel(engine: PreviewEngine(today: today, playsReading: false), today: today)
+        }
+        // S-006: the measure is found again at the next launch.
+        ActivityModel.MeasureStore.reset()
+        check("S-006 the measure starts on Dollars", fresh().measure == .dollars)
+        let first = fresh()
+        first.measure = .tokens
+        check("S-006 the chosen measure is found again by a new model", fresh().measure == .tokens)
+        first.measure = .responses
+        check("S-006 a second choice replaces the first", fresh().measure == .responses)
+        first.measure = .dollars
+        check("S-006 back on Dollars", fresh().measure == .dollars)
+        check("S-006 the menu mirror follows the measure", MeasureMenuState.shared.measure == .dollars)
+
+        // S-004, S-005: the map and its bubble follow the measure.
+        let model = fresh()
+        await model.refreshNow()
+        check("S-004 the map has days", !model.usage.isEmpty)
+        check("S-004 today is in the last column", model.data.layout.place(of: DayKey(today))?.column == 52)
+        guard let day = model.data.layout.days.last(where: { model.usage[$0]?.cost ?? 0 > 0 && model.usage[$0]?.unknownPriceResponses == 0 }),
+              let usage = model.usage[day] else {
+            check("S-005 an active day exists", false)
+            return
+        }
+        check("S-005 the bubble says dollars", model.sentence(for: day) == "\(Formats.dollars(usage.cost)) le \(Formats.longDate(day))", model.sentence(for: day))
+        model.measure = .tokens
+        check("S-005 the bubble follows Tokens", model.sentence(for: day) == "\(Formats.tokens(usage.tokens)) le \(Formats.longDate(day))")
+        model.measure = .responses
+        check("S-005 the bubble follows Réponses", model.sentence(for: day) == "\(Formats.responses(usage.responses)) le \(Formats.longDate(day))")
+        model.measure = .dollars
+        check("S-004 the total is in the header words", model.data.totalText.hasSuffix("sur les 365 derniers jours"))
+        ActivityModel.MeasureStore.reset()
+
+        // S-003: the banner.
+        let reader = fresh()
+        reader.collapseDelay = .milliseconds(200)
+        reader.apply(.finished(sessions: 1512, unreadable: []))
+        check("S-003 a silent catch-up shows no banner", reader.banner == .hidden)
+        reader.apply(.reading(done: 412, total: 1512))
+        check("S-003 the banner shows the sessions read", reader.banner == .reading(done: 412, total: 1512))
+        check("S-003 VoiceOver value is a percentage", HeatmapText.percent(done: 412, total: 1512) == "27\u{00A0}%")
+        reader.apply(.finished(sessions: 1512, unreadable: []))
+        check("S-003 the end says how many sessions were read", reader.banner == .finished(sessions: 1512))
+        try? await Task.sleep(for: .milliseconds(600))
+        check("S-003 the banner folds after the delay", reader.banner == .hidden)
+        reader.apply(.reading(done: 10, total: 20))
+        reader.apply(.finished(sessions: 20, unreadable: ["/a/1.jsonl", "/a/2.jsonl", "/a/3.jsonl"]))
+        try? await Task.sleep(for: .milliseconds(600))
+        check("S-003 unreadable journals keep the banner", reader.banner == .finished(sessions: 20) && reader.unreadable.count == 3)
+        reader.dismissBanner()
+        check("S-003 the banner can be closed", reader.banner == .hidden)
+    }
+
+    private static func check(_ name: String, _ ok: Bool, _ detail: String = "") {
+        count += 1
+        if !ok { failures += 1 }
+        print(ok ? "PASS \(name)" : "FAIL \(name)\(detail.isEmpty ? "" : ": \(detail)")")
+    }
+
+    /// Quits through NSApp.terminate, never exit(), and closes sheets first:
+    /// an open sheet refuses terminate, and the run would wait forever.
+    static func finish(code: Int32) {
+        exitCode = code
+        for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
+        NSApp.terminate(nil)
+    }
+}

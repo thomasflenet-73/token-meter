@@ -1,0 +1,120 @@
+import Foundation
+
+/// What the desktop widget shows (S-027): the 26 last weeks of the map in
+/// dollars, colored like the Activité page, the 24 last hours, the 7 and 30
+/// last days, and the three projects that cost the most in the 30 last days,
+/// as on Vue d'ensemble. The app writes it to the App Group container after every load
+/// (`WidgetFeed`); the widget only reads it. The widget runs in a sandbox and
+/// cannot read the logs or the database itself.
+public struct WidgetSnapshot: Codable, Sendable, Equatable {
+    /// The App Group shared by the app and the widget. The app is signed
+    /// without a certificate, so it has no team and no group yet: ticket 13
+    /// decides how the widget gets its figures.
+    public static let groupID = "org.tokenmeter.app"
+    public static let fileName = "widget.json"
+    /// Weeks in the large widget. The medium one shows the last 12.
+    public static let columns = 26
+    public static let mediumColumns = 12
+
+    /// When the app wrote it.
+    public var updatedAt: Date
+    /// The day the map ends on, yyyy-MM-dd in the Mac's time zone.
+    public var today: String
+    /// Dollars, known prices only, as on Vue d'ensemble.
+    public var last24h: Double
+    public var last7Days: Double
+    public var last30Days: Double
+    /// The five projects that cost the most in the 30 last days.
+    public var topProjects: [Project]
+    /// Column-major, `columns` × 7 (Monday first): 0 empty, 1 to 4 the
+    /// oranges, -1 for a day after today.
+    public var levels: [Int]
+
+    public struct Project: Codable, Sendable, Equatable {
+        public var name: String
+        /// The parent folder, when another project has the same name.
+        public var parent: String?
+        public var cost: Double
+
+        public init(name: String, parent: String? = nil, cost: Double) {
+            self.name = name
+            self.parent = parent
+            self.cost = cost
+        }
+    }
+
+    public init(updatedAt: Date, today: String, last24h: Double, last7Days: Double, last30Days: Double,
+                topProjects: [Project], levels: [Int]) {
+        self.updatedAt = updatedAt
+        self.today = today
+        self.last24h = last24h
+        self.last7Days = last7Days
+        self.last30Days = last30Days
+        self.topProjects = topProjects
+        self.levels = levels
+    }
+
+    /// The snapshot of these figures. The levels use the year's cut points in
+    /// dollars, so a day has the same color as on the Activité page in dollars.
+    public static func make(usage: [DayKey: DayUsage], today: DayKey, overview: Overview,
+                            now: Date, calendar: Calendar = .current) -> WidgetSnapshot {
+        let year = HeatmapData(layout: HeatmapLayout(today: today, calendar: calendar), usage: usage, measure: .dollars)
+        let weeks = HeatmapData(layout: HeatmapLayout(today: today, columns: columns, calendar: calendar),
+                                usage: usage, measure: .dollars, scale: year.scale)
+        let levels = (0..<(columns * HeatmapLayout.rowCount)).map { index in
+            weeks.level(column: index / HeatmapLayout.rowCount, row: index % HeatmapLayout.rowCount) ?? -1
+        }
+        let top = overview.topProjects.prefix(Overview.topCount).map {
+            Project(name: $0.name, parent: $0.parent, cost: $0.cost)
+        }
+        return WidgetSnapshot(updatedAt: now, today: today.description, last24h: overview.last24h.cost,
+                              last7Days: overview.last7Days.cost, last30Days: overview.last30Days.cost,
+                              topProjects: top, levels: levels)
+    }
+
+    /// The level of a case of the last `count` weeks (`column` 0 = the oldest
+    /// of them), -1 after today or out of range.
+    public func level(column: Int, row: Int, of count: Int) -> Int {
+        let first = Self.columns - min(max(count, 1), Self.columns)
+        let index = (first + column) * HeatmapLayout.rowCount + row
+        guard (0..<HeatmapLayout.rowCount).contains(row), column >= 0, levels.indices.contains(index) else { return -1 }
+        return levels[index]
+    }
+
+    /// The day the map ends on, nil if the file is damaged.
+    public var todayKey: DayKey? {
+        let parts = today.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return DayKey(year: parts[0], month: parts[1], day: parts[2])
+    }
+
+    /// The same figures, written at another time: what tells two loads apart.
+    public func sameFigures(as other: WidgetSnapshot?) -> Bool {
+        guard var other else { return false }
+        other.updatedAt = updatedAt
+        return self == other
+    }
+
+    // MARK: The file
+
+    /// `~/Library/Group Containers/<groupID>/widget.json`, nil when the
+    /// signature does not carry the group.
+    public static var sharedFile: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)?
+            .appending(path: fileName)
+    }
+
+    public static func read(from url: URL) -> WidgetSnapshot? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try? decoder.decode(WidgetSnapshot.self, from: data)
+    }
+
+    public func write(to url: URL) throws {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try encoder.encode(self).write(to: url, options: .atomic)
+    }
+}

@@ -1,0 +1,77 @@
+# Token Meter
+
+A native macOS app in SwiftUI that shows how many tokens the coding agents on
+this Mac use, what that would cost at API prices, and where it goes. Today it
+reads Claude Code's logs in `~/.claude/projects` (read only, never written)
+into its own SQLite database (system `SQLite3`, no SwiftData). Other agents
+come one by one. The app never goes on the network.
+
+This repository is public. Nothing personal goes in: no name, no e-mail
+address, no home folder other than `/Users/demo`, no real project names.
+`tools/traces.py` checks it (see below).
+
+## Layout
+
+- `Sources/TokenMeter/` the app. `App.swift` has the window, menus, and the database location (`~/Library/Application Support/Token Meter/TokenMeter.sqlite`).
+- `Sources/TokenMeterKit/` rules and data logic with no SwiftUI. Tests in `Tests/TokenMeterKitTests/`.
+- `Sources/TokenMeterUI/` drawing shared by the app and the widget: the map's palette (`HeatmapPalette`), the color helpers, and the widget's face (`WidgetCard`).
+- `Sources/TokenMeterWidget/` the desktop widget (WidgetKit). Kept in the code, compiled by `build.sh`, but not in the app yet: `Features.widgetAndLogin` in `Background.swift` is `false`. With it off, the app writes no widget file, holds no login agent, shows no Général tab, and quits when its window closes. The widget's ticket turns it on.
+- `Bundle/` the widget's Info.plist and entitlements, the app's entitlements, and the login agent's plist. None of them is used by `build.sh` today.
+- `Package.swift` a Swift package. There is no Xcode project.
+- `build.sh` builds, signs ad hoc (never with a certificate), and installs `~/Applications/Token Meter.app` (program `Contents/MacOS/TokenMeter`, bundle id `org.tokenmeter.app`). It strips the debug map so the program keeps no build folder.
+- `Icon/AppIcon.icon` the app icon, an Icon Composer file (JSON plus SVG layers). Today a gray placeholder. `build.sh` compiles it with `tools/make_icon.sh`; `tools/icon_review.sh` renders every look into one PNG.
+- `docs/` `BRIEF.md` the why, `REGLES.md` the counting rules, prices, periods and what is left out, `GLOSSARY.md` one French name per thing.
+- `Sources/TokenMeterKit/Contract.swift` the types every part shares. The rules behind them are in `docs/REGLES.md`; change both together.
+- `Fixtures/projects/` fake Claude Code logs, same format as the real ones, made by `tools/make-fixtures.py` (fixed seed); `Fixtures/reference.json` their totals, computed outside the app by `tools/reference.py`. `Fixtures/README.md` lists every special case.
+- `LICENSE` MIT. `CREDITS.md` the projects Token Meter builds on; add one there when you take its rules or its test files.
+
+## Build and check
+
+- Build and install: `./build.sh`. Add `--open` to restart the app with the new build. The build shows warnings; fix them.
+- Unit tests: `tools/test.sh` (extra arguments go to `swift test`, e.g. `tools/test.sh --filter Pricing`). They open no window.
+- Self-test (the app's real functions on a /tmp store): `tools/selftest.sh`. Exit 0 when every check passes. Add a check for every story with logic in `SelfTest.swift`.
+- After every UI change, take snapshots with sample data and look at them: `tools/snap.sh`.
+  It writes `/tmp/TokenMeter-shots/<page>-light.png` and `-dark.png` for every sidebar page, and `settings-<tab>-light.png` and `-dark.png` for every Settings tab, then quits. `APP_SNAPSHOT_PAGES=all,settings tools/snap.sh` limits the pages.
+  For a panel, sheet, or popover, add a capture to `Snapshot.swift` like the Settings loop.
+- Snapshots and the self-test read the fake logs (`APP_LOGS=Fixtures/projects`), with today set to 2026-12-01 (`APP_TODAY`) in Paris time, so pictures do not change from day to day. They refuse to run without `APP_STORE` in /tmp. They never take the focus: the app runs without a Dock icon.
+- Never test against the real database in `~/Library/Application Support/Token Meter/`, and never write anything in an agent's folder (`~/.claude`…). Reading the real logs is allowed for speed measurements only, into a /tmp store, and without printing what the conversations say.
+- Then check the grid: `tools/grid-lint.sh` and `swift tools/check-layout.swift /tmp/TokenMeter-shots/*-layout.json`. Both print PASS.
+- Personal traces: `python3 tools/traces.py` searches every file of the repo, file names, the git history, and the built app byte by byte (the program included). Exit 0 and `TRACES PASS` when there is none. The list of forbidden words is itself personal, so it stays outside this repo: `$TRACES_FILE`, by default `../Compteur/docs/traces-interdites.txt`. Run it before every commit that adds text, and on every app you build to share.
+- A change is done when the build has no errors, the tests and the grid checks pass, you looked at the light and dark snapshots, and `tools/traces.py` passes.
+
+## Lots: two tickets at once
+
+Work is cut into tickets, one per session, and two tickets may run side by side. Each one works in its own copy and its own lot, so they never share a folder, a build, a database, or a snapshot folder:
+
+1. From `token-meter/`: `git worktree add ../token-meter-02 -b ticket-02`, then work in `../token-meter-02`.
+2. Prefix every script with the lot: `LOT=02 tools/test.sh`, `LOT=02 ./build.sh`, `LOT=02 tools/snap.sh`, `LOT=02 tools/selftest.sh`.
+3. Each lot gets its own build folder (`~/Library/Developer/TokenMeter/build-02`, `test-build-02`), its own app copy (`~/Library/Developer/TokenMeter/lots/02/Token Meter.app`), its own test stores (`/tmp/TokenMeter-02-*.store`) and its own snapshots (`/tmp/TokenMeter-02-shots`).
+4. Never `--open` with a LOT: only the main copy, built from `token-meter/` after the work is merged, is the app people open.
+5. At the end: merge what the other ticket already put on the main branch, run every test again, merge your branch, remove your worktree.
+
+## Design rules
+
+- Use Apple's controls and system styles. Only the accent color is custom: `UI/Theme.swift` (`ThemeStore.defaultID`). People change it, and light or dark mode, in Settings > Appearance.
+- Views use `.tint`, `Palette.accent`, `Palette.accentText` (accent-colored text), and `Palette.onAccent` (text on an accent fill). Never hard-code colors, radii, or durations in views.
+- Compare accents: add `APP_ACCENT=<id>` to the snapshot command.
+- Spacing comes from `Space` in `UI/Grid.swift`, on a 4 pt grid. Mark custom pages and cards with `.gridArea` and `.gridProbe`.
+- Windows open calm: `.noInitialFocus()` on every window and sheet (no focus ring or selected text on open), `.fitsContent()` on sheets and Settings tabs (no scroll bar with nothing to scroll). System scroll bars. Both in `UI/WindowBehavior.swift`.
+- Settings: one tab per topic in `SettingsView.swift`, one grouped Form per tab. Add a case to `SettingsTab` for a new tab.
+- Window chrome (title bar, toolbar, sidebar, menus, sheets) stays system. Buttons use system styles, like `.borderedProminent`.
+- Colors: `.primary`, `.secondary`, `.tint`, and system colors. Never fixed grays or white for text.
+- Every action has a menu bar item and a keyboard shortcut.
+- `Label` for icon and text pairs. SF Symbols for icons.
+- `ContentUnavailableView` for empty states.
+- Liquid Glass belongs to floating controls only, never to content.
+
+## Skills
+
+The bama plugin has a skill for each step: `mac-design` (design rules),
+`design-system` (accent and tokens), `layout-grid`, `ux-design`,
+`swift-swiftui`, `os-integrations`, `performance`, `build-and-verify`,
+`test-mac-app`, `app-icon`, `user-stories`, and `improve-loop`. Use them.
+
+## Git
+
+- This repo signs its commits as "Token Meter" with an address that does not exist, set with `git config --local` in this repo only. Never use a personal identity here.
+- Commit after each working change, with a message that says what the user can now do.
