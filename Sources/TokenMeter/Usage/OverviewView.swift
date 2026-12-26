@@ -118,14 +118,14 @@ struct OverviewView: View {
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 6)) { value in
                     if let date = value.as(Date.self), ChartStyle.labelFits(date, in: domain) {
-                        AxisValueLabel { Text(ChartStyle.axisLabel(date)) }
+                        AxisValueLabel { Text(ChartStyle.axisLabel(date)).fixedSize() }
                     }
                 }
             }
             .chartYAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { value in
                     AxisGridLine(stroke: ChartStyle.gridLine)
-                    AxisValueLabel { if let dollars = value.as(Double.self) { Text(ChartStyle.axisDollars(dollars)) } }
+                    AxisValueLabel { if let dollars = value.as(Double.self) { Text(ChartStyle.axisDollars(dollars)).fixedSize() } }
                 }
             }
             .frame(height: ChartStyle.height)

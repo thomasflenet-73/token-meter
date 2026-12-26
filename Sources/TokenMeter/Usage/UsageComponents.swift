@@ -138,10 +138,11 @@ enum ChartStyle {
     }
 
     /// False for a date too close to the right end of the chart: its label
-    /// would be cut to « … ». The grid line stays.
-    static func labelFits(_ date: Date, in domain: ClosedRange<Date>) -> Bool {
+    /// would be cut to « … ». The grid line stays. `margin` is the share of the
+    /// chart kept free on the right: more for a narrow chart (the inspector's).
+    static func labelFits(_ date: Date, in domain: ClosedRange<Date>, margin: Double = 0.08) -> Bool {
         let span = domain.upperBound.timeIntervalSince(domain.lowerBound)
-        return domain.upperBound.timeIntervalSince(date) >= span * 0.08
+        return domain.upperBound.timeIntervalSince(date) >= span * margin
     }
 
     /// "Nov 3", "3 nov." under a bar.

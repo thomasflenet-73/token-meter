@@ -350,7 +350,11 @@ def shown(directory):
             if len(re.findall(r"[A-Za-zÀ-ÿ]", text)) < 4:
                 continue
             words = set(re.findall(r"[A-Za-zÀ-ÿ]{2,}", text))
-            strange = sorted(w for w in words if w not in shared and w not in data_words)
+            # A path cut in its middle ("/User...lients") leaves pieces of data words.
+            # Vision reads the ellipsis as "...", "\u2026" or a single dot.
+            cut = "\u2026" in text or re.search(r"[A-Za-z]\.{1,3}[A-Za-z]", text) is not None
+            strange = sorted(w for w in words if w not in shared and w not in data_words
+                             and not (cut and any(w in d for d in data_words)))
             if strange:
                 problems += 1
                 print(f"SAME IN BOTH {os.path.basename(fr_path)}: {text!r} ({', '.join(strange)})")

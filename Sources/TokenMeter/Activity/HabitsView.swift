@@ -86,14 +86,15 @@ private struct HabitChart: View {
             }
             .chartXSelection(value: $hovered)
             .chartXAxis {
-                AxisMarks(values: axisLabels ?? bars.map(\.label)) { _ in
-                    AxisValueLabel()
+                AxisMarks(values: axisLabels ?? bars.map(\.label)) { value in
+                    // Whole, never cut: "12 AM" under the first bar has little room on its left.
+                    AxisValueLabel { if let label = value.as(String.self) { Text(label).fixedSize() } }
                 }
             }
             .chartYAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { value in
                     AxisGridLine(stroke: ChartStyle.gridLine)
-                    AxisValueLabel { if let number = value.as(Double.self) { Text(axisText(number)) } }
+                    AxisValueLabel { if let number = value.as(Double.self) { Text(axisText(number)).fixedSize() } }
                 }
             }
             .frame(height: ChartStyle.smallHeight)

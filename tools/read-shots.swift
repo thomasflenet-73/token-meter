@@ -22,7 +22,7 @@ for path in CommandLine.arguments.dropFirst() where path.hasSuffix(".png") {
     let json = try! JSONSerialization.data(withJSONObject: lines, options: [.prettyPrinted])
     try? json.write(to: URL(fileURLWithPath: path.replacingOccurrences(of: ".png", with: "-texts.json")))
     let name = URL(fileURLWithPath: path).deletingLastPathComponent().lastPathComponent + "/" + (path as NSString).lastPathComponent
-    for line in lines where (line.hasSuffix("…") || line.hasSuffix("...")) && line.count >= 6 {
+    for line in lines where (line.hasSuffix("…") || line.hasSuffix("...")) && line.count >= 2 {
         cut += 1
         print("CUT \(name): \(line)")
     }

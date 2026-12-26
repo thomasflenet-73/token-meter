@@ -41,7 +41,7 @@ struct ProjectsView: View {
             get: { onScreen && usage.selectedProject != nil },
             set: { if !$0 { usage.selectedProject = nil } })) {
             ProjectDetailView()
-                .inspectorColumnWidth(min: 300, ideal: 360, max: 520)
+                .inspectorColumnWidth(min: 280, ideal: 320, max: 520)
         }
     }
 
@@ -183,7 +183,7 @@ struct ProjectDetailView: View {
             .chartXSelection(value: $hovered)
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { value in
-                    if let date = value.as(Date.self), ChartStyle.labelFits(date, in: domain) {
+                    if let date = value.as(Date.self), ChartStyle.labelFits(date, in: domain, margin: 0.15) {
                         AxisValueLabel { Text(ChartStyle.axisLabel(date)) }
                     }
                 }
@@ -191,7 +191,7 @@ struct ProjectDetailView: View {
             .chartYAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { value in
                     AxisGridLine(stroke: ChartStyle.gridLine)
-                    AxisValueLabel { if let dollars = value.as(Double.self) { Text(ChartStyle.axisDollars(dollars)) } }
+                    AxisValueLabel { if let dollars = value.as(Double.self) { Text(ChartStyle.axisDollars(dollars)).fixedSize() } }
                 }
             }
             .frame(height: ChartStyle.smallHeight)
