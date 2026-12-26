@@ -1,18 +1,18 @@
 # Token Meter : règles de calcul et fonctionnement
 
-Ce qui est vrai de l'app aujourd'hui. Une règle change ici en même temps que dans le code (`Sources/TokenMeterKit/Contract.swift`). Pour l'instant, seul Claude Code est lu.
+Ce qui est vrai de l'app aujourd'hui. Une règle change ici en même temps que dans le code (`Sources/TokenMeterKit/Contract.swift`). Le moteur sait lire plusieurs agents ; pour l'instant, seul Claude Code a un lecteur dans l'app.
 
 ## Ce qui est une réponse (S-001)
 
-- Seules les lignes `"type":"assistant"` avec un `message.usage` comptent. Les lignes dont `message.model` vaut `<synthetic>` ne comptent pas (messages fabriqués par Claude Code, sans appel). Une ligne illisible (JSON cassé) est ignorée sans erreur.
-- Clé : `"<message.id>|<requestId>"`. Si l'un des deux manque : `"line:<chemin du journal>#<position de la ligne en octets>"`, jamais fusionnée.
+- Seules les lignes `"type":"assistant"` avec un `message.usage` comptent. Les lignes dont `message.model` vaut `<synthetic>` ne comptent pas (messages fabriqués par Claude Code, sans appel). Une ligne illisible (JSON cassé) ne compte pas et ne bloque rien : elle est notée comme ligne non reconnue (voir plus bas).
+- Clé : `"<message.id>|<requestId>"`. Le chemin d'une clé `line:` part du dossier `projects` de Claude Code, comme dans la version d'origine. Si l'un des deux manque : `"line:<chemin du journal>#<position de la ligne en octets>"`, jamais fusionnée.
 - Le dédoublonnage est global, entre tous les journaux : une session reprise recopie des réponses d'une autre (vu sur de vrais journaux).
 - Fusion de deux lignes de même clé : on garde les tokens, le `stop_reason`, la vitesse, la géo et le modèle de la ligne préférée. Préférée : celle qui a un `stop_reason` ; si les deux en ont un ou aucune n'en a, celle qui a le plus de tokens en sortie ; à égalité, celle déjà gardée. L'horodatage est le plus ancien des deux. La session, le `cwd` et `isSubagent` restent ceux de la première ligne lue.
 - Session d'une réponse : le nom du journal sans `.jsonl` pour un journal principal ; le nom du dossier parent de `subagents/` pour un sous-agent (c'est l'identifiant de la session mère). Pas le champ `sessionId` de la ligne (une session reprise contient des lignes d'une autre session).
 - Projet d'une session : le premier `cwd` du journal principal. Le `cwd` change souvent en cours de session : on ne s'en sert pas réponse par réponse.
 - Journal : tout fichier `*.jsonl` sous le dossier des journaux, à la racine d'un dossier de projet (`<projet>/<session>.jsonl`) ou n'importe où sous `<projet>/<session>/subagents/`, sous-dossiers compris (Claude Code range les agents des workflows dans `subagents/workflows/<workflow>/`). Les autres fichiers (`.meta.json`, `.prefix.json`…) sont ignorés. Ces journaux de workflows portent des réponses que rien d'autre ne compte.
 - Une ligne finale sans retour à la ligne n'est pas lue : Claude Code est peut-être en train de l'écrire. Elle sera lue au passage suivant.
-- Une dernière ligne sans retour à la ligne n'est pas lue même si son JSON est complet. Quand `usage.cache_creation` (le détail 5 min / 1 h) manque, tout `cache_creation_input_tokens` compte en écriture 5 min. La session d'une réponse recopiée dans une session reprise dépend de l'ordre de lecture ; c'est accepté, car une reprise reste dans le même projet et aucun total n'en dépend. Une ligne sans horodatage lisible est ignorée.
+- Une dernière ligne sans retour à la ligne n'est pas lue même si son JSON est complet. Quand `usage.cache_creation` (le détail 5 min / 1 h) manque, tout `cache_creation_input_tokens` compte en écriture 5 min. La session d'une réponse recopiée dans une session reprise dépend de l'ordre de lecture ; c'est accepté, car une reprise reste dans le même projet et aucun total n'en dépend. Une ligne sans horodatage lisible, ou sans modèle, ne compte pas et est notée comme ligne non reconnue.
 
 ## Ce que vaut une réponse (S-002)
 
@@ -40,6 +40,29 @@ Prix vérifiés le 2026-12-01 sur https://platform.claude.com/docs/en/about-clau
 - Mode rapide et géo us ensemble : les deux multiplicateurs s'appliquent (× 2 × 1,1).
 - Une réponse au prix inconnu compte dans les réponses, les tokens et les recherches web, jamais dans le coût.
 - Le coût n'est jamais stocké : il se calcule au moment de la question, à partir des tokens bruts.
+
+## Plusieurs agents (P-011)
+
+- Chaque agent a son lecteur, qui suit la même interface (`AgentReader`) : où il cherche, la forme de ses fichiers, comment il les lit, la précision de ses chiffres, et ce qu'il n'a pas compris. Le moteur ne connaît aucun format de fichier.
+- Trois formes de sources sont prévues : des journaux qui ne font que grandir (Claude Code, Codex), une base SQLite tenue par l'agent, un fichier réécrit en entier dont les compteurs ne font qu'augmenter. Seule la première est lue aujourd'hui ; chaque journal garde un curseur libre pour les deux autres.
+- Précision d'un agent, gardée sur chaque réponse : exacte, par session (le total d'une session est juste, son partage par jour non), incomplète (des réponses manquent aux journaux), illisible (l'agent garde ses chiffres en ligne).
+- Chaque réponse garde son agent, sa machine (`local` pour ce Mac), son fournisseur, son mode de service, ses tokens de réflexion et, si l'agent l'annonce, son coût annoncé. La clé d'une réponse est unique dans toute la base : celle de Claude Code est inchangée, celle d'un autre agent commence par son identifiant (`test-agent:…`). Deux agents ne mélangent jamais leurs réponses, ni leurs sessions.
+- Entrée : toujours l'entrée sans le cache. Un agent qui compte le cache dans l'entrée voit son lecteur le retirer avant d'écrire.
+- Réflexion : montrée à part, jamais ajoutée au total des tokens ni au coût, car elle est déjà comptée dans la sortie. Claude Code ne la distingue pas : 0.
+- Mode de service : standard et rapide ont un prix ; un autre mode donne un prix inconnu, jamais 0 $.
+- Palier des longues demandes : décidé au moment des totaux, pas à la lecture (fonction SQL `tm_long_prompt`, seuil par modèle dans la table des prix). Un nouveau seuil s'applique donc à tout l'historique sans relire les journaux.
+- Ligne non reconnue : une ligne qui porte des tokens que le lecteur ne sait pas lire (JSON cassé, forme inconnue, sans modèle, sans date). Elle ne compte pas, ne bloque rien, et est gardée (journal, position, agent, raison) pour être montrée plus tard. Chaque journal et chaque réponse garde aussi la version du lecteur qui l'a lu.
+- Doublons : chaque ligne lue qui donne une réponse est gardée (journal, position, clé). Un journal réécrit ne retire une réponse que si plus aucune ligne d'aucun journal ne la donne.
+- Couper un agent : ses réponses sortent de tous les totaux, sans rien effacer. Ses journaux ne sont plus lus ni marqués absents. Le remettre fait revenir ses réponses aussitôt, puis lit ce qui a été écrit entre-temps. Ce qui a été lu avant la coupure reste, même si le journal disparaît ensuite ; seule une réponse écrite puis effacée pendant la coupure n'est jamais comptée.
+
+## Où Claude Code écrit
+
+- Comme ccusage : quand `CLAUDE_CONFIG_DIR` est réglé, ses dossiers (séparés par des virgules) et eux seuls ; sinon `~/.config/claude` puis `~/.claude`. Dans chaque dossier, les journaux sont sous `projects/`. Un dossier absent est sauté ; deux chemins qui mènent au même dossier ne sont lus qu'une fois.
+- Une app ouverte depuis le Finder ne reçoit pas les variables du terminal. Si `CLAUDE_CONFIG_DIR` manque, Token Meter la demande au shell de connexion une fois au démarrage, avec 3 secondes au plus pour répondre ; sans réponse, il garde les dossiers par défaut.
+
+## Base
+
+- Format 2. Une base d'un autre format est mise de côté sous le même nom suivi de `.format1` et une nouvelle se remplit depuis les journaux. Une base d'un format plus récent n'est jamais touchée.
 
 ## Formats (glossaire)
 
@@ -72,7 +95,6 @@ Un segment par modèle : pas de regroupement par famille. Les huit couleurs de l
 
 ## Défauts connus, acceptés
 
-- Un journal réécrit qui partage des réponses avec un autre peut en perdre.
 - Une base abîmée au milieu n'est pas réparée.
 - Le nombre de sessions d'un projet peut en compter une de trop si une réponse est datée après aujourd'hui. Les coûts, tokens et réponses ne sont pas touchés.
 - Mémoire et processeur sur 24 heures jamais mesurés.

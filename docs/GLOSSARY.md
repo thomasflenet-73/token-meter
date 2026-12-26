@@ -16,6 +16,9 @@ Un seul nom par chose, partout : boutons, menus, titres, bulles, messages d'erre
 | Coût | Ce que les réponses auraient coûté au prix de l'API, en dollars | prix, dépense, facture, montant |
 | Prix | Le tarif d'un modèle par million de tokens | coût, tarif |
 | Prix inconnu | Un modèle absent de la table des prix ; ses réponses n'entrent pas dans le coût | 0 $, gratuit, non disponible |
+| Précision | Ce qu'on peut croire des chiffres d'un agent : exacte, par session, incomplète, illisible | fiabilité, qualité, confiance |
+| Ligne non reconnue | Une ligne de journal avec des tokens que Token Meter n'a pas su lire ; elle ne compte pas | erreur, ligne ignorée, ligne invalide |
+| Réflexion | Les tokens qu'un modèle passe à réfléchir, déjà comptés dans la sortie | raisonnement, pensée, thinking |
 | Carte de chaleur | La grille de l'année, une case par jour, plus foncée quand on a plus consommé | heatmap, calendrier, grille de contributions |
 | Case | Un jour sur la carte de chaleur | cellule, carré, pixel |
 | Mesure | Ce que compte la carte de chaleur : Dollars, Tokens ou Réponses | métrique, unité, mode |
@@ -32,6 +35,8 @@ Un seul nom par chose, partout : boutons, menus, titres, bulles, messages d'erre
 
 | Term | Means | Not |
 | --- | --- | --- |
+| Couper un agent | Ne plus lire un agent et le retirer des totaux, sans effacer son historique | désactiver, supprimer, masquer |
+| Remettre un agent | Faire revenir un agent coupé dans la lecture et les totaux | réactiver, restaurer |
 | Réessayer | Relancer la lecture des journaux après un échec ou un dossier vide | recharger, actualiser |
 | Ouvrir Token Meter à la connexion | Démarrer Token Meter en fond à l'ouverture de la session (Réglages > Général). Pas encore dans l'app | lancer au démarrage, démarrage automatique |
 | Afficher dans le Finder | Montrer le dossier d'un projet dans le Finder (mot d'Apple) | ouvrir le dossier, révéler |
