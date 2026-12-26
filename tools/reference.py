@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Recalcule les totaux de Fixtures/projects/ et écrit Fixtures/reference.json.
+"""Recalcule les totaux de Fixtures/claude/projects/ et écrit Fixtures/claude/reference.json.
 
 Implémentation indépendante des règles du contrat (docs/REGLES.md), sans
 code Swift. Python 3.9, bibliothèque standard seulement.
@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 
 PARIS = ZoneInfo("Europe/Paris")
 HERE = os.path.dirname(os.path.abspath(__file__))
-FIX = os.path.join(os.path.dirname(HERE), "Fixtures")
+FIX = os.path.join(os.path.dirname(HERE), "Fixtures", "claude")
 
 # $ par million de tokens : entrée, écriture 5 min, écriture 1 h, lecture cache, sortie
 PRICES = {

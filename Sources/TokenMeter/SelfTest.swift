@@ -37,6 +37,7 @@ enum SelfTest {
                 rememberedChoicesChecks(model)
             } else {
                 await engineChecks(model.activity, usage: model.usage)
+                await agentChecks(model.engine, activity: model.activity)
                 await activityChecks()
                 // Choices the second launch must find again (S-010, S-015).
                 model.sidebar = .modeles
@@ -108,6 +109,38 @@ enum SelfTest {
         usage.values.reduce((0, 0, 0, 0.0)) { ($0.0 + $1.responses, $0.1 + $1.unknownPriceResponses, $0.2 + $1.tokens, $0.3 + $1.cost) }
     }
 
+    /// P-011: Claude Code is one agent among others, every response is its,
+    /// and cutting it empties the totals without losing anything.
+    private static func agentChecks(_ engine: LogEngine, activity: ActivityModel) async {
+        guard let ref = Reference.load(), let agents = try? await engine.agents(), let claude = agents.first else {
+            check("P-011 the engine lists its agents", false)
+            return
+        }
+        // The checks before added an answer: compare with what the map shows now.
+        let shown = sums(activity.usage).responses
+        check("P-011 Claude Code is the agent read, with every response",
+              agents.count == 1 && claude.info.id == .claudeCode && claude.enabled && claude.responses == shown && shown >= ref.responses,
+              "\(agents.map(\.info.id)) \(claude.responses) vs \(shown)")
+        check("P-011 its precision is Exact and its two broken lines with tokens are counted apart",
+              claude.info.precision == .exact && claude.unrecognizedLines == 2, "\(claude.unrecognizedLines)")
+        do {
+            try await engine.setAgent(.claudeCode, enabled: false)
+            let cut = try await engine.dailyUsage()
+            try await engine.setAgent(.claudeCode, enabled: true)
+            let back = try await engine.dailyUsage()
+            check("P-011 cutting Claude Code empties the totals, bringing it back restores them",
+                  cut.isEmpty && sums(back).responses == shown, "\(cut.count) days cut, \(sums(back).responses) back")
+            // The window follows (`.updated`): wait for the map to have every response again.
+            let start = ContinuousClock.now
+            while sums(activity.usage).responses != shown, ContinuousClock.now - start < .seconds(5) {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            check("P-011 the map has every response again", sums(activity.usage).responses == shown)
+        } catch {
+            check("P-011 cutting Claude Code and bringing it back", false, "\(error)")
+        }
+    }
+
     /// The real engine on a copy of the fake logs (S-001, S-003, S-008, S-009).
     private static func engineChecks(_ activity: ActivityModel, usage: UsageModel) async {
         await activity.waitForRead()
@@ -123,7 +156,7 @@ enum SelfTest {
 
         // S-001: the app's totals equal the totals computed outside the app.
         guard let ref = Reference.load() else {
-            check("S-001 Fixtures/reference.json is readable (APP_REFERENCE)", false)
+            check("S-001 Fixtures/claude/reference.json is readable (APP_REFERENCE)", false)
             return
         }
         let total = sums(activity.usage)

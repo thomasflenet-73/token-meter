@@ -7,16 +7,36 @@ public enum LogLine {
     /// timestamp. `line` has no trailing newline; `offset` is the position of
     /// its first byte in the journal. Never throws.
     public static func parse(_ line: Data, journal: String, offset: Int, sessionID: String, isSubagent: Bool) -> Response? {
+        if case .response(let r) = classify(line, journal: journal, offset: offset, sessionID: sessionID, isSubagent: isSubagent) {
+            return r
+        }
+        return nil
+    }
+
+    /// What a line gives. A line is unrecognized when it seems to carry
+    /// tokens (it says `"assistant"` and `"usage"`) and is broken JSON, or is
+    /// an assistant answer with a usage but no model, no readable timestamp,
+    /// or a usage of an unknown shape. Other lines are skipped: they never
+    /// held tokens (a user line, an answer with no usage, `<synthetic>`).
+    static func classify(_ line: Data, journal: String, offset: Int, sessionID: String, isSubagent: Bool) -> LineOutcome {
         // Cheap byte searches first: most lines (user, attachment, system...)
         // and the biggest ones are not answers, and never reach the decoder.
-        guard contains(line, assistantMarker), contains(line, usageMarker) else { return nil }
-        guard let raw = try? decoder.decode(RawLine.self, from: line),
-              raw.type == "assistant",
-              let message = raw.message,
-              let usage = message.usage,
-              let model = message.model, !model.isEmpty, model != "<synthetic>",
-              let stamp = raw.timestamp, let timestamp = parseTimestamp(stamp)
-        else { return nil }
+        guard contains(line, assistantMarker), contains(line, usageMarker) else { return .skipped }
+        guard let raw = try? decoder.decode(RawLine.self, from: line) else {
+            // Valid JSON of another shape (a line whose `message` is text, say)
+            // is not an answer. Broken JSON may have been one.
+            if let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any] {
+                return object["type"] as? String == "assistant"
+                    ? .unrecognized(reason: "unknown shape", at: (object["timestamp"] as? String).flatMap(parseTimestamp))
+                    : .skipped
+            }
+            return .unrecognized(reason: "broken JSON", at: nil)
+        }
+        guard raw.type == "assistant", let message = raw.message, let usage = message.usage else { return .skipped }
+        guard message.model != "<synthetic>" else { return .skipped }
+        let timestamp = raw.timestamp.flatMap(parseTimestamp)
+        guard let model = message.model, !model.isEmpty else { return .unrecognized(reason: "no model", at: timestamp) }
+        guard let timestamp else { return .unrecognized(reason: "no timestamp", at: nil) }
 
         let key: String
         if let id = message.id, !id.isEmpty, let request = raw.requestId, !request.isEmpty {
@@ -44,10 +64,11 @@ public enum LogLine {
             cacheRead: usage.cache_read_input_tokens ?? 0,
             webSearches: usage.server_tool_use?.web_search_requests ?? 0)
 
-        return Response(
+        return .response(Response(
             key: key, timestamp: timestamp, model: model, sessionID: sessionID, isSubagent: isSubagent,
             cwd: raw.cwd, tokens: tokens, isFast: usage.speed == "fast",
-            inferenceGeo: usage.inference_geo, stopReason: message.stop_reason)
+            inferenceGeo: usage.inference_geo, stopReason: message.stop_reason,
+            agent: .claudeCode, machine: Machine.local, provider: "anthropic", precision: .exact))
     }
 
     // MARK: Decoding

@@ -5,7 +5,7 @@ import SwiftUI
 // Token Meter
 //   TokenMeter                      the app
 //   APP_STORE=<file> TokenMeter     use another database (tests, experiments)
-//   APP_LOGS=<dir> TokenMeter       read these logs instead of ~/.claude/projects (only with APP_STORE)
+//   APP_LOGS=<dir> TokenMeter       read Claude Code's logs in this folder only, no other agent (only with APP_STORE)
 //   APP_TODAY=2026-12-01 TokenMeter pretend today is this day (only with APP_STORE), for stable snapshots
 //   APP_SNAPSHOT=<dir> TokenMeter   save a PNG of every sidebar page and Settings tab in light and dark mode, then quit
 //   TokenMeter --fond               start without a window or Dock icon (the login agent, S-026; off until ticket 13)
@@ -115,7 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 /// Where the data lives, and where the logs are read from.
 ///   database: ~/Library/Application Support/Token Meter/TokenMeter.sqlite
-///   logs:     ~/.claude/projects, read only, never written
+///   logs:     every agent's folders (LogEngine.standard), read only, never written
 enum Store {
     private static let env = ProcessInfo.processInfo.environment
 
@@ -136,10 +136,20 @@ enum Store {
     /// Claude Code's logs. APP_LOGS is honored only with a test store, so fake
     /// logs never land in the real database.
     static var logsFolder: URL {
-        if isOverridden, let path = env["APP_LOGS"], !path.isEmpty {
-            return URL(fileURLWithPath: path, isDirectory: true)
-        }
-        return URL.homeDirectory.appending(path: ".claude/projects", directoryHint: .isDirectory)
+        customLogs ?? URL.homeDirectory.appending(path: ".claude/projects", directoryHint: .isDirectory)
+    }
+
+    /// APP_LOGS, with a test store only.
+    static var customLogs: URL? {
+        guard isOverridden, let path = env["APP_LOGS"], !path.isEmpty else { return nil }
+        return URL(fileURLWithPath: path, isDirectory: true)
+    }
+
+    /// The engine: Claude Code in APP_LOGS for tests and snapshots, else
+    /// every agent in its usual folders.
+    static func makeEngine() -> LogEngine {
+        if let logs = customLogs { return LogEngine(logsFolder: logs, databaseURL: url) }
+        return LogEngine.standard(databaseURL: url)
     }
 
     /// "Today" for the heatmap: APP_TODAY (yyyy-MM-dd, test store only), else now.

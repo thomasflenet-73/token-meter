@@ -20,7 +20,7 @@ final class Workspace: @unchecked Sendable {
         database = root.appendingPathComponent("store/TokenMeter.sqlite")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         if copyFixtures {
-            try FileManager.default.copyItem(at: Self.fixtures.appendingPathComponent("projects"), to: logs)
+            try FileManager.default.copyItem(at: Self.fixtures.appendingPathComponent("claude/projects"), to: logs)
         } else {
             try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
         }
@@ -98,13 +98,13 @@ final class EventLog: Sendable {
     var updatedCount: Int { events.filter { $0 == .updated }.count }
 }
 
-/// `Fixtures/reference.json`, read when the test runs: no total is written
-/// in the tests.
+/// `Fixtures/<agent>/reference.json`, read when the test runs: no total is
+/// written in the tests.
 struct Reference {
     let json: [String: Any]
 
-    init() throws {
-        let data = try Data(contentsOf: Workspace.fixtures.appendingPathComponent("reference.json"))
+    init(agent: String = "claude") throws {
+        let data = try Data(contentsOf: Workspace.fixtures.appendingPathComponent("\(agent)/reference.json"))
         json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
@@ -118,13 +118,13 @@ struct Reference {
 /// Every journal under a folder, as the engine should see them, parsed
 /// outside the engine (whole files, complete lines only).
 func parseAllJournals(under folder: URL) throws -> [Response] {
-    let reader = LogReader(root: folder)
+    let reader = ClaudeCodeReader(roots: [folder])
     var all: [Response] = []
     for ref in reader.discover() {
-        let data = try Data(contentsOf: folder.appendingPathComponent(ref.path))
+        let data = try Data(contentsOf: URL(fileURLWithPath: ref.path))
         var from = 0
         while let nl = data[from...].firstIndex(of: 10) {
-            if nl > from, let r = LogLine.parse(data[from..<nl], journal: ref.path, offset: from,
+            if nl > from, let r = LogLine.parse(data[from..<nl], journal: ref.relative, offset: from,
                                                 sessionID: ref.session, isSubagent: ref.isSubagent) {
                 all.append(r)
             }

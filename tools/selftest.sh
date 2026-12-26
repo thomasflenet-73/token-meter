@@ -10,7 +10,7 @@ store=/tmp/$tag-self.store
 logs=/tmp/$tag-self-logs
 rm -f $store $store-shm $store-wal
 rm -rf $logs && cp -R "$APP_LOGS" $logs
-export APP_REFERENCE="$repo/Fixtures/reference.json"
+export APP_REFERENCE="$repo/Fixtures/claude/reference.json"
 export APP_LOGS=$logs
 echo "first launch"
 APP_STORE=$store $app --selftest || exit 1

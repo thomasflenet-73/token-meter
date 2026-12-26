@@ -27,13 +27,16 @@ public struct PriceTable: Sendable {
 
     private let prices: [String: Price]
     private let longPrices: [String: Price]
+    /// The threshold of each model that has a higher tier, when it is not `longPromptThreshold`.
+    private let longPromptThresholds: [String: Int]
     private let fastModels: Set<String>
     private let noGeoSurchargeModels: Set<String>
 
-    public init(prices: [String: Price], longPrices: [String: Price] = [:],
+    public init(prices: [String: Price], longPrices: [String: Price] = [:], longPromptThresholds: [String: Int] = [:],
                 fastModels: Set<String> = [], noGeoSurchargeModels: Set<String> = []) {
         self.prices = prices
         self.longPrices = longPrices
+        self.longPromptThresholds = longPromptThresholds
         self.fastModels = fastModels
         self.noGeoSurchargeModels = noGeoSurchargeModels
     }
@@ -92,9 +95,34 @@ public struct PriceTable: Sendable {
         return perMillion / 1_000_000 + Double(tokens.webSearches) * Self.webSearchPrice
     }
 
-    /// The cost of one response; the Haiku tier comes from its own tokens.
+    /// Dollars for tokens in a service mode: nil (standard) and "fast" are
+    /// known; any other mode has no price yet, so the cost is unknown, never
+    /// a guess (ticket 05 adds Codex's modes).
+    public func cost(_ tokens: TokenCounts, model: String, mode: String?, inferenceGeo: String?, longPrompt: Bool) -> Double? {
+        switch mode {
+        case nil: cost(tokens, model: model, isFast: false, inferenceGeo: inferenceGeo, longPrompt: longPrompt)
+        case "fast": cost(tokens, model: model, isFast: true, inferenceGeo: inferenceGeo, longPrompt: longPrompt)
+        default: nil
+        }
+    }
+
+    /// The prompt length above which a model's whole response takes its
+    /// higher tier; nil when the model has a single price. Asked when totals
+    /// are computed, never stored, so a new threshold applies to the past too.
+    public func longPromptThreshold(for model: String) -> Int? {
+        guard let id = resolve(model), longPrices[id] != nil else { return nil }
+        return longPromptThresholds[id] ?? Self.longPromptThreshold
+    }
+
+    /// True when a prompt of that length takes the model's higher tier.
+    public func isLongPrompt(model: String, promptLength: Int) -> Bool {
+        guard let threshold = longPromptThreshold(for: model) else { return false }
+        return promptLength > threshold
+    }
+
+    /// The cost of one response; the tier comes from its own tokens.
     public func cost(of response: Response) -> Double? {
-        cost(response.tokens, model: response.model, isFast: response.isFast, inferenceGeo: response.inferenceGeo,
-             longPrompt: response.tokens.promptLength > Self.longPromptThreshold)
+        cost(response.tokens, model: response.model, mode: response.mode, inferenceGeo: response.inferenceGeo,
+             longPrompt: isLongPrompt(model: response.model, promptLength: response.tokens.promptLength))
     }
 }

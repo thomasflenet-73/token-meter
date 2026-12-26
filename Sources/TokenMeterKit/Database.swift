@@ -1,9 +1,10 @@
 import Foundation
 import SQLite3
 
-/// What the database remembers about one journal file.
+/// What the database remembers about one file of an agent.
 struct JournalState: Sendable, Equatable {
     var id: Int64
+    var agent: AgentID
     var session: String
     var isSubagent: Bool
     /// Bytes seen at the last read.
@@ -15,16 +16,24 @@ struct JournalState: Sendable, Equatable {
     var headHash: Data
     /// SHA-256 of the `min(4096, position)` bytes before `position`.
     var tailHash: Data
+    /// What a reader of another form keeps between reads (`AgentReader`).
+    var cursor: String?
+    /// The reader version that last read it (ticket 09 reads again what an older one read).
+    var readerVersion: Int
     var absent: Bool
 }
 
-/// What one journal read hands to the database, in one transaction.
+/// What one read of a file hands to the database, in one transaction.
 struct JournalWrite: Sendable {
+    var agent: AgentID
+    var readerVersion: Int
+    /// Absolute path.
     var path: String
     var session: String
     var folder: String
     var isSubagent: Bool
-    /// The journal was rewritten: its first-read responses go away first.
+    /// The file was rewritten: what its previous read gave goes away first
+    /// (a response another file also gave stays).
     var replace: Bool
     /// The read started at byte 0 of a main journal: its first `cwd` sets the project.
     var setsProject: Bool
@@ -34,14 +43,18 @@ struct JournalWrite: Sendable {
     var mtime: Double
     var headHash: Data
     var tailHash: Data
-    var responses: [Response]
+    var cursor: String?
+    var responses: [ReadResponse]
+    var unrecognized: [UnrecognizedLine] = []
 }
 
-/// Totals of one group of responses: same 15-minute slot, model, speed, geo and tier.
+/// Totals of one group of responses: same 15-minute slot, provider, model,
+/// mode, geo and price tier.
 struct UsageGroup: Sendable {
     var slot: Int
+    var provider: String? = nil
     var model: String
-    var isFast: Bool
+    var mode: String?
     var geo: String?
     var longPrompt: Bool
     var responses: Int
@@ -58,6 +71,15 @@ struct ProjectGroup: Sendable {
     var last: Double = 0
 }
 
+/// One agent in the database.
+struct AgentRow: Sendable, Equatable {
+    var id: AgentID
+    var enabled: Bool
+    var responses: Int
+    var unrecognized: Int
+    var lastUnrecognized: Double?
+}
+
 struct DatabaseError: Error, CustomStringConvertible {
     var code: Int32
     var message: String
@@ -69,16 +91,34 @@ struct DatabaseError: Error, CustomStringConvertible {
 /// The engine makes a writer instance and a read-only instance, so reading
 /// totals never waits for a write.
 ///
-/// Tables: `journals` (files read and where), `sessions`, `responses` (raw
-/// tokens, never a cost), `meta`. Schema version in `PRAGMA user_version`.
+/// Format 2, decided once for every agent (ticket 02). Schema version in
+/// `PRAGMA user_version`. Only numbers, dates, model ids, project paths and
+/// identifiers go in, never a word of a conversation.
+/// - `responses`: one row per response, raw tokens, never a cost. Agent,
+///   machine, provider, model, mode, geo, reasoning (shown, never added),
+///   the cost the agent announces, the precision, the reader version.
+///   The price tier is not stored: `tm_long_prompt()` decides it when totals
+///   are asked, so a new threshold or price applies to the past too.
+/// - `lines`: every line (or row, or reading) that gave a response. A
+///   response with more than one line had duplicates set aside (ticket 12);
+///   a rewritten file takes away only the responses no other file still gives.
+/// - `journals`: every file read and where the next read starts; `cursor`
+///   for the forms that are not growing logs. Kept, marked absent, when the
+///   file goes away: its responses stay.
+/// - `sessions`: per agent, the project (first `cwd`) and the span.
+/// - `unrecognized`: lines with tokens the reader did not understand.
+/// - `agents`: which agents are cut (not read, not counted, history kept).
+/// - `meta`: key and value.
 actor Database {
-    static let schemaVersion: Int32 = 1
+    static let schemaVersion: Int32 = 2
     /// A slot is 15 minutes: every real time zone offset is a multiple of it,
     /// so a slot never straddles midnight.
     static let slotSeconds = 900.0
 
     let url: URL
     let readOnly: Bool
+    /// Decides the price tier of a response from its model and prompt length.
+    private let longPrompt: @Sendable (String, Int) -> Bool
     private var db: OpaquePointer?
     private var cache: [String: OpaquePointer] = [:]
     /// Tests only: the next `apply` calls fail just before COMMIT (rolled back).
@@ -87,9 +127,12 @@ actor Database {
     private var groupsCache: (version: Int, groups: [UsageGroup])?
     private var projectGroupsCache: (version: Int, groups: [ProjectGroup], spans: [(project: String?, first: Double, last: Double)])?
 
-    init(url: URL, readOnly: Bool) {
+    init(url: URL, readOnly: Bool, longPrompt: @escaping @Sendable (String, Int) -> Bool = { model, length in
+        PriceTable.standard.isLongPrompt(model: model, promptLength: length)
+    }) {
         self.url = url
         self.readOnly = readOnly
+        self.longPrompt = longPrompt
     }
 
     isolated deinit {
@@ -110,6 +153,26 @@ actor Database {
         } else {
             try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         }
+        try connect()
+        do {
+            if readOnly {
+                guard try userVersion() == Self.schemaVersion else { close(); return false }
+            } else {
+                if try setAsideFirstFormat() { try connect() }
+                try exec("PRAGMA journal_mode=WAL")
+                try exec("PRAGMA synchronous=NORMAL")
+                try exec("PRAGMA temp_store=MEMORY")
+                try exec("PRAGMA cache_size=-32000")
+                try migrate()
+            }
+        } catch {
+            close()
+            throw error
+        }
+        return true
+    }
+
+    private func connect() throws {
         var handle: OpaquePointer?
         let flags = readOnly ? SQLITE_OPEN_READONLY : (SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE)
         let rc = sqlite3_open_v2(url.path, &handle, flags | SQLITE_OPEN_FULLMUTEX, nil)
@@ -120,19 +183,30 @@ actor Database {
         }
         db = handle
         sqlite3_busy_timeout(handle, 10_000)
-        do {
-            if readOnly {
-                guard try userVersion() == Self.schemaVersion else { close(); return false }
-            } else {
-                try exec("PRAGMA journal_mode=WAL")
-                try exec("PRAGMA synchronous=NORMAL")
-                try exec("PRAGMA temp_store=MEMORY")
-                try exec("PRAGMA cache_size=-32000")
-                try migrate()
-            }
-        } catch {
-            close()
-            throw error
+        // The price tier, decided when totals are asked.
+        let box = Unmanaged.passRetained(LongPromptBox(longPrompt)).toOpaque()
+        sqlite3_create_function_v2(handle, "tm_long_prompt", 2, SQLITE_UTF8 | SQLITE_DETERMINISTIC, box, { context, _, values in
+            guard let context, let values, let raw = sqlite3_user_data(context) else { return }
+            let box = Unmanaged<LongPromptBox>.fromOpaque(raw).takeUnretainedValue()
+            let model = sqlite3_value_text(values[0]).map { String(cString: $0) } ?? ""
+            sqlite3_result_int(context, box.decide(model, Int(sqlite3_value_int64(values[1]))) ? 1 : 0)
+        }, nil, nil, { raw in
+            if let raw { Unmanaged<LongPromptBox>.fromOpaque(raw).release() }
+        })
+    }
+
+    /// A database of the first format (before ticket 02, a few hours old at
+    /// most, and only ever made from journals that are still there) is kept
+    /// aside as `<name>.format1`, and a new one starts. Returns true when it
+    /// did, and the connection is closed.
+    private func setAsideFirstFormat() throws -> Bool {
+        guard try userVersion() == 1 else { return false }
+        close()
+        let fm = FileManager.default
+        let aside = URL(fileURLWithPath: url.path + ".format1")
+        for suffix in ["", "-wal", "-shm"] { try? fm.removeItem(atPath: aside.path + suffix) }
+        for suffix in ["", "-wal", "-shm"] where fm.fileExists(atPath: url.path + suffix) {
+            try fm.moveItem(atPath: url.path + suffix, toPath: aside.path + suffix)
         }
         return true
     }
@@ -152,12 +226,16 @@ actor Database {
         if version > Self.schemaVersion {
             throw DatabaseError(code: SQLITE_SCHEMA, message: "database from a newer Token Meter (schema \(version))")
         }
-        if version < 1 {
+        if version < 2 {
             try exec("BEGIN IMMEDIATE")
             do {
                 try exec("""
+                CREATE TABLE IF NOT EXISTS agents(
+                    id TEXT PRIMARY KEY,
+                    enabled INTEGER NOT NULL DEFAULT 1);
                 CREATE TABLE IF NOT EXISTS journals(
                     id INTEGER PRIMARY KEY,
+                    agent TEXT NOT NULL,
                     path TEXT NOT NULL UNIQUE,
                     session TEXT NOT NULL,
                     is_subagent INTEGER NOT NULL,
@@ -166,19 +244,27 @@ actor Database {
                     mtime REAL NOT NULL,
                     head_hash BLOB NOT NULL,
                     tail_hash BLOB NOT NULL,
+                    cursor TEXT,
+                    reader_version INTEGER NOT NULL,
                     absent INTEGER NOT NULL DEFAULT 0);
                 CREATE TABLE IF NOT EXISTS sessions(
-                    id TEXT PRIMARY KEY,
+                    agent TEXT NOT NULL,
+                    id TEXT NOT NULL,
+                    machine TEXT NOT NULL,
                     project TEXT,
                     folder TEXT,
                     first_ts REAL,
-                    last_ts REAL);
+                    last_ts REAL,
+                    PRIMARY KEY(agent, id));
                 CREATE TABLE IF NOT EXISTS responses(
                     id INTEGER PRIMARY KEY,
                     key TEXT NOT NULL UNIQUE,
+                    agent TEXT NOT NULL,
+                    machine TEXT NOT NULL,
+                    provider TEXT,
+                    model TEXT NOT NULL,
                     ts REAL NOT NULL,
                     slot INTEGER NOT NULL,
-                    model TEXT NOT NULL,
                     session TEXT NOT NULL,
                     is_subagent INTEGER NOT NULL,
                     input INTEGER NOT NULL,
@@ -187,17 +273,33 @@ actor Database {
                     cache_write_1h INTEGER NOT NULL,
                     cache_read INTEGER NOT NULL,
                     web_searches INTEGER NOT NULL,
-                    fast INTEGER NOT NULL,
+                    reasoning INTEGER NOT NULL,
+                    reported_cost REAL,
+                    mode TEXT,
                     geo TEXT,
                     stop_reason TEXT,
-                    long_prompt INTEGER NOT NULL,
-                    journal_id INTEGER NOT NULL);
-                CREATE INDEX IF NOT EXISTS responses_journal ON responses(journal_id);
-                CREATE INDEX IF NOT EXISTS responses_session ON responses(session);
+                    precision TEXT NOT NULL,
+                    reader_version INTEGER NOT NULL);
+                CREATE INDEX IF NOT EXISTS responses_session ON responses(agent, session);
                 CREATE INDEX IF NOT EXISTS responses_totals ON responses(
-                    slot, model, fast, geo, long_prompt, input, output, cache_write_5m, cache_write_1h, cache_read, web_searches);
+                    slot, provider, model, mode, geo, agent, input, output, cache_write_5m, cache_write_1h, cache_read,
+                    web_searches, reasoning);
+                CREATE INDEX IF NOT EXISTS responses_ts ON responses(ts);
+                CREATE TABLE IF NOT EXISTS lines(
+                    journal_id INTEGER NOT NULL,
+                    offset INTEGER NOT NULL,
+                    response_id INTEGER NOT NULL,
+                    PRIMARY KEY(journal_id, offset)) WITHOUT ROWID;
+                CREATE INDEX IF NOT EXISTS lines_response ON lines(response_id);
+                CREATE TABLE IF NOT EXISTS unrecognized(
+                    journal_id INTEGER NOT NULL,
+                    offset INTEGER NOT NULL,
+                    agent TEXT NOT NULL,
+                    ts REAL,
+                    reason TEXT NOT NULL,
+                    PRIMARY KEY(journal_id, offset)) WITHOUT ROWID;
                 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
-                PRAGMA user_version = 1;
+                PRAGMA user_version = 2;
                 """)
                 try exec("COMMIT")
             } catch {
@@ -210,15 +312,18 @@ actor Database {
     // MARK: Reads for the engine
 
     func journalStates() throws -> [String: JournalState] {
-        let s = try statement("SELECT id,path,session,is_subagent,size,position,mtime,head_hash,tail_hash,absent FROM journals")
+        let s = try statement("""
+        SELECT id,path,agent,session,is_subagent,size,position,mtime,head_hash,tail_hash,cursor,reader_version,absent FROM journals
+        """)
         defer { sqlite3_reset(s) }
         var result: [String: JournalState] = [:]
         while sqlite3_step(s) == SQLITE_ROW {
             result[text(s, 1)!] = JournalState(
-                id: sqlite3_column_int64(s, 0), session: text(s, 2)!, isSubagent: sqlite3_column_int(s, 3) != 0,
-                size: Int(sqlite3_column_int64(s, 4)), position: Int(sqlite3_column_int64(s, 5)),
-                mtime: sqlite3_column_double(s, 6), headHash: blob(s, 7), tailHash: blob(s, 8),
-                absent: sqlite3_column_int(s, 9) != 0)
+                id: sqlite3_column_int64(s, 0), agent: AgentID(text(s, 2)!), session: text(s, 3)!,
+                isSubagent: sqlite3_column_int(s, 4) != 0,
+                size: Int(sqlite3_column_int64(s, 5)), position: Int(sqlite3_column_int64(s, 6)),
+                mtime: sqlite3_column_double(s, 7), headHash: blob(s, 8), tailHash: blob(s, 9),
+                cursor: text(s, 10), readerVersion: Int(sqlite3_column_int64(s, 11)), absent: sqlite3_column_int(s, 12) != 0)
         }
         return result
     }
@@ -244,11 +349,56 @@ actor Database {
         }
     }
 
+    // MARK: Agents
+
+    /// Every agent the database knows: those of `known` (added, switched on)
+    /// and those that only have responses (an import, a reader gone).
+    func agentRows(known: [AgentID] = []) throws -> [AgentRow] {
+        if !readOnly, !known.isEmpty {
+            let add = try statement("INSERT OR IGNORE INTO agents(id, enabled) VALUES(?, 1)")
+            for id in known { bind(add, 1, id.rawValue); try stepDone(add) }
+        }
+        let s = try statement("""
+        WITH ids AS (SELECT id FROM agents UNION SELECT DISTINCT agent FROM responses)
+        SELECT ids.id, COALESCE(a.enabled, 1),
+               (SELECT COUNT(*) FROM responses r WHERE r.agent = ids.id),
+               (SELECT COUNT(*) FROM unrecognized u WHERE u.agent = ids.id),
+               (SELECT MAX(ts) FROM unrecognized u WHERE u.agent = ids.id)
+        FROM ids LEFT JOIN agents a ON a.id = ids.id ORDER BY ids.id
+        """)
+        defer { sqlite3_reset(s) }
+        var rows: [AgentRow] = []
+        while sqlite3_step(s) == SQLITE_ROW {
+            rows.append(AgentRow(id: AgentID(text(s, 0)!), enabled: sqlite3_column_int(s, 1) != 0,
+                                 responses: Int(sqlite3_column_int64(s, 2)), unrecognized: Int(sqlite3_column_int64(s, 3)),
+                                 lastUnrecognized: sqlite3_column_type(s, 4) == SQLITE_NULL ? nil : sqlite3_column_double(s, 4)))
+        }
+        return rows
+    }
+
+    /// Agents that are cut.
+    func disabledAgents() throws -> Set<AgentID> {
+        let s = try statement("SELECT id FROM agents WHERE enabled = 0")
+        defer { sqlite3_reset(s) }
+        var out = Set<AgentID>()
+        while sqlite3_step(s) == SQLITE_ROW { out.insert(AgentID(text(s, 0)!)) }
+        return out
+    }
+
+    /// Cuts an agent or brings it back. Nothing is deleted.
+    func setAgent(_ id: AgentID, enabled: Bool) throws {
+        let s = try statement("INSERT INTO agents(id, enabled) VALUES(?, ?) ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled")
+        defer { sqlite3_reset(s) }
+        bind(s, 1, id.rawValue); sqlite3_bind_int(s, 2, enabled ? 1 : 0)
+        try stepDone(s)
+    }
+
     // MARK: Writes
 
-    /// Writes what one session's journals gave, in one transaction: the
-    /// responses (merged with `Dedup.merge` rules when the key exists), the
-    /// journal positions and the session row. Returns responses written.
+    /// Writes what one session's files gave, in one transaction: the
+    /// responses (merged with `Dedup.merge` rules when the key exists), their
+    /// lines, the unrecognized lines, the file positions and the session
+    /// row. Returns responses written.
     @discardableResult
     func apply(_ writes: [JournalWrite]) throws -> Int {
         try exec("BEGIN IMMEDIATE")
@@ -267,58 +417,79 @@ actor Database {
         }
     }
 
+    private struct SessionRef: Hashable { var agent: String; var id: String }
+
     private func write(_ w: JournalWrite) throws -> Int {
-        // The journal row.
+        // The file's row.
         let up = try statement("""
-        INSERT INTO journals(path,session,is_subagent,size,position,mtime,head_hash,tail_hash,absent)
-        VALUES(?,?,?,?,?,?,?,?,0)
-        ON CONFLICT(path) DO UPDATE SET session=excluded.session, is_subagent=excluded.is_subagent,
+        INSERT INTO journals(agent,path,session,is_subagent,size,position,mtime,head_hash,tail_hash,cursor,reader_version,absent)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,0)
+        ON CONFLICT(path) DO UPDATE SET agent=excluded.agent, session=excluded.session, is_subagent=excluded.is_subagent,
             size=excluded.size, position=excluded.position, mtime=excluded.mtime,
-            head_hash=excluded.head_hash, tail_hash=excluded.tail_hash, absent=0
+            head_hash=excluded.head_hash, tail_hash=excluded.tail_hash, cursor=excluded.cursor,
+            reader_version=excluded.reader_version, absent=0
         RETURNING id
         """)
-        bind(up, 1, w.path); bind(up, 2, w.session); sqlite3_bind_int(up, 3, w.isSubagent ? 1 : 0)
-        sqlite3_bind_int64(up, 4, Int64(w.size)); sqlite3_bind_int64(up, 5, Int64(w.position))
-        sqlite3_bind_double(up, 6, w.mtime); bind(up, 7, w.headHash); bind(up, 8, w.tailHash)
+        bind(up, 1, w.agent.rawValue); bind(up, 2, w.path); bind(up, 3, w.session); sqlite3_bind_int(up, 4, w.isSubagent ? 1 : 0)
+        sqlite3_bind_int64(up, 5, Int64(w.size)); sqlite3_bind_int64(up, 6, Int64(w.position))
+        sqlite3_bind_double(up, 7, w.mtime); bind(up, 8, w.headHash); bind(up, 9, w.tailHash); bind(up, 10, w.cursor)
+        sqlite3_bind_int64(up, 11, Int64(w.readerVersion))
         guard sqlite3_step(up) == SQLITE_ROW else { sqlite3_reset(up); throw lastError() }
         let journalID = sqlite3_column_int64(up, 0)
         sqlite3_reset(up)
 
-        // A rewritten journal: its first-read responses are replaced.
-        var touched: Set<String> = [w.session]
+        // A rewritten file: its previous lines go, and the responses that no
+        // other file still gives go with them.
+        var touched: Set<SessionRef> = [SessionRef(agent: w.agent.rawValue, id: w.session)]
         if w.replace {
-            let sel = try statement("SELECT DISTINCT session FROM responses WHERE journal_id=?")
+            let sel = try statement("""
+            SELECT DISTINCT r.agent, r.session FROM lines l JOIN responses r ON r.id = l.response_id WHERE l.journal_id = ?
+            """)
             sqlite3_bind_int64(sel, 1, journalID)
-            while sqlite3_step(sel) == SQLITE_ROW { touched.insert(text(sel, 0)!) }
+            while sqlite3_step(sel) == SQLITE_ROW { touched.insert(SessionRef(agent: text(sel, 0)!, id: text(sel, 1)!)) }
             sqlite3_reset(sel)
-            let del = try statement("DELETE FROM responses WHERE journal_id=?")
-            sqlite3_bind_int64(del, 1, journalID)
-            try stepDone(del)
+            try exec("CREATE TEMP TABLE IF NOT EXISTS replaced(id INTEGER PRIMARY KEY)")
+            try exec("DELETE FROM temp.replaced")
+            let keep = try statement("INSERT OR IGNORE INTO temp.replaced(id) SELECT response_id FROM lines WHERE journal_id = ?")
+            sqlite3_bind_int64(keep, 1, journalID)
+            try stepDone(keep)
+            for sql in ["DELETE FROM lines WHERE journal_id = ?", "DELETE FROM unrecognized WHERE journal_id = ?"] {
+                let del = try statement(sql)
+                sqlite3_bind_int64(del, 1, journalID)
+                try stepDone(del)
+            }
+            try exec("""
+            DELETE FROM responses WHERE id IN (SELECT id FROM temp.replaced)
+                AND NOT EXISTS (SELECT 1 FROM lines WHERE lines.response_id = responses.id)
+            """)
         }
 
         // The session row.
-        let ses = try statement("INSERT OR IGNORE INTO sessions(id,folder) VALUES(?,?)")
-        bind(ses, 1, w.session); bind(ses, 2, w.folder)
+        let ses = try statement("INSERT OR IGNORE INTO sessions(agent,id,machine,folder) VALUES(?,?,?,?)")
+        bind(ses, 1, w.agent.rawValue); bind(ses, 2, w.session); bind(ses, 3, Machine.local); bind(ses, 4, w.folder)
         try stepDone(ses)
         if let cwd = w.firstCwd {
-            let sql = w.setsProject ? "UPDATE sessions SET project=? WHERE id=?"
-                : "UPDATE sessions SET project=COALESCE(project,?) WHERE id=?"
+            let sql = w.setsProject ? "UPDATE sessions SET project=? WHERE agent=? AND id=?"
+                : "UPDATE sessions SET project=COALESCE(project,?) WHERE agent=? AND id=?"
             let p = try statement(sql)
-            bind(p, 1, cwd); bind(p, 2, w.session)
+            bind(p, 1, cwd); bind(p, 2, w.agent.rawValue); bind(p, 3, w.session)
             try stepDone(p)
         }
 
         // The responses. On a key that exists, the same rule as `Dedup.merge`:
         // the preferred line (has a stop_reason, else more output) gives
-        // tokens, stop_reason, speed, geo, model; the timestamp is the oldest;
-        // session and journal stay those of the first line read.
+        // tokens, stop_reason, mode, geo, model, provider and announced cost;
+        // the timestamp is the oldest; agent, machine and session stay those
+        // of the first line read.
         let ins = try statement("""
-        INSERT INTO responses(key,ts,slot,model,session,is_subagent,input,output,cache_write_5m,cache_write_1h,
-                              cache_read,web_searches,fast,geo,stop_reason,long_prompt,journal_id)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        INSERT INTO responses(key,agent,machine,provider,model,ts,slot,session,is_subagent,input,output,cache_write_5m,
+                              cache_write_1h,cache_read,web_searches,reasoning,reported_cost,mode,geo,stop_reason,precision,
+                              reader_version)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(key) DO UPDATE SET
             ts = MIN(ts, excluded.ts),
             slot = MIN(slot, excluded.slot),
+            provider = CASE WHEN \(Self.prefers) THEN excluded.provider ELSE provider END,
             model = CASE WHEN \(Self.prefers) THEN excluded.model ELSE model END,
             input = CASE WHEN \(Self.prefers) THEN excluded.input ELSE input END,
             output = CASE WHEN \(Self.prefers) THEN excluded.output ELSE output END,
@@ -326,44 +497,64 @@ actor Database {
             cache_write_1h = CASE WHEN \(Self.prefers) THEN excluded.cache_write_1h ELSE cache_write_1h END,
             cache_read = CASE WHEN \(Self.prefers) THEN excluded.cache_read ELSE cache_read END,
             web_searches = CASE WHEN \(Self.prefers) THEN excluded.web_searches ELSE web_searches END,
-            fast = CASE WHEN \(Self.prefers) THEN excluded.fast ELSE fast END,
+            reasoning = CASE WHEN \(Self.prefers) THEN excluded.reasoning ELSE reasoning END,
+            reported_cost = CASE WHEN \(Self.prefers) THEN excluded.reported_cost ELSE reported_cost END,
+            mode = CASE WHEN \(Self.prefers) THEN excluded.mode ELSE mode END,
             geo = CASE WHEN \(Self.prefers) THEN excluded.geo ELSE geo END,
-            long_prompt = CASE WHEN \(Self.prefers) THEN excluded.long_prompt ELSE long_prompt END,
             stop_reason = CASE WHEN \(Self.prefers) THEN excluded.stop_reason ELSE stop_reason END
+        RETURNING id
         """)
+        let line = try statement("INSERT OR REPLACE INTO lines(journal_id, offset, response_id) VALUES(?,?,?)")
         var count = 0
-        for r in w.responses {
+        for item in w.responses {
+            let r = item.response
             sqlite3_reset(ins)
-            bind(ins, 1, r.key)
+            bind(ins, 1, r.key); bind(ins, 2, r.agent.rawValue); bind(ins, 3, r.machine); bind(ins, 4, r.provider); bind(ins, 5, r.model)
             let seconds = r.timestamp.timeIntervalSince1970
-            sqlite3_bind_double(ins, 2, seconds)
-            sqlite3_bind_int64(ins, 3, Int64((seconds / Self.slotSeconds).rounded(.down)))
-            bind(ins, 4, r.model); bind(ins, 5, r.sessionID)
-            sqlite3_bind_int(ins, 6, r.isSubagent ? 1 : 0)
-            sqlite3_bind_int64(ins, 7, Int64(r.tokens.input))
-            sqlite3_bind_int64(ins, 8, Int64(r.tokens.output))
-            sqlite3_bind_int64(ins, 9, Int64(r.tokens.cacheWrite5m))
-            sqlite3_bind_int64(ins, 10, Int64(r.tokens.cacheWrite1h))
-            sqlite3_bind_int64(ins, 11, Int64(r.tokens.cacheRead))
-            sqlite3_bind_int64(ins, 12, Int64(r.tokens.webSearches))
-            sqlite3_bind_int(ins, 13, r.isFast ? 1 : 0)
-            bind(ins, 14, r.inferenceGeo)
-            bind(ins, 15, r.stopReason)
-            sqlite3_bind_int(ins, 16, r.tokens.promptLength > PriceTable.longPromptThreshold ? 1 : 0)
-            sqlite3_bind_int64(ins, 17, journalID)
-            guard sqlite3_step(ins) == SQLITE_DONE else { sqlite3_reset(ins); throw lastError() }
+            sqlite3_bind_double(ins, 6, seconds)
+            sqlite3_bind_int64(ins, 7, Int64((seconds / Self.slotSeconds).rounded(.down)))
+            bind(ins, 8, r.sessionID)
+            sqlite3_bind_int(ins, 9, r.isSubagent ? 1 : 0)
+            sqlite3_bind_int64(ins, 10, Int64(r.tokens.input))
+            sqlite3_bind_int64(ins, 11, Int64(r.tokens.output))
+            sqlite3_bind_int64(ins, 12, Int64(r.tokens.cacheWrite5m))
+            sqlite3_bind_int64(ins, 13, Int64(r.tokens.cacheWrite1h))
+            sqlite3_bind_int64(ins, 14, Int64(r.tokens.cacheRead))
+            sqlite3_bind_int64(ins, 15, Int64(r.tokens.webSearches))
+            sqlite3_bind_int64(ins, 16, Int64(r.tokens.reasoning))
+            if let cost = r.reportedCost { sqlite3_bind_double(ins, 17, cost) } else { sqlite3_bind_null(ins, 17) }
+            bind(ins, 18, r.mode)
+            bind(ins, 19, r.inferenceGeo)
+            bind(ins, 20, r.stopReason)
+            bind(ins, 21, r.precision.rawValue)
+            sqlite3_bind_int64(ins, 22, Int64(w.readerVersion))
+            guard sqlite3_step(ins) == SQLITE_ROW else { sqlite3_reset(ins); throw lastError() }
+            let responseID = sqlite3_column_int64(ins, 0)
+            sqlite3_reset(ins)
+            sqlite3_bind_int64(line, 1, journalID); sqlite3_bind_int64(line, 2, Int64(item.offset)); sqlite3_bind_int64(line, 3, responseID)
+            try stepDone(line)
             count += 1
         }
-        sqlite3_reset(ins)
+
+        // Lines it did not understand.
+        if !w.unrecognized.isEmpty {
+            let un = try statement("INSERT OR REPLACE INTO unrecognized(journal_id, offset, agent, ts, reason) VALUES(?,?,?,?,?)")
+            for u in w.unrecognized {
+                sqlite3_bind_int64(un, 1, journalID); sqlite3_bind_int64(un, 2, Int64(u.offset)); bind(un, 3, w.agent.rawValue)
+                if let at = u.at { sqlite3_bind_double(un, 4, at.timeIntervalSince1970) } else { sqlite3_bind_null(un, 4) }
+                bind(un, 5, u.reason)
+                try stepDone(un)
+            }
+        }
 
         // First and last response of every session touched.
         let range = try statement("""
-        UPDATE sessions SET first_ts=(SELECT MIN(ts) FROM responses WHERE session=sessions.id),
-                            last_ts=(SELECT MAX(ts) FROM responses WHERE session=sessions.id)
-        WHERE id=?
+        UPDATE sessions SET first_ts=(SELECT MIN(ts) FROM responses WHERE agent=sessions.agent AND session=sessions.id),
+                            last_ts=(SELECT MAX(ts) FROM responses WHERE agent=sessions.agent AND session=sessions.id)
+        WHERE agent=? AND id=?
         """)
-        for id in touched {
-            bind(range, 1, id)
+        for ref in touched {
+            bind(range, 1, ref.agent); bind(range, 2, ref.id)
             try stepDone(range)
         }
         return count
@@ -375,7 +566,7 @@ actor Database {
      OR ((excluded.stop_reason IS NOT NULL) = (stop_reason IS NOT NULL) AND excluded.output > output))
     """
 
-    /// Journals that were not found on disk: kept, marked absent. Their
+    /// Files that were not found on disk: kept, marked absent. Their
     /// responses stay (S-009).
     func markAbsent(paths: [String]) throws {
         guard !paths.isEmpty else { return }
@@ -392,56 +583,71 @@ actor Database {
 
     // MARK: Totals
 
-    /// Raw sums by 15-minute slot, model, speed, geo and tier. The engine
-    /// turns slots into days (time zone) and groups into dollars (prices).
-    /// Cached until another connection commits.
+    /// Responses of the agents that are not cut.
+    private static let counted = "agent NOT IN (SELECT id FROM agents WHERE enabled = 0)"
+    /// The price tier of a row, decided now.
+    private static let tier = "tm_long_prompt(model, input + cache_write_5m + cache_write_1h + cache_read)"
+    private static let sums = """
+    COUNT(*), SUM(input), SUM(output), SUM(cache_write_5m), SUM(cache_write_1h), SUM(cache_read), SUM(web_searches), SUM(reasoning)
+    """
+
+    /// Reads the 8 columns of `sums` from column `i`.
+    private func sums(_ s: OpaquePointer, from i: Int32) -> (Int, TokenCounts) {
+        func n(_ k: Int32) -> Int { Int(sqlite3_column_int64(s, i + k)) }
+        return (n(0), TokenCounts(input: n(1), output: n(2), cacheWrite5m: n(3), cacheWrite1h: n(4), cacheRead: n(5),
+                                  webSearches: n(6), reasoning: n(7)))
+    }
+
+    /// Raw sums by 15-minute slot, provider, model, mode, geo and tier. The
+    /// engine turns slots into days (time zone) and groups into dollars
+    /// (prices). Cut agents are left out. Cached until another connection commits.
     func usageGroups() throws -> [UsageGroup] {
         let version = try dataVersion()
         if let c = groupsCache, c.version == version { return c.groups }
         let s = try statement("""
-        SELECT slot, model, fast, geo, long_prompt, COUNT(*),
-               SUM(input), SUM(output), SUM(cache_write_5m), SUM(cache_write_1h), SUM(cache_read), SUM(web_searches)
-        FROM responses GROUP BY slot, model, fast, geo, long_prompt
+        SELECT slot, provider, model, mode, geo, \(Self.tier) AS long_prompt, \(Self.sums)
+        FROM responses WHERE \(Self.counted) GROUP BY slot, provider, model, mode, geo, long_prompt
         """)
         defer { sqlite3_reset(s) }
         var groups: [UsageGroup] = []
         while sqlite3_step(s) == SQLITE_ROW {
-            groups.append(UsageGroup(
-                slot: Int(sqlite3_column_int64(s, 0)), model: text(s, 1)!, isFast: sqlite3_column_int(s, 2) != 0,
-                geo: text(s, 3), longPrompt: sqlite3_column_int(s, 4) != 0, responses: Int(sqlite3_column_int64(s, 5)),
-                tokens: TokenCounts(input: Int(sqlite3_column_int64(s, 6)), output: Int(sqlite3_column_int64(s, 7)),
-                                    cacheWrite5m: Int(sqlite3_column_int64(s, 8)), cacheWrite1h: Int(sqlite3_column_int64(s, 9)),
-                                    cacheRead: Int(sqlite3_column_int64(s, 10)), webSearches: Int(sqlite3_column_int64(s, 11)))))
+            let (count, tokens) = sums(s, from: 6)
+            groups.append(UsageGroup(slot: Int(sqlite3_column_int64(s, 0)), provider: text(s, 1), model: text(s, 2)!,
+                                     mode: text(s, 3), geo: text(s, 4), longPrompt: sqlite3_column_int(s, 5) != 0,
+                                     responses: count, tokens: tokens))
         }
         groupsCache = (version, groups)
         return groups
     }
 
     /// The same sums as `usageGroups`, split by project too, and the first
-    /// and last response of every session that has one (M2). Cached until
-    /// another connection commits.
+    /// and last response of every session that has one (M2). Cut agents are
+    /// left out. Cached until another connection commits.
     func projectGroups() throws -> (groups: [ProjectGroup], spans: [(project: String?, first: Double, last: Double)]) {
         let version = try dataVersion()
         if let c = projectGroupsCache, c.version == version { return (c.groups, c.spans) }
         let s = try statement("""
-        SELECT r.slot, r.model, r.fast, r.geo, r.long_prompt, s.project, COUNT(*),
-               SUM(r.input), SUM(r.output), SUM(r.cache_write_5m), SUM(r.cache_write_1h), SUM(r.cache_read), SUM(r.web_searches),
-               MIN(r.ts), MAX(r.ts)
-        FROM responses r LEFT JOIN sessions s ON s.id = r.session
-        GROUP BY r.slot, r.model, r.fast, r.geo, r.long_prompt, s.project
+        SELECT r.slot, r.provider, r.model, r.mode, r.geo,
+               tm_long_prompt(r.model, r.input + r.cache_write_5m + r.cache_write_1h + r.cache_read) AS long_prompt,
+               s.project, COUNT(*), SUM(r.input), SUM(r.output), SUM(r.cache_write_5m), SUM(r.cache_write_1h),
+               SUM(r.cache_read), SUM(r.web_searches), SUM(r.reasoning), MIN(r.ts), MAX(r.ts)
+        FROM responses r LEFT JOIN sessions s ON s.agent = r.agent AND s.id = r.session
+        WHERE r.\(Self.counted)
+        GROUP BY r.slot, r.provider, r.model, r.mode, r.geo, long_prompt, s.project
         """)
         var groups: [ProjectGroup] = []
         while sqlite3_step(s) == SQLITE_ROW {
-            groups.append(ProjectGroup(group: UsageGroup(
-                slot: Int(sqlite3_column_int64(s, 0)), model: text(s, 1)!, isFast: sqlite3_column_int(s, 2) != 0,
-                geo: text(s, 3), longPrompt: sqlite3_column_int(s, 4) != 0, responses: Int(sqlite3_column_int64(s, 6)),
-                tokens: TokenCounts(input: Int(sqlite3_column_int64(s, 7)), output: Int(sqlite3_column_int64(s, 8)),
-                                    cacheWrite5m: Int(sqlite3_column_int64(s, 9)), cacheWrite1h: Int(sqlite3_column_int64(s, 10)),
-                                    cacheRead: Int(sqlite3_column_int64(s, 11)), webSearches: Int(sqlite3_column_int64(s, 12)))),
-                project: text(s, 5), first: sqlite3_column_double(s, 13), last: sqlite3_column_double(s, 14)))
+            let (count, tokens) = sums(s, from: 7)
+            groups.append(ProjectGroup(
+                group: UsageGroup(slot: Int(sqlite3_column_int64(s, 0)), provider: text(s, 1), model: text(s, 2)!,
+                                  mode: text(s, 3), geo: text(s, 4), longPrompt: sqlite3_column_int(s, 5) != 0,
+                                  responses: count, tokens: tokens),
+                project: text(s, 6), first: sqlite3_column_double(s, 15), last: sqlite3_column_double(s, 16)))
         }
         sqlite3_reset(s)
-        let t = try statement("SELECT project, first_ts, last_ts FROM sessions WHERE last_ts IS NOT NULL AND first_ts IS NOT NULL")
+        let t = try statement("""
+        SELECT project, first_ts, last_ts FROM sessions WHERE last_ts IS NOT NULL AND first_ts IS NOT NULL AND \(Self.counted)
+        """)
         var spans: [(project: String?, first: Double, last: Double)] = []
         while sqlite3_step(t) == SQLITE_ROW {
             spans.append((text(t, 0), sqlite3_column_double(t, 1), sqlite3_column_double(t, 2)))
@@ -452,23 +658,20 @@ actor Database {
     }
 
     /// Sums of the responses at or after `since` (seconds since 1970), by
-    /// model, speed, geo and tier (`slot` is 0). For the 24 last hours of Vue d'ensemble.
+    /// provider, model, mode, geo and tier (`slot` is 0). For the 24 last
+    /// hours of Vue d'ensemble. Cut agents are left out.
     func groups(since: Double) throws -> [UsageGroup] {
         let s = try statement("""
-        SELECT model, fast, geo, long_prompt, COUNT(*),
-               SUM(input), SUM(output), SUM(cache_write_5m), SUM(cache_write_1h), SUM(cache_read), SUM(web_searches)
-        FROM responses WHERE ts >= ? GROUP BY model, fast, geo, long_prompt
+        SELECT provider, model, mode, geo, \(Self.tier) AS long_prompt, \(Self.sums)
+        FROM responses WHERE ts >= ? AND \(Self.counted) GROUP BY provider, model, mode, geo, long_prompt
         """)
         defer { sqlite3_reset(s) }
         sqlite3_bind_double(s, 1, since)
         var groups: [UsageGroup] = []
         while sqlite3_step(s) == SQLITE_ROW {
-            groups.append(UsageGroup(
-                slot: 0, model: text(s, 0)!, isFast: sqlite3_column_int(s, 1) != 0,
-                geo: text(s, 2), longPrompt: sqlite3_column_int(s, 3) != 0, responses: Int(sqlite3_column_int64(s, 4)),
-                tokens: TokenCounts(input: Int(sqlite3_column_int64(s, 5)), output: Int(sqlite3_column_int64(s, 6)),
-                                    cacheWrite5m: Int(sqlite3_column_int64(s, 7)), cacheWrite1h: Int(sqlite3_column_int64(s, 8)),
-                                    cacheRead: Int(sqlite3_column_int64(s, 9)), webSearches: Int(sqlite3_column_int64(s, 10)))))
+            let (count, tokens) = sums(s, from: 5)
+            groups.append(UsageGroup(slot: 0, provider: text(s, 0), model: text(s, 1)!, mode: text(s, 2), geo: text(s, 3),
+                                     longPrompt: sqlite3_column_int(s, 4) != 0, responses: count, tokens: tokens))
         }
         return groups
     }
@@ -499,7 +702,8 @@ actor Database {
     /// Every stored response, as `Response` (cwd is not stored).
     func allResponses() throws -> [Response] {
         let s = try statement("""
-        SELECT key,ts,model,session,is_subagent,input,output,cache_write_5m,cache_write_1h,cache_read,web_searches,fast,geo,stop_reason
+        SELECT key,ts,model,session,is_subagent,input,output,cache_write_5m,cache_write_1h,cache_read,web_searches,mode,geo,
+               stop_reason,agent,machine,provider,reasoning,reported_cost,precision
         FROM responses
         """)
         defer { sqlite3_reset(s) }
@@ -510,16 +714,21 @@ actor Database {
                 sessionID: text(s, 3)!, isSubagent: sqlite3_column_int(s, 4) != 0, cwd: nil,
                 tokens: TokenCounts(input: Int(sqlite3_column_int64(s, 5)), output: Int(sqlite3_column_int64(s, 6)),
                                     cacheWrite5m: Int(sqlite3_column_int64(s, 7)), cacheWrite1h: Int(sqlite3_column_int64(s, 8)),
-                                    cacheRead: Int(sqlite3_column_int64(s, 9)), webSearches: Int(sqlite3_column_int64(s, 10))),
-                isFast: sqlite3_column_int(s, 11) != 0, inferenceGeo: text(s, 12), stopReason: text(s, 13)))
+                                    cacheRead: Int(sqlite3_column_int64(s, 9)), webSearches: Int(sqlite3_column_int64(s, 10)),
+                                    reasoning: Int(sqlite3_column_int64(s, 17))),
+                mode: text(s, 11), inferenceGeo: text(s, 12), stopReason: text(s, 13),
+                agent: AgentID(text(s, 14)!), machine: text(s, 15)!, provider: text(s, 16),
+                reportedCost: sqlite3_column_type(s, 18) == SQLITE_NULL ? nil : sqlite3_column_double(s, 18),
+                precision: Precision(rawValue: text(s, 19)!) ?? .exact))
         }
         return out
     }
 
-    /// Sessions with their project: (id, project).
-    func sessionProjects() throws -> [String: String?] {
-        let s = try statement("SELECT id, project FROM sessions")
+    /// Claude Code's sessions with their project: (id, project).
+    func sessionProjects(agent: AgentID = .claudeCode) throws -> [String: String?] {
+        let s = try statement("SELECT id, project FROM sessions WHERE agent = ?")
         defer { sqlite3_reset(s) }
+        bind(s, 1, agent.rawValue)
         var out: [String: String?] = [:]
         while sqlite3_step(s) == SQLITE_ROW { out[text(s, 0)!] = text(s, 1) }
         return out
@@ -599,4 +808,10 @@ actor Database {
         guard n > 0, let p = sqlite3_column_blob(s, i) else { return Data() }
         return Data(bytes: p, count: n)
     }
+}
+
+/// Holds the price-tier rule for the SQL function `tm_long_prompt`.
+private final class LongPromptBox: Sendable {
+    let decide: @Sendable (String, Int) -> Bool
+    init(_ decide: @escaping @Sendable (String, Int) -> Bool) { self.decide = decide }
 }

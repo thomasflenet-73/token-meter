@@ -100,3 +100,21 @@ func readTheRealJournals() async throws {
     #expect(shrunk.isEmpty)
     #expect(log2.readingCount == 0)
 }
+
+/// Reads the real journals, in every folder the app would read, into the
+/// database at `TOKENMETER_REAL_STORE` (in /tmp only), for a comparison with
+/// another tool's totals. Read only; prints counts only.
+@Test(.enabled(if: ProcessInfo.processInfo.environment["TOKENMETER_REAL_STORE"] != nil))
+func storeTheRealJournals() async throws {
+    let path = try #require(ProcessInfo.processInfo.environment["TOKENMETER_REAL_STORE"])
+    try #require(path.hasPrefix("/tmp/") || path.hasPrefix("/private/tmp/"), "TOKENMETER_REAL_STORE must be in /tmp")
+    for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: path + suffix) }
+    let engine = LogEngine.standard(databaseURL: URL(fileURLWithPath: path))
+    let log = EventLog(engine.start())
+    #expect(await log.waitForFinished(seconds: 900))
+    let folders = engine.readers.flatMap(\.roots).map { FileManager.default.fileExists(atPath: $0.path) ? "found" : "absent" }
+    let agents = try await engine.agents()
+    engine.stop()
+    try await Task.sleep(for: .milliseconds(300))
+    print("REAL folders \(folders), responses \(agents.map(\.responses)), unrecognized \(agents.map(\.unrecognizedLines)), unreadable \(log.finished?.unreadable.count ?? -1)")
+}

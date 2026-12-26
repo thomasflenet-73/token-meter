@@ -1,0 +1,63 @@
+{
+  "days": {
+    "2026-11-20": {
+      "cost": 0.011233,
+      "responses": 2,
+      "tokens": 3921,
+      "unknownPriceResponses": 0
+    },
+    "2026-11-21": {
+      "cost": 0.025478,
+      "responses": 4,
+      "tokens": 9126,
+      "unknownPriceResponses": 0
+    },
+    "2026-11-23": {
+      "cost": 0.00622,
+      "responses": 4,
+      "tokens": 10500,
+      "unknownPriceResponses": 3
+    },
+    "2026-11-24": {
+      "cost": 0.003,
+      "responses": 1,
+      "tokens": 1100,
+      "unknownPriceResponses": 0
+    },
+    "2026-11-25": {
+      "cost": 0.003,
+      "responses": 1,
+      "tokens": 1100,
+      "unknownPriceResponses": 0
+    }
+  },
+  "duplicateLines": 1,
+  "journals": 2,
+  "knownCost": 0.048931,
+  "projects": {
+    "/Users/demo/Documents/Claude_Code/Agenda": {
+      "responses": 6,
+      "tokens": 13047
+    },
+    "/Users/demo/Documents/Claude_Code/Newsletter": {
+      "responses": 6,
+      "tokens": 12700
+    }
+  },
+  "reportedCost": 0.069,
+  "responses": 12,
+  "sessionProjects": {
+    "5eed0003-0000-4000-8000-000000000001": "/Users/demo/Documents/Claude_Code/Agenda",
+    "demo-session-2": "/Users/demo/Documents/Claude_Code/Newsletter"
+  },
+  "sessions": 2,
+  "tokens": {
+    "cacheRead": 3610,
+    "input": 18490,
+    "output": 3647,
+    "reasoning": 281,
+    "total": 25747
+  },
+  "unknownPriceResponses": 3,
+  "unrecognizedLines": 2
+}

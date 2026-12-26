@@ -13,9 +13,10 @@ public enum Dedup {
         return candidate.tokens.output > current.tokens.output
     }
 
-    /// Merges two lines of the same answer. Tokens, `stop_reason`, speed, geo
-    /// and model come from the preferred line; the timestamp is the older
-    /// one; key, session, `cwd` and `isSubagent` stay those of `current`
+    /// Merges two lines of the same answer. Tokens, `stop_reason`, mode, geo,
+    /// model, provider and announced cost come from the preferred line; the
+    /// timestamp is the older one; key, agent, machine, session, `cwd` and
+    /// `isSubagent` stay those of `current`
     /// (the first line read). Same result whichever order the lines come in,
     /// as far as the counted fields go.
     public static func merge(_ current: Response, _ candidate: Response) -> Response {
@@ -23,9 +24,11 @@ public enum Dedup {
         if prefers(candidate, over: current) {
             result.tokens = candidate.tokens
             result.stopReason = candidate.stopReason
-            result.isFast = candidate.isFast
+            result.mode = candidate.mode
             result.inferenceGeo = candidate.inferenceGeo
             result.model = candidate.model
+            result.provider = candidate.provider
+            result.reportedCost = candidate.reportedCost
         }
         result.timestamp = min(current.timestamp, candidate.timestamp)
         return result

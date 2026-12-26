@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Snapshots of every page in light and dark, on a fresh test store filled from the fake logs
-# in Fixtures/projects (today is 2026-12-01, Paris time).
+# in Fixtures/claude/projects (today is 2026-12-01, Paris time).
 # Usage: tools/snap.sh            all pages
 #        APP_SNAPSHOT_PAGES=activite,settings tools/snap.sh
 #        tools/snap.sh -AppleShowScrollBars Always     see the scroll bars as people with a mouse see them

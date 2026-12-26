@@ -1,10 +1,12 @@
 # Token Meter
 
 A native macOS app in SwiftUI that shows how many tokens the coding agents on
-this Mac use, what that would cost at API prices, and where it goes. Today it
-reads Claude Code's logs in `~/.claude/projects` (read only, never written)
-into its own SQLite database (system `SQLite3`, no SwiftData). Other agents
-come one by one. The app never goes on the network.
+this Mac use, what that would cost at API prices, and where it goes. It reads
+each agent's files (read only, never written) into its own SQLite database
+(system `SQLite3`, no SwiftData). Today only Claude Code has a reader, in
+`~/.claude/projects`, `~/.config/claude/projects` and the folders of
+`CLAUDE_CONFIG_DIR`. Other agents come one by one. The app never goes on the
+network.
 
 This repository is public. Nothing personal goes in: no name, no e-mail
 address, no home folder other than `/Users/demo`, no real project names.
@@ -22,7 +24,8 @@ address, no home folder other than `/Users/demo`, no real project names.
 - `Icon/AppIcon.icon` the app icon, an Icon Composer file (JSON plus SVG layers). Today a gray placeholder. `build.sh` compiles it with `tools/make_icon.sh`; `tools/icon_review.sh` renders every look into one PNG.
 - `docs/` `BRIEF.md` the why, `REGLES.md` the counting rules, prices, periods and what is left out, `GLOSSARY.md` one French name per thing.
 - `Sources/TokenMeterKit/Contract.swift` the types every part shares. The rules behind them are in `docs/REGLES.md`; change both together.
-- `Fixtures/projects/` fake Claude Code logs, same format as the real ones, made by `tools/make-fixtures.py` (fixed seed); `Fixtures/reference.json` their totals, computed outside the app by `tools/reference.py`. `Fixtures/README.md` lists every special case.
+- `Sources/TokenMeterKit/AgentReader.swift` the interface every agent's reader follows (where it looks, the form of its files, how it reads them, its precision, what it did not understand), and `GrowingLog`, the shared reading of journals that only grow. One file per reader: `ClaudeCodeReader.swift`, and `TestAgentReader.swift`, a fake agent for tests only. `LogEngine` runs the readers; it never knows a file format. `Database.swift` says what every table keeps.
+- `Fixtures/<agent>/` fake logs of each agent, same format as the real ones, with their totals in `reference.json`, computed outside the app. `Fixtures/claude/projects/` is made by `tools/make-fixtures.py` (fixed seed) and `tools/reference.py`; `Fixtures/claude/README.md` lists every special case. `Fixtures/test-agent/` is made by `tools/make-test-agent.py`.
 - `LICENSE` MIT. `CREDITS.md` the projects Token Meter builds on; add one there when you take its rules or its test files.
 
 ## Build and check
@@ -34,8 +37,8 @@ address, no home folder other than `/Users/demo`, no real project names.
   It writes `/tmp/TokenMeter-shots/<page>-light.png` and `-dark.png` for every sidebar page, and `settings-<tab>-light.png` and `-dark.png` for every Settings tab, then quits. `APP_SNAPSHOT_PAGES=all,settings tools/snap.sh` limits the pages.
   Without the Screen Recording permission for the terminal, snap.sh falls back to drawing the window itself: the sidebar and glass come out blank (empty in light, a white block in dark). Judge the sidebar in the real app then, not in those pictures.
   For a panel, sheet, or popover, add a capture to `Snapshot.swift` like the Settings loop.
-- Snapshots and the self-test read the fake logs (`APP_LOGS=Fixtures/projects`), with today set to 2026-12-01 (`APP_TODAY`) in Paris time, so pictures do not change from day to day. They refuse to run without `APP_STORE` in /tmp. They never take the focus: the app runs without a Dock icon.
-- Never test against the real database in `~/Library/Application Support/Token Meter/`, and never write anything in an agent's folder (`~/.claude`…). Reading the real logs is allowed for speed measurements only, into a /tmp store, and without printing what the conversations say.
+- Snapshots and the self-test read the fake logs (`APP_LOGS=Fixtures/claude/projects`, Claude Code only), with today set to 2026-12-01 (`APP_TODAY`) in Paris time, so pictures do not change from day to day. They refuse to run without `APP_STORE` in /tmp. They never take the focus: the app runs without a Dock icon.
+- Never test against the real database in `~/Library/Application Support/Token Meter/`, and never write anything in an agent's folder (`~/.claude`…). Reading the real logs is allowed for speed measurements and for comparing totals with another tool, into a /tmp store, and without printing what the conversations say (`TOKENMETER_BENCH=1`, `TOKENMETER_REAL_STORE=/tmp/….sqlite`).
 - Then check the grid: `tools/grid-lint.sh` and `swift tools/check-layout.swift /tmp/TokenMeter-shots/*-layout.json`. Both print PASS.
 - Personal traces: `python3 tools/traces.py` searches every file of the repo, file names, the git history, and the built app byte by byte (the program included). Exit 0 and `TRACES PASS` when there is none. The list of forbidden words is itself personal, so it stays outside this repo: `$TRACES_FILE`, by default `../Compteur/docs/traces-interdites.txt`. Run it before every commit that adds text, and on every app you build to share.
 - A change is done when the build has no errors, the tests and the grid checks pass, you looked at the light and dark snapshots, and `tools/traces.py` passes.

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Génère Fixtures/projects/ : de faux journaux Claude Code, au format des vrais.
+"""Génère Fixtures/claude/projects/ : de faux journaux Claude Code, au format des vrais.
 
 Python 3.9 (macOS), bibliothèque standard seulement. Graine fixe : deux
 exécutions donnent exactement les mêmes octets. Le contenu des messages est
-inventé et neutre. Voir Fixtures/README.md pour la liste des cas spéciaux.
+inventé et neutre. Voir Fixtures/claude/README.md pour la liste des cas spéciaux.
 
     python3 tools/make-fixtures.py
 """
@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 PARIS = ZoneInfo("Europe/Paris")
 UTC = dt.timezone.utc
 EPOCH = dt.datetime(1970, 1, 1, tzinfo=UTC)
-ROOT = Path(__file__).resolve().parent.parent / "Fixtures" / "projects"
+ROOT = Path(__file__).resolve().parent.parent / "Fixtures" / "claude" / "projects"
 
 rng = Random(20261201)
 

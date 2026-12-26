@@ -147,14 +147,14 @@ struct LogEngineTests {
     }
 
     @Test func layoutRules() {
-        #expect(LogReader.layout(of: ["p", "s.jsonl"])?.isSubagent == false)
-        #expect(LogReader.layout(of: ["p", "s", "subagents", "agent-1.jsonl"])?.session == "s")
-        #expect(LogReader.layout(of: ["p", "s", "subagents", "agent-1.jsonl"])?.isSubagent == true)
-        #expect(LogReader.layout(of: ["p", "s.meta.json"]) == nil)
-        #expect(LogReader.layout(of: ["p", "s", "x.jsonl"]) == nil)
-        let workflow = LogReader.layout(of: ["p", "s", "subagents", "workflows", "w1", "agent-1.jsonl"])
+        #expect(ClaudeCodeReader.layout(of: ["p", "s.jsonl"])?.isSubagent == false)
+        #expect(ClaudeCodeReader.layout(of: ["p", "s", "subagents", "agent-1.jsonl"])?.session == "s")
+        #expect(ClaudeCodeReader.layout(of: ["p", "s", "subagents", "agent-1.jsonl"])?.isSubagent == true)
+        #expect(ClaudeCodeReader.layout(of: ["p", "s.meta.json"]) == nil)
+        #expect(ClaudeCodeReader.layout(of: ["p", "s", "x.jsonl"]) == nil)
+        let workflow = ClaudeCodeReader.layout(of: ["p", "s", "subagents", "workflows", "w1", "agent-1.jsonl"])
         #expect(workflow?.session == "s" && workflow?.isSubagent == true)
-        #expect(LogReader.layout(of: ["s.jsonl"]) == nil)
+        #expect(ClaudeCodeReader.layout(of: ["s.jsonl"]) == nil)
     }
 
     @Test func unreadableJournalIsSkippedAndListed() async throws {
@@ -361,9 +361,9 @@ struct LogEngineTests {
         let clock = ContinuousClock()
 
         // 1. An answer added to an existing journal.
-        let journal = try #require(LogReader(root: ws.logs).discover().first { !$0.isSubagent })
+        let journal = try #require(ClaudeCodeReader(roots: [ws.logs]).discover().first { !$0.isSubagent })
         let t1 = clock.now
-        try ws.append(journal.path, answerLine("live1", timestamp: "2026-12-01T08:00:00.000Z") + Data([10]))
+        try ws.append(journal.relative, answerLine("live1", timestamp: "2026-12-01T08:00:00.000Z") + Data([10]))
         #expect(await log.wait(seconds: 5) { $0.contains(.updated) })
         let latency1 = clock.now - t1
         #expect(try await engine.rawTotals().responses == base + 1)
@@ -400,10 +400,10 @@ struct LogEngineTests {
         let before = try await engine.dailyUsage()
         let rawBefore = try await engine.rawTotals()
 
-        let refs = LogReader(root: ws.logs).discover()
+        let refs = ClaudeCodeReader(roots: [ws.logs]).discover()
         let victims = refs.filter { $0.path.hasSuffix(".jsonl") }.prefix(40)
         #expect(victims.contains { $0.isSubagent })
-        for v in victims { try FileManager.default.removeItem(at: ws.logs.appendingPathComponent(v.path)) }
+        for v in victims { try FileManager.default.removeItem(atPath: v.path) }
         await engine.refresh()
         #expect(try await engine.dailyUsage() == before)
         #expect(try await engine.rawTotals().responses == rawBefore.responses)

@@ -3,12 +3,117 @@ import Foundation
 // The types the engine, the app and the widget share. The rules behind
 // them are in docs/REGLES.md: change both together.
 
-/// One answer from Claude, counted once even when the log writes it on
+// MARK: Agents (P-011)
+
+/// A coding agent Token Meter reads (glossary: « Agent »). The raw value is
+/// stored in the database: never change one.
+public struct AgentID: RawRepresentable, Hashable, Comparable, Sendable, ExpressibleByStringLiteral, CustomStringConvertible {
+    public var rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public init(_ rawValue: String) { self.rawValue = rawValue }
+    public init(stringLiteral value: String) { rawValue = value }
+    public var description: String { rawValue }
+    public static func < (a: AgentID, b: AgentID) -> Bool { a.rawValue < b.rawValue }
+
+    public static let claudeCode: AgentID = "claude-code"
+    /// A small fake agent the tests use to prove two readers never mix.
+    public static let testAgent: AgentID = "test-agent"
+}
+
+/// How an agent keeps its numbers on disk (cahier des charges, chapter 4:
+/// the three forms of sources). The raw value is stored.
+public enum SourceForm: String, Sendable, CaseIterable {
+    /// Journals that only grow (Claude Code, Codex): read from where the
+    /// last read stopped; a journal rewritten from the start is read again.
+    case growingLog = "growing-log"
+    /// An SQLite database the agent writes (OpenCode, Copilot in VS Code):
+    /// opened read-only, rows after the last one seen.
+    case database
+    /// A file the agent rewrites whole, with counters that only add up: a
+    /// response is the difference with the previous reading.
+    case rewrittenFile = "rewritten-file"
+}
+
+/// How far an agent's numbers can be trusted (glossary: « Précision »).
+/// The raw value is stored on every response.
+public enum Precision: String, Sendable, CaseIterable {
+    /// Every response has its tokens and its date.
+    case exact
+    /// Session totals are right; their split by day is approximate (on the
+    /// day of the last activity).
+    case perSession = "per-session"
+    /// Some responses are not in the logs.
+    case incomplete
+    /// The agent keeps its numbers online: nothing to show.
+    case unreadable
+}
+
+/// What a reader says about itself.
+public struct AgentInfo: Sendable, Equatable {
+    public var id: AgentID
+    /// The name people know it by, e.g. "Claude Code".
+    public var name: String
+    public var form: SourceForm
+    public var precision: Precision
+    /// Goes up when the reader changes the way it counts. Stored with every
+    /// journal and response, so the journals read by an older reader can be
+    /// read again (ticket 09).
+    public var readerVersion: Int
+
+    public init(id: AgentID, name: String, form: SourceForm, precision: Precision, readerVersion: Int) {
+        self.id = id
+        self.name = name
+        self.form = form
+        self.precision = precision
+        self.readerVersion = readerVersion
+    }
+}
+
+/// One agent as the engine sees it now.
+public struct AgentStatus: Sendable, Equatable {
+    public var info: AgentInfo
+    /// False when the agent is cut: not read, not in any total, history kept.
+    public var enabled: Bool
+    /// The folders the reader looks in, settings included.
+    public var folders: [String]
+    /// Responses kept in the database, cut or not.
+    public var responses: Int
+    /// Lines with tokens that the reader did not understand: counted and
+    /// reported, never ignored in silence.
+    public var unrecognizedLines: Int
+    /// Date of the newest unrecognized line that has one.
+    public var lastUnrecognized: Date?
+
+    public init(info: AgentInfo, enabled: Bool, folders: [String], responses: Int, unrecognizedLines: Int, lastUnrecognized: Date?) {
+        self.info = info
+        self.enabled = enabled
+        self.folders = folders
+        self.responses = responses
+        self.unrecognizedLines = unrecognizedLines
+        self.lastUnrecognized = lastUnrecognized
+    }
+}
+
+/// The machine a response was made on. Only this Mac for now; other Macs
+/// and servers come with tickets 04 and 21.
+public enum Machine {
+    public static let local = "local"
+}
+
+/// One answer from a model, counted once even when the log writes it on
 /// several lines (glossary: « Réponse »).
 public struct Response: Sendable, Hashable {
-    /// Dedup key: "<message.id>|<requestId>". When either is missing:
-    /// "line:<journal path>#<byte offset of the line>", so it is never merged.
+    /// Dedup key, global across agents. Claude Code: "<message.id>|<requestId>",
+    /// or "line:<journal path relative to the projects folder>#<byte offset
+    /// of the line>" when either is missing, so it is never merged (the same
+    /// keys as before multi-agent reading). Every other agent starts its keys
+    /// with "<agent id>:", so two agents never merge by accident.
     public var key: String
+    public var agent: AgentID
+    /// `Machine.local` for this Mac.
+    public var machine: String
+    /// Who serves the model, as models.dev names it ("anthropic", "openai"…). nil when unknown.
+    public var provider: String?
     /// The line's `timestamp`, an absolute instant.
     public var timestamp: Date
     /// Exact model id from `message.model`, e.g. "claude-opus-5-5".
@@ -22,33 +127,52 @@ public struct Response: Sendable, Hashable {
     /// (the first `cwd` of the main journal), never this per-line value.
     public var cwd: String?
     public var tokens: TokenCounts
-    /// `message.usage.speed == "fast"`.
-    public var isFast: Bool
+    /// The service mode when it changes the price: "fast" for Claude's
+    /// `usage.speed == "fast"`; Codex has others (ticket 06). nil = standard.
+    public var mode: String?
     /// `message.usage.inference_geo` ("us" costs 1.1x on 4.6+ models).
     public var inferenceGeo: String?
     /// `message.stop_reason`; nil when missing or JSON null.
     public var stopReason: String?
+    /// Dollars the agent itself announces for this response, nil when it says nothing.
+    public var reportedCost: Double?
+    public var precision: Precision
 
     public init(key: String, timestamp: Date, model: String, sessionID: String, isSubagent: Bool,
-                cwd: String?, tokens: TokenCounts, isFast: Bool, inferenceGeo: String?, stopReason: String?) {
+                cwd: String?, tokens: TokenCounts, isFast: Bool = false, mode: String? = nil,
+                inferenceGeo: String?, stopReason: String?,
+                agent: AgentID = .claudeCode, machine: String = Machine.local, provider: String? = "anthropic",
+                reportedCost: Double? = nil, precision: Precision = .exact) {
         self.key = key
+        self.agent = agent
+        self.machine = machine
+        self.provider = provider
         self.timestamp = timestamp
         self.model = model
         self.sessionID = sessionID
         self.isSubagent = isSubagent
         self.cwd = cwd
         self.tokens = tokens
-        self.isFast = isFast
+        self.mode = mode ?? (isFast ? "fast" : nil)
         self.inferenceGeo = inferenceGeo
         self.stopReason = stopReason
+        self.reportedCost = reportedCost
+        self.precision = precision
+    }
+
+    /// Claude's fast mode.
+    public var isFast: Bool {
+        get { mode == "fast" }
+        set { mode = newValue ? "fast" : nil }
     }
 }
 
-/// Token counts of one response, or sums over many.
+/// Token counts of one response, or sums over many. Input never includes
+/// the cache: a reader whose agent mixes them subtracts (chapter 4).
 public struct TokenCounts: Sendable, Hashable {
     /// `usage.input_tokens`
     public var input: Int
-    /// `usage.output_tokens`
+    /// `usage.output_tokens`. Reasoning is inside it.
     public var output: Int
     /// `usage.cache_creation.ephemeral_5m_input_tokens`
     public var cacheWrite5m: Int
@@ -58,28 +182,34 @@ public struct TokenCounts: Sendable, Hashable {
     public var cacheRead: Int
     /// `usage.server_tool_use.web_search_requests`
     public var webSearches: Int
+    /// Reasoning tokens, shown but never added: they are part of `output`.
+    /// 0 when the agent does not tell them apart (Claude Code).
+    public var reasoning: Int
 
     public init(input: Int = 0, output: Int = 0, cacheWrite5m: Int = 0, cacheWrite1h: Int = 0,
-                cacheRead: Int = 0, webSearches: Int = 0) {
+                cacheRead: Int = 0, webSearches: Int = 0, reasoning: Int = 0) {
         self.input = input
         self.output = output
         self.cacheWrite5m = cacheWrite5m
         self.cacheWrite1h = cacheWrite1h
         self.cacheRead = cacheRead
         self.webSearches = webSearches
+        self.reasoning = reasoning
     }
 
     /// What the glossary calls « tokens »: input, output and cache together.
+    /// Reasoning is not added (it is in the output).
     public var total: Int { input + output + cacheWrite5m + cacheWrite1h + cacheRead }
 
-    /// The prompt length Haiku 5.5's price tier looks at: input plus cache
-    /// reads and writes, output excluded.
+    /// The prompt length a price tier looks at: input plus cache reads and
+    /// writes, output excluded.
     public var promptLength: Int { input + cacheWrite5m + cacheWrite1h + cacheRead }
 
     public static func + (a: TokenCounts, b: TokenCounts) -> TokenCounts {
         TokenCounts(input: a.input + b.input, output: a.output + b.output,
                     cacheWrite5m: a.cacheWrite5m + b.cacheWrite5m, cacheWrite1h: a.cacheWrite1h + b.cacheWrite1h,
-                    cacheRead: a.cacheRead + b.cacheRead, webSearches: a.webSearches + b.webSearches)
+                    cacheRead: a.cacheRead + b.cacheRead, webSearches: a.webSearches + b.webSearches,
+                    reasoning: a.reasoning + b.reasoning)
     }
 }
 

@@ -1,29 +1,32 @@
 import Foundation
 import Synchronization
 
-/// The engine behind the window: reads Claude Code's journals into Token Meter's
-/// own SQLite database, keeps watching them, and answers questions about
-/// usage (S-003, S-007, S-008, S-009).
+/// The engine behind the window: reads every agent's files into Token
+/// Meter's own SQLite database, keeps watching them, and answers questions
+/// about usage (S-003, S-007, S-008, S-009, P-011).
 ///
 /// ```swift
-/// let engine = LogEngine(logsFolder: logsURL, databaseURL: storeURL)
-/// for await event in engine.start() { ... }   // .reading, .finished, .updated, .noLogs
+/// let engine = LogEngine.standard(databaseURL: storeURL)   // every agent, in its usual folders
+/// for await event in engine.start() { ... }                 // .reading, .finished, .updated, .noLogs
 /// let days = try await engine.dailyUsage()
 /// ```
 ///
-/// Journals are only ever opened for reading. A journal that grows is read
-/// from where the last read stopped; one that shrinks or whose beginning
-/// changed is read again whole and its responses replaced; one that
-/// disappears keeps its responses. The cost is never stored: `dailyUsage()`
-/// applies the `PriceTable` to raw token sums at call time.
+/// Each agent has its reader (`AgentReader`); the engine never knows a file
+/// format. Files are only ever opened for reading. A journal that grows is
+/// read from where the last read stopped; one that shrinks or whose beginning
+/// changed is read again whole; one that disappears keeps its responses. The
+/// cost is never stored: totals apply the `PriceTable` to raw token sums at
+/// call time. A cut agent is neither read nor counted; its history stays.
 public final class LogEngine: UsageEngine, Sendable {
+    /// The first folder of the first reader (`.noLogs` names it).
     public let logsFolder: URL
     public let databaseURL: URL
     let prices: PriceTable
     let timeZone: TimeZone
-    let reader: LogReader
-    /// Every reader of the engine: this Mac's Claude Code logs for now.
-    let readers: [LogReader]
+    /// Makes the readers when the engine starts: finding the folders may
+    /// take a moment (`ShellEnvironment`), and never on the caller's thread.
+    private let makeReaders: @Sendable () -> [any AgentReader]
+    private let currentReaders: Mutex<[any AgentReader]>
     /// The one connection that writes (used only by its actor).
     let writer: Database
     /// A second, read-only connection, so totals never wait for a write.
@@ -36,29 +39,83 @@ public final class LogEngine: UsageEngine, Sendable {
         var running = false
     }
 
-    public init(logsFolder: URL, databaseURL: URL,
-                prices: PriceTable = .standard, timeZone: TimeZone = .autoupdatingCurrent) {
-        self.logsFolder = logsFolder
+    /// Claude Code's journals in one folder (tests, snapshots, the self-test).
+    public convenience init(logsFolder: URL, databaseURL: URL,
+                            prices: PriceTable = .standard, timeZone: TimeZone = .autoupdatingCurrent) {
+        self.init(readers: [ClaudeCodeReader(roots: [logsFolder])], databaseURL: databaseURL, prices: prices, timeZone: timeZone)
+    }
+
+    /// Every agent Token Meter knows, in its usual folders and those the
+    /// person's environment names (`CLAUDE_CONFIG_DIR`…). The folders are
+    /// looked up when the engine starts.
+    public static func standard(databaseURL: URL, prices: PriceTable = .standard,
+                                timeZone: TimeZone = .autoupdatingCurrent) -> LogEngine {
+        let home = URL.homeDirectory
+        let first = ClaudeCodeReader.folders(environment: ProcessInfo.processInfo.environment, home: home).last
+            ?? home.appending(path: ".claude/projects", directoryHint: .isDirectory)
+        return LogEngine(makeReaders: {
+            let environment = ShellEnvironment.completed(ProcessInfo.processInfo.environment, names: ["CLAUDE_CONFIG_DIR"])
+            return [ClaudeCodeReader(roots: ClaudeCodeReader.folders(environment: environment, home: home))]
+        }, firstFolder: first, databaseURL: databaseURL, prices: prices, timeZone: timeZone)
+    }
+
+    convenience init(readers: [any AgentReader], databaseURL: URL,
+         prices: PriceTable = .standard, timeZone: TimeZone = .autoupdatingCurrent) {
+        self.init(makeReaders: { readers }, firstFolder: readers.first?.roots.first ?? URL(fileURLWithPath: "/"),
+                  databaseURL: databaseURL, prices: prices, timeZone: timeZone)
+        currentReaders.withLock { $0 = readers }
+    }
+
+    private init(makeReaders: @escaping @Sendable () -> [any AgentReader], firstFolder: URL, databaseURL: URL,
+                 prices: PriceTable, timeZone: TimeZone) {
+        self.makeReaders = makeReaders
+        currentReaders = Mutex([])
+        logsFolder = firstFolder
         self.databaseURL = databaseURL
         self.prices = prices
         self.timeZone = timeZone
-        reader = LogReader(root: logsFolder)
-        readers = [reader]
-        writer = Database(url: databaseURL, readOnly: false)
-        readerDB = Database(url: databaseURL, readOnly: true)
+        let rule: @Sendable (String, Int) -> Bool = { model, length in prices.isLongPrompt(model: model, promptLength: length) }
+        writer = Database(url: databaseURL, readOnly: false, longPrompt: rule)
+        readerDB = Database(url: databaseURL, readOnly: true, longPrompt: rule)
     }
 
-    /// Journal bytes read for parsing since this engine was created.
-    var bytesRead: Int { readers.reduce(0) { $0 + $1.bytesRead.total } }
+    /// The readers of the current run (empty before the first start of an engine made by `standard`).
+    var readers: [any AgentReader] { currentReaders.withLock { $0 } }
 
-    /// Every journal of every source.
-    private func discoverAll() -> [JournalRef] { readers.flatMap { $0.discover() } }
+    /// Bytes read for parsing since this engine was created.
+    var bytesRead: Int { readers.reduce(0) { $0 + $1.bytesRead } }
 
-    /// The reader of a path (or project folder) of the database.
-    private func reader(for path: String) -> LogReader { Self.reader(for: path, in: readers) }
+    // MARK: Agents
 
-    static func reader(for path: String, in readers: [LogReader]) -> LogReader {
-        readers.dropFirst().first { $0.owns(path) } ?? readers[0]
+    /// Every agent: those the engine reads, and those that only have a
+    /// history in the database. Cut agents included.
+    public func agents() async throws -> [AgentStatus] {
+        let readers = self.readers
+        try await openWriter()
+        let rows = try await writer.agentRows(known: readers.map(\.info.id))
+        var out: [AgentStatus] = []
+        for row in rows {
+            let reader = readers.first { $0.info.id == row.id }
+            let info = reader?.info ?? AgentInfo(id: row.id, name: row.id.rawValue, form: .growingLog, precision: .exact, readerVersion: 0)
+            out.append(AgentStatus(info: info, enabled: row.enabled, folders: reader?.roots.map(\.path) ?? [],
+                                   responses: row.responses, unrecognizedLines: row.unrecognized,
+                                   lastUnrecognized: row.lastUnrecognized.map(Date.init(timeIntervalSince1970:))))
+        }
+        return out
+    }
+
+    /// Cuts an agent or brings it back. Cut: its responses leave every total
+    /// at once, its folders are no longer read, nothing is deleted. Back:
+    /// its history counts again, and what its files gained meanwhile is read
+    /// before this returns (when the engine runs). Sends `.updated`.
+    public func setAgent(_ id: AgentID, enabled: Bool) async throws {
+        try await openWriter()
+        try await writer.setAgent(id, enabled: enabled)
+        if control.withLock({ $0.running }) {
+            await withCheckedContinuation { (waiter: CheckedContinuation<Void, Never>) in
+                pending.request(waiter, announce: true)
+            }
+        }
     }
 
     // MARK: UsageEngine
@@ -115,7 +172,7 @@ public final class LogEngine: UsageEngine, Sendable {
         for g in try await readerDB.groups(since: since.timeIntervalSince1970) {
             totals.responses += g.responses
             totals.tokens = totals.tokens + g.tokens
-            if let cost = prices.cost(g.tokens, model: g.model, isFast: g.isFast, inferenceGeo: g.geo, longPrompt: g.longPrompt) {
+            if let cost = prices.cost(g.tokens, model: g.model, mode: g.mode, inferenceGeo: g.geo, longPrompt: g.longPrompt) {
                 totals.cost += cost
             } else {
                 totals.unknownPriceResponses += g.responses
@@ -152,7 +209,7 @@ public final class LogEngine: UsageEngine, Sendable {
             let key = Key(day: day, project: item.project, model: model)
             var row = rows[key] ?? UsageRow(day: day, project: item.project, model: model, responses: 0,
                                             tokens: TokenCounts(), cost: 0, unknownPriceResponses: 0)
-            let cost = prices.cost(g.tokens, model: g.model, isFast: g.isFast, inferenceGeo: g.geo, longPrompt: g.longPrompt)
+            let cost = prices.cost(g.tokens, model: g.model, mode: g.mode, inferenceGeo: g.geo, longPrompt: g.longPrompt)
             row.responses += g.responses
             row.tokens = row.tokens + g.tokens
             if let cost {
@@ -211,7 +268,7 @@ public final class LogEngine: UsageEngine, Sendable {
             var usage = result[day] ?? DayUsage()
             usage.responses += g.responses
             usage.tokens += g.tokens.total
-            if let cost = prices.cost(g.tokens, model: g.model, isFast: g.isFast, inferenceGeo: g.geo, longPrompt: g.longPrompt) {
+            if let cost = prices.cost(g.tokens, model: g.model, mode: g.mode, inferenceGeo: g.geo, longPrompt: g.longPrompt) {
                 usage.cost += cost
             } else {
                 usage.unknownPriceResponses += g.responses
@@ -226,21 +283,26 @@ public final class LogEngine: UsageEngine, Sendable {
     private static let initialReadKey = "initial_read_complete"
 
     private func run(_ events: AsyncStream<EngineEvent>.Continuation) async {
-        let found = discoverAll()
-        guard !found.isEmpty else {
+        let readers = makeReaders()
+        currentReaders.withLock { $0 = readers }
+        let everything = readers.flatMap { $0.discover() }
+        guard !everything.isEmpty else {
             events.yield(.noLogs(folder: logsFolder.path))
             return
         }
-        let sessionCount = Set(found.map(\.session)).count
         do {
             try await openWriter()
+            _ = try await writer.agentRows(known: readers.map(\.info.id))
         } catch {
             // No usable database: nothing can be kept. Not a journal problem.
-            events.yield(.finished(sessions: sessionCount, unreadable: []))
+            events.yield(.finished(sessions: Set(everything.map { Self.group($0) }).count, unreadable: []))
             return
         }
+        let found = ((try? await enabled(readers)) ?? readers).flatMap { $0.discover() }
+        let sessionCount = Set(found.map { Self.group($0) }).count
         // Watch before the first read, so nothing written meanwhile is missed.
-        let watcher = LogWatcher(root: logsFolder)
+        // Every folder of every reader, cut or not: a pass skips the cut ones.
+        let watcher = LogWatcher(roots: readers.flatMap(\.roots))
         let forward = Task { [pending] in
             guard let watcher else { return }
             for await _ in watcher.wake { pending.wake() }
@@ -257,7 +319,7 @@ public final class LogEngine: UsageEngine, Sendable {
         var sessions = sessionCount
         var unreadable: [String] = []
         do {
-            let first = try await pass(changes: nil, progress: showProgress ? events : nil)
+            let first = try await pass(readers, changes: nil, progress: showProgress ? events : nil)
             sessions = first.sessions
             unreadable = first.unreadable
             if !initialFlagSet { try await writer.setMeta(Self.initialReadKey, "1"); initialFlagSet = true }
@@ -272,20 +334,31 @@ public final class LogEngine: UsageEngine, Sendable {
             let batch = pending.take()
             var changes = watcher?.take() ?? WatchedChanges()
             if batch.everything || needsRetry { changes.everything = true }
+            var changed = false
             if !changes.isEmpty {
                 do {
-                    let outcome = try await pass(changes: changes.everything ? nil : changes, progress: nil)
+                    let outcome = try await pass(readers, changes: changes.everything ? nil : changes, progress: nil)
                     needsRetry = false
                     if !initialFlagSet { try await writer.setMeta(Self.initialReadKey, "1"); initialFlagSet = true }
-                    if outcome.changed { events.yield(.updated) }
+                    changed = outcome.changed
                 } catch {
                     if Task.isCancelled { break }
                     needsRetry = true
                 }
             }
+            if changed || batch.announce { events.yield(.updated) }
             batch.resume()
         }
     }
+
+    /// The readers of the agents that are not cut.
+    private func enabled(_ readers: [any AgentReader]) async throws -> [any AgentReader] {
+        let cut = try await writer.disabledAgents()
+        return readers.filter { !cut.contains($0.info.id) }
+    }
+
+    /// The files of one session are read and written together.
+    private static func group(_ file: SourceFile) -> String { file.agent.rawValue + "\u{1F}" + file.session }
 
     /// Opens the database; a file that is not a database is set aside and
     /// started again (the journals are the source of truth).
@@ -314,47 +387,41 @@ public final class LogEngine: UsageEngine, Sendable {
         var unreadable: [String] = []
     }
 
-    /// Reads what is new. `changes` nil: look at every journal. Otherwise
-    /// only the journals the watcher named. `progress`: send `.reading`.
-    private func pass(changes: WatchedChanges?, progress: AsyncStream<EngineEvent>.Continuation?) async throws -> PassOutcome {
+    /// Reads what is new. `changes` nil: look at every file. Otherwise only
+    /// the files the watcher named. `progress`: send `.reading`. Cut agents
+    /// are skipped, and their files are never marked absent.
+    private func pass(_ all: [any AgentReader], changes: WatchedChanges?,
+                      progress: AsyncStream<EngineEvent>.Continuation?) async throws -> PassOutcome {
+        let readers = try await enabled(all)
+        let active = Set(readers.map(\.info.id))
         let states = try await writer.journalStates()
-        var refs: [JournalRef] = []
+        var refs: [SourceFile] = []
         var gone: [String] = []
 
         if let changes {
-            var projects = Set<String>()
-            var files: [String] = []
-            for path in changes.paths {
-                let parts = path.split(separator: "/").map(String.init)
-                guard let first = parts.first else { continue }
-                if parts.last?.hasSuffix(".jsonl") == true, LogReader.layout(of: parts) != nil {
-                    files.append(path)
-                } else if parts.count <= 3 || (parts.count > 3 && parts[2] == "subagents") {
-                    projects.insert(first)
+            for (root, paths) in changes.byRoot.sorted(by: { $0.key < $1.key }) {
+                guard let reader = readers.first(where: { $0.roots.contains { $0.path == root } }) else { continue }
+                let found = reader.discover(changes: paths, under: URL(fileURLWithPath: root, isDirectory: true))
+                refs += found.files
+                let seen = Set(found.files.map(\.path))
+                for prefix in found.rescanned {
+                    for (path, s) in states where !s.absent && path.hasPrefix(prefix) && !seen.contains(path) { gone.append(path) }
                 }
-            }
-            for project in projects {
-                let found = reader(for: project).discover(project: project)
-                refs += found
-                let seen = Set(found.map(\.path))
-                for (path, s) in states where !s.absent && path.hasPrefix(project + "/") && !seen.contains(path) { gone.append(path) }
-            }
-            for path in files where !projects.contains(path.split(separator: "/").first.map(String.init) ?? "") {
-                if let ref = reader(for: path).ref(forRelativePath: path) { refs.append(ref) } else if let s = states[path], !s.absent { gone.append(path) }
+                for path in found.missing where states[path].map({ !$0.absent }) == true { gone.append(path) }
             }
         } else {
-            refs = discoverAll()
+            refs = readers.flatMap { $0.discover() }
             let seen = Set(refs.map(\.path))
-            for (path, s) in states where !s.absent && !seen.contains(path) { gone.append(path) }
+            for (path, s) in states where !s.absent && active.contains(s.agent) && !seen.contains(path) { gone.append(path) }
         }
 
-        // Which journals need a look, grouped by session (main journal first).
-        var bySession: [String: [JournalRef]] = [:]
+        // Which files need a look, grouped by session (main journal first).
+        var bySession: [String: [SourceFile]] = [:]
         var allSessions = Set<String>()
         for ref in refs {
-            allSessions.insert(ref.session)
+            allSessions.insert(Self.group(ref))
             if let s = states[ref.path], !s.absent, s.size == ref.size, s.mtime == ref.mtime { continue }
-            bySession[ref.session, default: []].append(ref)
+            bySession[Self.group(ref), default: []].append(ref)
         }
         let work = bySession.values
             .map { $0.sorted { ($0.isSubagent ? 1 : 0, $0.path) < ($1.isSubagent ? 1 : 0, $1.path) } }
@@ -365,23 +432,25 @@ public final class LogEngine: UsageEngine, Sendable {
         outcome.sessions = total
         progress?.yield(.reading(done: done, total: total))
 
-        let readers = self.readers
+        var byAgent: [AgentID: any AgentReader] = [:]
+        for r in readers { byAgent[r.info.id] = r }
+        let readerOf = byAgent
         let width = max(2, ProcessInfo.processInfo.activeProcessorCount)
         try await withThrowingTaskGroup(of: SessionOutcome.self) { group in
             var next = 0
             func launch() {
                 guard next < work.count else { return }
-                let journals = work[next]
+                let files = work[next]
                 next += 1
                 group.addTask {
                     var result = SessionOutcome()
-                    for ref in journals {
+                    for ref in files {
                         if Task.isCancelled { break }
-                        let reader = Self.reader(for: ref.path, in: readers)
+                        guard let reader = readerOf[ref.agent] else { continue }
                         do {
                             result.writes.append(try reader.read(ref, state: states[ref.path]))
                         } catch {
-                            result.unreadable.append(reader.file(ref.path))
+                            result.unreadable.append(ref.path)
                         }
                     }
                     return result
@@ -415,12 +484,15 @@ private final class Pending: Sendable {
 
     struct State {
         var everything = false
+        /// Send `.updated` after this read even if it found nothing new (an agent was cut or brought back).
+        var announce = false
         var waiters: [CheckedContinuation<Void, Never>] = []
     }
 
     /// What `take()` hands out: resume the waiters when the read is over.
     struct Batch: Sendable {
         var everything: Bool
+        var announce: Bool
         var waiters: [CheckedContinuation<Void, Never>]
         func resume() { for w in waiters { w.resume() } }
     }
@@ -431,15 +503,15 @@ private final class Pending: Sendable {
 
     func wake() { continuation.yield() }
 
-    func request(_ waiter: CheckedContinuation<Void, Never>) {
-        state.withLock { $0.everything = true; $0.waiters.append(waiter) }
+    func request(_ waiter: CheckedContinuation<Void, Never>, announce: Bool = false) {
+        state.withLock { $0.everything = true; $0.announce = $0.announce || announce; $0.waiters.append(waiter) }
         continuation.yield()
     }
 
     func take() -> Batch {
         state.withLock { s in
             defer { s = State() }
-            return Batch(everything: s.everything, waiters: s.waiters)
+            return Batch(everything: s.everything, announce: s.announce, waiters: s.waiters)
         }
     }
 

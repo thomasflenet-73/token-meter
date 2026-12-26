@@ -1,0 +1,10 @@
+{"kind":"turn","id":"t001","at":"2026-11-20T14:00:00.000Z","model":"claude-sonnet-5-5","provider":"anthropic","cwd":"/Users/demo/Documents/Claude_Code/Agenda","tokens":{"input":1600,"cached":410,"output":307,"reasoning":41},"cost":0.005}
+{"kind":"turn","id":"t002","at":"2026-11-20T19:00:00.000Z","model":"claude-sonnet-5-5","provider":"anthropic","cwd":"/Users/demo/Documents/Claude_Code/Agenda","tokens":{"input":1700,"cached":420,"output":314,"reasoning":42},"cost":0.006}
+{"kind":"turn","id":"t003","at":"2026-11-21T00:00:00.000Z","model":"claude-sonnet-5-5","provider":"anthropic","cwd":"/Users/demo/Documents/Claude_Code/Agenda","tokens":{"input":1800,"cached":430,"output":321,"reasoning":43},"cost":0.007}
+{"kind":"note","at":"2026-11-21T01:00:00.000Z","text":"Texte neutre inventé."}
+{"kind":"turn","id":"t004","at":"2026-11-21T05:00:00.000Z","model":"claude-sonnet-5-5","provider":"anthropic","cwd":"/Users/demo/Documents/Claude_Code/Agenda","tokens":{"input":1900,"cached":440,"output":328,"reasoning":44},"cost":0.008}
+{"kind":"turn","id":"t005","at":"2026-11-21T10:00:00.000Z","model":"claude-sonnet-5-5","provider":"anthropic","cwd":"/Users/demo/Documents/Claude_Code/Agenda","tokens":{"input":2000,"cached":450,"output":335,"reasoning":45},"cost":0.009}
+{"kind":"turn","id":"t006","at":"2026-11-21T15:00:00.000Z","model":"claude-sonnet-5-5","provider":"anthropic","cwd":"/Users/demo/Documents/Claude_Code/Agenda","tokens":{"input":2100,"cached":460,"output":342,"reasoning":46},"cost":0.01}
+{"kind":"turn","id":"t004","at":"2026-11-21T05:00:00.000Z","model":"claude-sonnet-5-5","provider":"anthropic","cwd":"/Users/demo/Documents/Claude_Code/Agenda","tokens":{"input":1900,"cached":440,"output":328,"reasoning":44},"cost":0.008}
+{"kind":"turn","id":"t099","at":"2026-11-22T09:00:00.000Z","model":"claude-sonnet-5-5","tokens":"beaucoup"}
+{"kind":"turn","id":"t100","tokens":{"input":12

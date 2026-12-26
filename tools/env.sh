@@ -9,6 +9,6 @@ else
 fi
 tag="TokenMeter${lot:+-$lot}"
 # Snapshots and the self-test read the fake logs, never the real ones, on a fixed day and time zone.
-export APP_LOGS="${APP_LOGS:-$repo/Fixtures/projects}"
+export APP_LOGS="${APP_LOGS:-$repo/Fixtures/claude/projects}"
 export APP_TODAY="${APP_TODAY:-2026-12-01}"
 export TZ="${TZ_OVERRIDE:-Europe/Paris}"

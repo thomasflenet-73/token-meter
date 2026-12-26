@@ -4,14 +4,17 @@ import Synchronization
 
 /// What the watcher noticed since the engine last asked.
 struct WatchedChanges: Sendable, Equatable {
-    /// Paths under the logs folder, relative to it, that changed.
-    var paths: Set<String> = []
+    /// For each watched folder (its path as given), the paths under it,
+    /// relative to it, that changed.
+    var byRoot: [String: Set<String>] = [:]
     /// Something was lost or too big to list: look at everything.
     var everything = false
-    var isEmpty: Bool { paths.isEmpty && !everything }
+    var isEmpty: Bool { byRoot.isEmpty && !everything }
+    /// Every changed path, all folders together (tests).
+    var paths: Set<String> { byRoot.values.reduce(into: Set<String>()) { $0.formUnion($1) } }
 }
 
-/// Watches the logs folder with FSEvents (per-file events, about half a
+/// Watches the agents' folders with FSEvents (per-file events, about half a
 /// second of latency so bursts arrive together). It does nothing else: no
 /// timer, nothing runs while the logs are quiet. Changes pile up until the
 /// engine takes them with `take()`; `wake` fires once per batch.
@@ -29,20 +32,28 @@ final class LogWatcher: Sendable {
 
     final class Box: Sendable {
         let pending = Mutex(WatchedChanges())
-        let realRoot: String
+        /// (real path, path as given) of every folder, longest first.
+        let roots: [(real: String, given: String)]
         let continuation: AsyncStream<Void>.Continuation
-        init(realRoot: String, continuation: AsyncStream<Void>.Continuation) {
-            self.realRoot = realRoot
+        init(roots: [(real: String, given: String)], continuation: AsyncStream<Void>.Continuation) {
+            self.roots = roots.sorted { $0.real.count > $1.real.count }
             self.continuation = continuation
         }
     }
 
     /// `root` is the logs folder. Returns nil when the stream cannot start.
-    init?(root: URL, latency: TimeInterval = 0.5) {
-        guard let real = Self.realPath(root.path) else { return nil }
+    convenience init?(root: URL, latency: TimeInterval = 0.5) {
+        self.init(roots: [root], latency: latency)
+    }
+
+    /// Watches every folder of `roots` that exists. Returns nil when none
+    /// does or the stream cannot start.
+    init?(roots: [URL], latency: TimeInterval = 0.5) {
+        let pairs = roots.compactMap { url in Self.realPath(url.path).map { (real: $0, given: url.path) } }
+        guard !pairs.isEmpty else { return nil }
         let (stream, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
         wake = stream
-        box = Box(realRoot: real, continuation: continuation)
+        box = Box(roots: pairs, continuation: continuation)
 
         queue.setSpecific(key: Self.queueKey, value: true)
         // The stream keeps its own reference to the box: a change delivered
@@ -65,20 +76,23 @@ final class LogWatcher: Sendable {
             let box = Unmanaged<Box>.fromOpaque(info).takeUnretainedValue()
             let list = unsafeBitCast(paths, to: CFArray.self) as? [String] ?? []
             var changes = WatchedChanges()
-            let prefix = box.realRoot + "/"
             for i in 0..<min(count, list.count) {
                 let lost = FSEventStreamEventFlags(kFSEventStreamEventFlagMustScanSubDirs
                     | kFSEventStreamEventFlagUserDropped | kFSEventStreamEventFlagKernelDropped
                     | kFSEventStreamEventFlagRootChanged)
                 if flags[i] & lost != 0 { changes.everything = true; continue }
                 let p = list[i]
-                if p == box.realRoot { changes.everything = true } else if p.hasPrefix(prefix) {
-                    changes.paths.insert(String(p.dropFirst(prefix.count)))
+                for root in box.roots {
+                    if p == root.real { changes.everything = true; break }
+                    if p.hasPrefix(root.real + "/") {
+                        changes.byRoot[root.given, default: []].insert(String(p.dropFirst(root.real.count + 1)))
+                        break
+                    }
                 }
             }
             if !changes.isEmpty {
                 box.pending.withLock {
-                    $0.paths.formUnion(changes.paths)
+                    for (root, paths) in changes.byRoot { $0.byRoot[root, default: []].formUnion(paths) }
                     $0.everything = $0.everything || changes.everything
                 }
                 box.continuation.yield()
@@ -87,7 +101,7 @@ final class LogWatcher: Sendable {
         let flags = FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagUseCFTypes
             | kFSEventStreamCreateFlagWatchRoot)
         guard let ref = FSEventStreamCreate(
-            kCFAllocatorDefault, callback, &context, [real] as CFArray,
+            kCFAllocatorDefault, callback, &context, pairs.map(\.real) as CFArray,
             FSEventStreamEventId(kFSEventStreamEventIdSinceNow), latency, flags) else { return nil }
         FSEventStreamSetDispatchQueue(ref, queue)
         guard FSEventStreamStart(ref) else {

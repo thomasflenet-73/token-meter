@@ -80,7 +80,7 @@ final class AppModel {
     }
 
     init() {
-        let engine = LogEngine(logsFolder: Store.logsFolder, databaseURL: Store.url)
+        let engine = Store.makeEngine()
         self.engine = engine
         activity = ActivityModel(engine: engine, today: Store.today)
         usage = UsageModel(engine: engine, activity: activity)
