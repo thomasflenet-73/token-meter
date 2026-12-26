@@ -26,7 +26,7 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
     public var last30Days: Double
     /// The five projects that cost the most in the 30 last days.
     public var topProjects: [Project]
-    /// Column-major, `columns` × 7 (Monday first): 0 empty, 1 to 4 the
+    /// Column-major, `columns` × 7 (the region's first day of the week first): 0 empty, 1 to 4 the
     /// oranges, -1 for a day after today.
     public var levels: [Int]
 
@@ -57,7 +57,7 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
     /// The snapshot of these figures. The levels use the year's cut points in
     /// dollars, so a day has the same color as on the Activité page in dollars.
     public static func make(usage: [DayKey: DayUsage], today: DayKey, overview: Overview,
-                            now: Date, calendar: Calendar = .current) -> WidgetSnapshot {
+                            now: Date, calendar: Calendar = Lang.current.calendar) -> WidgetSnapshot {
         let year = HeatmapData(layout: HeatmapLayout(today: today, calendar: calendar), usage: usage, measure: .dollars)
         let weeks = HeatmapData(layout: HeatmapLayout(today: today, columns: columns, calendar: calendar),
                                 usage: usage, measure: .dollars, scale: year.scale)

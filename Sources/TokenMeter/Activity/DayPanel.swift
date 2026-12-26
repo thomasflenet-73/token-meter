@@ -10,15 +10,15 @@ struct DayPanel: View {
 
     var body: some View {
         Card(title) {
-            Button("Fermer", systemImage: "xmark") { model.activity.closeDetail() }
+            Button("Close", systemImage: "xmark") { model.activity.closeDetail() }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
                 .foregroundStyle(.secondary)
                 .keyboardShortcut(.cancelAction)
-                .help("Fermer le détail du jour (Échap)")
+                .help("Close the day’s detail (Escape)")
         } content: {
             if detail.isEmpty {
-                Text("Aucune réponse ce jour-là.")
+                Text("No responses that day.")
                     .foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .leading, spacing: Space.xs) {
@@ -37,17 +37,14 @@ struct DayPanel: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Détail du \(Formats.longDate(detail.day))")
+        .accessibilityLabel("Detail of \(Formats.longDate(detail.day))")
     }
 
-    /// « Mardi 3 novembre 2026 »
-    private var title: String {
-        let date = Formats.longDate(detail.day)
-        return date.prefix(1).uppercased() + date.dropFirst()
-    }
+    /// « Mardi 3 novembre 2026 », "Tuesday, November 3, 2026"
+    private var title: String { Formats.capitalized(Formats.longDate(detail.day)) }
 
     @ViewBuilder private var lists: some View {
-        list("Projets") {
+        list(String(localized: "Projects", comment: "A list in the day’s detail")) {
             ForEach(detail.projects) { project in
                 line {
                     ProjectName(project: project)
@@ -56,7 +53,7 @@ struct DayPanel: View {
                 }
             }
         }
-        list("Modèles") {
+        list(String(localized: "Models", comment: "A list in the day’s detail")) {
             ForEach(detail.models) { item in
                 line {
                     HStack(spacing: Space.sm) {

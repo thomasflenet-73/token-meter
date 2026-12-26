@@ -8,13 +8,13 @@ struct GeneralSettings: View {
     var body: some View {
         @Bindable var login = model.loginItem
         Section {
-            Toggle("Ouvrir Token Meter à la connexion", isOn: $login.isOn)
+            Toggle("Open Token Meter at Login", isOn: $login.isOn)
             switch login.state {
             case .needsApproval:
                 LabeledContent {
-                    Button("Ouvrir les Réglages Système") { login.openSystemSettings() }
+                    Button("Open System Settings") { login.openSystemSettings() }
                 } label: {
-                    Label("À autoriser dans Réglages Système > Général > Ouverture", systemImage: "exclamationmark.triangle")
+                    Label("Allow it in System Settings > General > Login Items & Extensions", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.secondary)
                 }
             case .failed(let message):
@@ -24,7 +24,7 @@ struct GeneralSettings: View {
                 EmptyView()
             }
         } footer: {
-            Text("Token Meter démarre sans fenêtre ni icône dans le Dock, pour tenir le widget du bureau à jour. Fermer la fenêtre ne le quitte pas non plus : Commande-Q le quitte.")
+            Text("Token Meter starts with no window and no icon in the Dock, to keep the desktop widget up to date. Closing the window does not quit it either: Command-Q quits it.")
         }
         .onAppear { login.reload() }
     }

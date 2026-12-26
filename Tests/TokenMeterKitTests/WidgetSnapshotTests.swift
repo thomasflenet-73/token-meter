@@ -7,6 +7,7 @@ import Testing
     private var paris: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Paris")!
+        calendar.firstWeekday = 2   // weeks from Monday
         return calendar
     }
 

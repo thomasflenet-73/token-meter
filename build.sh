@@ -13,7 +13,8 @@
 # The app is always signed without a certificate (ad hoc): a certificate
 # carries its owner's name and is not made to share an app.
 # The desktop widget and the login agent stay out of the app until ticket 13
-# (Features in Sources/TokenMeter/Background.swift).
+# (Features in Sources/TokenMeter/Background.swift). When the widget goes in,
+# compile the catalog into its .appex too: its Bundle.main is the extension.
 set -euo pipefail
 here=${0:A:h}
 name="Token Meter"
@@ -63,6 +64,10 @@ if [[ -d "$here/Icon/AppIcon.icon" ]]; then
   fi
   cp -X "$car" "$here/Resources/AppIcon.icns" "$app/Contents/Resources/"
 fi
+# The words: Localization/Localizable.xcstrings -> Resources/en.lproj and fr.lproj
+# (Localizable.strings and .stringsdict). The app picks the Mac's language.
+xcrun xcstringstool compile "$here/Localization/Localizable.xcstrings" --output-directory "$app/Contents/Resources" \
+  || { echo "build failed: the catalog of words does not compile"; exit 1; }
 xattr -cr "$app"
 codesign --force --sign - "$app" 2>&1 | grep -v "replacing existing signature" || true
 echo "installed $app (signed ad hoc)"

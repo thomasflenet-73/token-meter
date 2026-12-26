@@ -47,8 +47,9 @@ private func hourRow(_ d: String, _ hour: Int, responses: Int = 1, cost: Double 
     @Test func noResponseAtAll() {
         let streaks = Streaks(activeDays: [DayKey](), today: day("2026-12-01"))
         #expect(streaks.current == 0 && streaks.longest == nil)
-        #expect(HabitText.current(streaks) == "Série en cours\u{00A0}: aucune")
-        #expect(HabitText.longest(streaks) == nil)
+        #expect(HabitText.current(streaks, lang: Langs.fr) == "Série en cours\u{00A0}: aucune")
+        #expect(HabitText.current(streaks, lang: Langs.enUS) == "Current streak: none")
+        #expect(HabitText.longest(streaks, lang: Langs.fr) == nil)
     }
 
     @Test func theLongestStreakCrossesMonthsYearsAndClockChanges() {
@@ -60,7 +61,8 @@ private func hourRow(_ d: String, _ hour: Int, responses: Int = 1, cost: Double 
         let streaks = Streaks(activeDays: active, today: day("2026-12-01"))
         #expect(streaks.longest == Streak(first: day("2025-12-20"), last: day("2026-01-05"), length: 17))
         #expect(streaks.current == 0)
-        #expect(HabitText.longest(streaks) == "Plus longue série\u{00A0}: \(HabitText.days(17)), du 20 décembre 2025 au 5 janvier 2026")
+        #expect(HabitText.longest(streaks, lang: Langs.fr) == "Plus longue série\u{00A0}: 17 jours, du 20 décembre 2025 au 5 janvier 2026")
+        #expect(HabitText.longest(streaks, lang: Langs.enUS) == "Longest streak: 17 days, from December 20, 2025 to January 5, 2026")
     }
 
     @Test func twoLongestStreaksOfTheSameLengthGiveTheMostRecent() {
@@ -76,13 +78,17 @@ private func hourRow(_ d: String, _ hour: Int, responses: Int = 1, cost: Double 
     }
 
     @Test func streakWords() {
-        #expect(HabitText.current(Streaks(current: 12, longest: nil)) == "Série en cours\u{00A0}: 12\u{00A0}jours")
-        #expect(HabitText.current(Streaks(current: 1, longest: nil)) == "Série en cours\u{00A0}: 1\u{00A0}jour")
-        #expect(HabitText.range(day("2026-09-02"), day("2026-10-02")) == "du 2 septembre au 2 octobre 2026")
-        #expect(HabitText.range(day("2026-09-01"), day("2026-09-14")) == "du 1er au 14 septembre 2026")
-        #expect(HabitText.range(day("2026-09-02"), day("2026-09-02")) == "le 2 septembre 2026")
+        let fr = Langs.fr, en = Langs.enUS
+        #expect(HabitText.current(Streaks(current: 12, longest: nil), lang: fr) == "Série en cours\u{00A0}: 12 jours")
+        #expect(HabitText.current(Streaks(current: 1, longest: nil), lang: fr) == "Série en cours\u{00A0}: 1 jour")
+        #expect(HabitText.current(Streaks(current: 1, longest: nil), lang: en) == "Current streak: 1 day")
+        #expect(HabitText.range(day("2026-09-02"), day("2026-10-02"), lang: fr) == "du 2 septembre au 2 octobre 2026")
+        #expect(HabitText.range(day("2026-09-01"), day("2026-09-14"), lang: fr) == "du 1 septembre au 14 septembre 2026")
+        #expect(HabitText.range(day("2026-09-02"), day("2026-09-02"), lang: fr) == "le 2 septembre 2026")
+        #expect(HabitText.range(day("2026-09-02"), day("2026-10-02"), lang: en) == "from September 2 to October 2, 2026")
+        #expect(HabitText.range(day("2026-09-02"), day("2026-09-02"), lang: en) == "on September 2, 2026")
         let one = Streaks(current: 0, longest: Streak(first: day("2026-10-01"), last: day("2026-10-01"), length: 1))
-        #expect(HabitText.longest(one) == "Plus longue série\u{00A0}: 1\u{00A0}jour, le 1er octobre 2026")
+        #expect(HabitText.longest(one, lang: fr) == "Plus longue série\u{00A0}: 1 jour, le 1 octobre 2026")
     }
 
     // MARK: S-016 Hours
@@ -95,7 +101,7 @@ private func hourRow(_ d: String, _ hour: Int, responses: Int = 1, cost: Double 
             hourRow("2026-12-01", 23, responses: 4, cost: 5, first: "2026-12-01T22:10:00Z"),
             hourRow("2026-12-02", 23, cost: 50, first: "2026-12-02T22:10:00Z"),   // after today
         ])
-        let report = UsageReport(snapshot: snapshot, today: day("2026-12-01"))
+        let report = UsageReport(snapshot: snapshot, today: day("2026-12-01"), lang: Langs.fr)
         let hours = report.hours(.days30)
         #expect(hours.count == 24 && hours.map(\.hour) == Array(0..<24))
         #expect(hours[9].totals.cost == 5 && hours[23].totals.cost == 5 && hours[23].totals.responses == 4)
@@ -105,14 +111,19 @@ private func hourRow(_ d: String, _ hour: Int, responses: Int = 1, cost: Double 
     }
 
     @Test func hourWords() {
+        let fr = Langs.fr, en = Langs.enUS
         let usage = HourUsage(hour: 14, totals: Totals(responses: 84, tokens: TokenCounts(input: 12_345), cost: 12.4))
-        #expect(HabitText.hour(usage, .dollars) == "\(Formats.dollars(12.4)) de 14\u{00A0}h à 15\u{00A0}h")
-        #expect(HabitText.hour(usage, .tokens) == "\(Formats.tokens(12_345)) de 14\u{00A0}h à 15\u{00A0}h")
-        #expect(HabitText.hour(usage, .responses) == "\(Formats.responses(84)) de 14\u{00A0}h à 15\u{00A0}h")
-        #expect(HabitText.hour(HourUsage(hour: 23, totals: Totals()), .dollars) == "Aucune réponse de 23\u{00A0}h à minuit")
+        #expect(HabitText.hour(usage, .dollars, lang: fr) == "\(Formats.dollars(12.4, lang: fr)) de 14 h à 15 h")
+        #expect(HabitText.hour(usage, .tokens, lang: fr) == "\(Formats.tokens(12_345, lang: fr)) de 14 h à 15 h")
+        #expect(HabitText.hour(usage, .responses, lang: fr) == "84 réponses de 14 h à 15 h")
+        #expect(HabitText.hour(usage, .dollars, lang: en) == "$12.40 from 2\u{202F}PM to 3\u{202F}PM")
+        #expect(HabitText.hour(HourUsage(hour: 23, totals: Totals()), .dollars, lang: fr) == "Aucune réponse de 23 h à 0 h")
+        #expect(HabitText.hour(HourUsage(hour: 23, totals: Totals()), .dollars, lang: en) == "No responses from 11\u{202F}PM to 12\u{202F}AM")
         let unknown = HourUsage(hour: 3, totals: Totals(responses: 2, unknownPriceResponses: 2))
-        #expect(HabitText.hour(unknown, .dollars) == "Aucun coût connu de 3\u{00A0}h à 4\u{00A0}h")
-        #expect(HabitText.hoursSubtitle(.dollars, .days30) == "Coût par heure, sur les 30 derniers jours")
+        #expect(HabitText.hour(unknown, .dollars, lang: fr) == "Aucun coût connu de 3 h à 4 h")
+        #expect(HabitText.hoursSubtitle(.dollars, .days30, lang: fr) == "Coût par heure, sur les 30 derniers jours")
+        #expect(HabitText.hoursSubtitle(.dollars, .days30, lang: en) == "Cost per hour, over the last 30 days")
+        #expect(HabitText.hoursSubtitle(.responses, .months12, lang: fr) == "Réponses par heure, sur les 12 derniers mois")
     }
 
     /// The engine puts each response in the hour of the Mac's clock: 23 h 59
@@ -191,7 +202,7 @@ private func hourRow(_ d: String, _ hour: Int, responses: Int = 1, cost: Double 
             row("2026-12-01", responses: 3, cost: 4),
             row("2026-11-02", cost: 1000),   // a Monday out of « 7 jours »
         ], sessions: [])
-        let report = UsageReport(snapshot: snapshot, today: day("2026-12-01"))
+        let report = UsageReport(snapshot: snapshot, today: day("2026-12-01"), lang: Langs.fr)
         let week = report.weekdays(.days30)
         #expect(week.map(\.weekday) == Array(1...7))
         #expect(week[0].activeDays == 3 && week[0].totals.cost == 1018)
@@ -203,12 +214,25 @@ private func hourRow(_ d: String, _ hour: Int, responses: Int = 1, cost: Double 
     }
 
     @Test func weekdayWords() {
+        let fr = Langs.fr, en = Langs.enUS
         let monday = WeekdayUsage(weekday: 1, totals: Totals(responses: 8, cost: 49.6), activeDays: 4)
-        #expect(HabitText.weekday(monday, .dollars) == "En moyenne \(Formats.dollars(12.4)) le lundi, sur 4 lundis actifs")
-        #expect(HabitText.weekday(monday, .responses) == "En moyenne \(Formats.responses(2)) le lundi, sur 4 lundis actifs")
-        #expect(HabitText.weekday(WeekdayUsage(weekday: 7, totals: Totals(), activeDays: 0), .dollars) == "Aucun dimanche actif")
+        #expect(HabitText.weekday(monday, .dollars, lang: fr) == "Lundi\u{00A0}: \(Formats.dollars(12.4, lang: fr)) en moyenne sur 4 jours actifs")
+        #expect(HabitText.weekday(monday, .responses, lang: fr) == "Lundi\u{00A0}: 2 réponses en moyenne sur 4 jours actifs")
+        #expect(HabitText.weekday(monday, .dollars, lang: en) == "Monday: $12.40 on average over 4 active days")
+        #expect(HabitText.weekday(WeekdayUsage(weekday: 7, totals: Totals(), activeDays: 0), .dollars, lang: fr) == "Dimanche\u{00A0}: aucun jour actif")
+        #expect(HabitText.weekday(WeekdayUsage(weekday: 7, totals: Totals(), activeDays: 0), .dollars, lang: en) == "Sunday: no active days")
         let one = WeekdayUsage(weekday: 3, totals: Totals(responses: 1, cost: 2), activeDays: 1)
-        #expect(HabitText.weekday(one, .dollars) == "En moyenne \(Formats.dollars(2)) le mercredi, sur 1 mercredi actif")
+        #expect(HabitText.weekday(one, .dollars, lang: fr) == "Mercredi\u{00A0}: \(Formats.dollars(2, lang: fr)) en moyenne sur 1 jour actif")
+        #expect(HabitText.weekday(one, .dollars, lang: en) == "Wednesday: $2.00 on average over 1 active day")
+    }
+
+    /// The chart of days starts on the region's first day of the week.
+    @Test func weekdayBarsFollowTheRegion() {
+        let snapshot = UsageSnapshot(rows: [row("2026-11-29", cost: 1)], sessions: [])   // a Sunday
+        let french = UsageReport(snapshot: snapshot, today: day("2026-12-01"), lang: Langs.fr).weekdays(.days30)
+        #expect(french.map(\.weekday) == [1, 2, 3, 4, 5, 6, 7] && french.last?.totals.cost == 1)
+        let american = UsageReport(snapshot: snapshot, today: day("2026-12-01"), lang: Langs.enUS).weekdays(.days30)
+        #expect(american.map(\.weekday) == [7, 1, 2, 3, 4, 5, 6] && american.first?.totals.cost == 1)
     }
 
     // MARK: S-019 The detail of a day
@@ -225,25 +249,24 @@ private func hourRow(_ d: String, _ hour: Int, responses: Int = 1, cost: Double 
             hourRow("2026-11-30", 22, first: "2026-11-30T21:00:00Z", last: "2026-11-30T21:40:59Z"),
             hourRow("2026-12-01", 10, first: "2026-12-01T09:00:00Z"),
         ])
-        let report = UsageReport(snapshot: snapshot, today: day("2026-12-01"), home: "/home")
+        let report = UsageReport(snapshot: snapshot, today: day("2026-12-01"), home: "/home", lang: Langs.fr)
         let detail = report.dayDetail(day("2026-11-30"))
         #expect(detail.totals.responses == 7 && detail.totals.cost == 8 && detail.totals.unknownPriceResponses == 1)
         #expect(detail.projects.map(\.name) == ["a", "b"])
         #expect(detail.projects.map(\.cost) == [5, 3])
         #expect(detail.models.map(\.id) == ["claude-opus-5-5", "claude-sonnet-5-5", "claude-nova-1"])
         #expect(detail.models.first?.cost == 6)
-        #expect(HabitText.activeHours(detail, timeZone: paris) == "Activité de 9\u{00A0}h\u{00A0}05 à 22\u{00A0}h\u{00A0}40")
+        #expect(HabitText.activeHours(detail, lang: Langs.fr) == "Activité de 09:05 à 22:40")
+        #expect(HabitText.activeHours(detail, lang: Langs.enUS) == "Active from 9:05\u{202F}AM to 10:40\u{202F}PM")
         let empty = report.dayDetail(day("2026-11-29"))
-        #expect(empty.isEmpty && empty.projects.isEmpty && empty.models.isEmpty && HabitText.activeHours(empty, timeZone: paris) == nil)
+        #expect(empty.isEmpty && empty.projects.isEmpty && empty.models.isEmpty && HabitText.activeHours(empty, lang: Langs.fr) == nil)
         let single = report.dayDetail(day("2026-12-01"))
-        #expect(HabitText.activeHours(single, timeZone: paris) == "Activité à 10\u{00A0}h\u{00A0}00")
+        #expect(HabitText.activeHours(single, lang: Langs.fr) == "Activité à 10:00")
     }
 
     @Test func clockAndDayWords() {
-        #expect(Formats.clock(instant("2026-11-30T08:05:10Z"), timeZone: paris) == "9\u{00A0}h\u{00A0}05")
-        #expect(Formats.clock(instant("2026-11-30T22:59:59Z"), timeZone: paris) == "23\u{00A0}h\u{00A0}59")
-        #expect(Formats.hour(0) == "0\u{00A0}h")
-        #expect(Formats.dayMonth(day("2026-10-01")) == "1er octobre")
-        #expect(Formats.dayMonthYear(day("2026-09-02")) == "2 septembre 2026")
+        #expect(Formats.clock(instant("2026-11-30T22:59:59Z"), lang: Langs.fr) == "23:59")
+        #expect(Formats.dayMonth(day("2026-10-01"), lang: Langs.fr) == "1 octobre")
+        #expect(Formats.dayMonthYear(day("2026-09-02"), lang: Langs.fr) == "2 septembre 2026")
     }
 }

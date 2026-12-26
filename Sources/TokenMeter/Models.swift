@@ -2,6 +2,7 @@ import Foundation
 import TokenMeterKit
 
 /// The sidebar pages, in sidebar order. Snapshot mode walks through every case.
+/// The raw values are kept in the preferences and name the snapshots: never translate them.
 enum SidebarItem: String, CaseIterable, Identifiable {
     case vueEnsemble
     case activite
@@ -12,10 +13,10 @@ enum SidebarItem: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .vueEnsemble: "Vue d'ensemble"
-        case .activite: "Activité"
-        case .projets: "Projets"
-        case .modeles: "Modèles"
+        case .vueEnsemble: String(localized: "Overview", comment: "Sidebar page")
+        case .activite: String(localized: "Activity", comment: "Sidebar page")
+        case .projets: String(localized: "Projects", comment: "Sidebar page")
+        case .modeles: String(localized: "Models", comment: "Sidebar page")
         }
     }
 

@@ -43,7 +43,7 @@ final class ActivityModel: HeatmapSource {
     @ObservationIgnored private var lastRefresh = Date.distantPast
     /// Called after every new load of the totals, so the other pages follow (M2).
     @ObservationIgnored var onRefresh: (() -> Void)?
-    /// How long "1 512 sessions lues" stays before the banner folds.
+    /// How long "1,512 sessions read" stays before the banner folds.
     @ObservationIgnored var collapseDelay: Duration = .seconds(3)
 
     private(set) var usage: [DayKey: DayUsage] = [:] {
@@ -206,9 +206,9 @@ extension Measure {
     /// The word on the picker and in the menu (glossary: « Mesure »).
     var title: String {
         switch self {
-        case .dollars: "Dollars"
-        case .tokens: "Tokens"
-        case .responses: "Réponses"
+        case .dollars: String(localized: "Dollars", comment: "Measure of the heatmap")
+        case .tokens: String(localized: "Tokens", comment: "Measure of the heatmap")
+        case .responses: String(localized: "Responses", comment: "Measure of the heatmap")
         }
     }
 }

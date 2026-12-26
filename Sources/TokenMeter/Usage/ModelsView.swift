@@ -13,9 +13,9 @@ struct ModelsView: View {
         Group {
             if usage.loaded && usage.models.isEmpty {
                 ContentUnavailableView {
-                    Label("Aucun modèle", systemImage: SidebarItem.modeles.symbol)
+                    Label("No Models", systemImage: SidebarItem.modeles.symbol)
                 } description: {
-                    Text("Aucune réponse de Claude \(UsageText.span(usage.period)). Choisissez une période plus longue.")
+                    Text(UsageText.noResponses(usage.period))
                 }
             } else {
                 VStack(alignment: .leading, spacing: 0) {
@@ -39,7 +39,7 @@ struct ModelsView: View {
         let totals = usage.periodTotals
         let count = usage.models.count
         return PageHeader(value: Formats.dollars(totals.cost), caption: UsageText.span(usage.period),
-                          detail: "\(Formats.integer(count)) modèle\(count > 1 ? "s" : "") · \(UsageText.detail(totals))") {
+                          detail: String(localized: "\(count) models", comment: "A count of models") + Formats.separator + UsageText.detail(totals)) {
             PeriodPicker()
         }
     }
@@ -49,7 +49,7 @@ struct ModelsView: View {
     private var table: some View {
         @Bindable var usage = model.usage
         return Table(usage.sortedModels, sortOrder: $usage.modelOrder) {
-            TableColumn("Modèle", value: \.name) { model in
+            TableColumn("Model", value: \.name) { model in
                 HStack(spacing: Space.sm) {
                     ModelSwatch(color: self.model.usage.color(of: model.id))
                     Text(model.name).lineLimit(1)
@@ -57,39 +57,39 @@ struct ModelsView: View {
                 .help(model.id)
             }
             .width(min: 112, ideal: 140)
-            TableColumn("Coût", value: \.cost) { model in
+            TableColumn("Cost", value: \.cost) { model in
                 Text(UsageText.cost(model))
                     .foregroundStyle(model.hasPrice ? .primary : .secondary)
                     .monospacedDigit()
             }
             .width(min: 80, ideal: 96)
             .alignment(.numeric)
-            TableColumn("Entrée", value: \.input) { model in
+            TableColumn("Input", value: \.input) { model in
                 Text(Formats.tokenCount(model.input)).monospacedDigit()
             }
             .width(min: 56, ideal: 68)
             .alignment(.numeric)
-            TableColumn("Sortie", value: \.output) { model in
+            TableColumn("Output", value: \.output) { model in
                 Text(Formats.tokenCount(model.output)).monospacedDigit()
             }
             .width(min: 56, ideal: 68)
             .alignment(.numeric)
-            TableColumn("Cache écrit", value: \.cacheWrite) { model in
+            TableColumn("Cache Write", value: \.cacheWrite) { model in
                 Text(Formats.tokenCount(model.cacheWrite)).monospacedDigit()
             }
             .width(min: 72, ideal: 84)
             .alignment(.numeric)
-            TableColumn("Cache lu", value: \.cacheRead) { model in
+            TableColumn("Cache Read", value: \.cacheRead) { model in
                 Text(Formats.tokenCount(model.cacheRead)).monospacedDigit()
             }
             .width(min: 64, ideal: 76)
             .alignment(.numeric)
-            TableColumn("Réponses", value: \.responses) { model in
+            TableColumn("Responses", value: \.responses) { model in
                 Text(Formats.integer(model.responses)).monospacedDigit()
             }
             .width(min: 64, ideal: 76)
             .alignment(.numeric)
-            TableColumn("Part", value: \.shareSort) { model in
+            TableColumn("Share", value: \.shareSort) { model in
                 HStack(spacing: Space.sm) {
                     ShareBar(fraction: model.share ?? 0, color: self.model.usage.color(of: model.id))
                         .frame(width: 56)
@@ -139,16 +139,16 @@ struct ModelsView: View {
         var seen = Set<String>()
         let legend = pieces.sorted { ($0.order, $0.name) < ($1.order, $1.name) }.filter { seen.insert($0.model).inserted }
         let shown = hovered.map { ChartStyle.bucketStart(of: $0, bucket: bucket) }
-        return Card("\(UsageText.chartTitle(bucket)), par modèle") {
+        return Card(UsageText.chartTitleByModel(bucket)) {
             Chart {
                 ForEach(pieces) { piece in
-                    BarMark(x: .value("Jour", ChartStyle.date(piece.start), unit: unit, calendar: ChartStyle.calendar),
-                            y: .value("Coût", piece.cost), width: ChartStyle.barWidth)
-                        .foregroundStyle(by: .value("Modèle", piece.name))
+                    BarMark(x: .value("Day", ChartStyle.date(piece.start), unit: unit, calendar: ChartStyle.calendar),
+                            y: .value("Cost", piece.cost), width: ChartStyle.barWidth)
+                        .foregroundStyle(by: .value("Model", piece.name))
                         .opacity(shown == nil || shown == piece.start ? 1 : ChartStyle.dimmed)
                 }
                 if let shown {
-                    RuleMark(x: .value("Jour", ChartStyle.date(shown), unit: unit, calendar: ChartStyle.calendar))
+                    RuleMark(x: .value("Day", ChartStyle.date(shown), unit: unit, calendar: ChartStyle.calendar))
                         .foregroundStyle(.clear)
                         .annotation(position: .top, spacing: 0,
                                     overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
@@ -174,7 +174,7 @@ struct ModelsView: View {
                 }
             }
             .frame(height: ChartStyle.height)
-            .accessibilityLabel("\(UsageText.chartTitle(bucket)), par modèle")
+            .accessibilityLabel(UsageText.chartTitleByModel(bucket))
             .accessibilityValue(legend.map { model in
                 "\(model.name) \(Formats.dollars(pieces.filter { $0.model == model.model }.reduce(0) { $0 + $1.cost }))"
             }.joined(separator: ", "))

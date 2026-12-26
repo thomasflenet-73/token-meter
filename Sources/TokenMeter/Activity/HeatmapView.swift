@@ -109,8 +109,9 @@ struct HeatmapView: View {
 
     private func dayLabels(_ geometry: HeatmapGeometry) -> some View {
         Canvas { context, _ in
-            for row in [0, 2, 4] {
-                let text = Text(Formats.weekdayShort(row + 1)).font(.caption).foregroundStyle(.secondary)
+            // Monday, Wednesday and Friday, wherever the week starts.
+            for row in 0..<HeatmapLayout.rowCount where [1, 3, 5].contains(data.layout.weekday(ofRow: row)) {
+                let text = Text(Formats.weekdayShort(data.layout.weekday(ofRow: row))).font(.caption).foregroundStyle(.secondary)
                 let rect = geometry.rect(column: 0, row: row)
                 context.draw(context.resolve(text), at: CGPoint(x: 0, y: rect.midY), anchor: .leading)
             }
@@ -201,16 +202,16 @@ struct HeatmapView: View {
             return .handled
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Carte de chaleur de l'activité")
+        .accessibilityLabel("Activity heatmap")
         .accessibilityValue(activity.sentence(for: activity.focusDay ?? data.layout.today))
         .accessibilityAdjustableAction { direction in
             step(direction == .increment ? 1 : -1, geometry)
         }
-        .accessibilityAction(named: "Jour suivant") { step(1, geometry) }
-        .accessibilityAction(named: "Jour précédent") { step(-1, geometry) }
-        .accessibilityAction(named: "Semaine suivante") { move(column: 1, row: 0, geometry) }
-        .accessibilityAction(named: "Semaine précédente") { move(column: -1, row: 0, geometry) }
-        .accessibilityAction(named: "Afficher le détail du jour") {
+        .accessibilityAction(named: "Next Day") { step(1, geometry) }
+        .accessibilityAction(named: "Previous Day") { step(-1, geometry) }
+        .accessibilityAction(named: "Next Week") { move(column: 1, row: 0, geometry) }
+        .accessibilityAction(named: "Previous Week") { move(column: -1, row: 0, geometry) }
+        .accessibilityAction(named: "Show Day Detail") {
             activity.toggleDetail(activity.focusDay ?? data.layout.today)
         }
     }

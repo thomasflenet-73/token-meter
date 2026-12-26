@@ -12,14 +12,14 @@ struct HabitsView: View {
         let usage = model.usage
         let measure = model.activity.measure
         VStack(alignment: .leading, spacing: Space.lg) {
-            SectionHeader(title: "Mes habitudes") { PeriodPicker() }
+            SectionHeader(title: String(localized: "My Habits", comment: "Section under the heatmap")) { PeriodPicker() }
             if usage.hasHabits {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: Space.gutter) { charts(usage, measure) }
                     VStack(alignment: .leading, spacing: Space.gutter) { charts(usage, measure) }
                 }
             } else {
-                Text("Aucune réponse \(UsageText.span(usage.period)). Choisissez une période plus longue.")
+                Text(UsageText.noResponses(usage.period))
                     .foregroundStyle(.secondary)
             }
         }
@@ -28,16 +28,16 @@ struct HabitsView: View {
     @ViewBuilder
     private func charts(_ usage: UsageModel, _ measure: Measure) -> some View {
         HabitChart(
-            title: "Heures les plus actives",
+            title: String(localized: "Busiest Hours", comment: "Chart title"),
             subtitle: HabitText.hoursSubtitle(measure, usage.period),
             bars: usage.hours.map { hour in
                 HabitChart.Bar(id: hour.hour, label: Formats.hour(hour.hour), value: hour.totals.value(measure),
                                sentence: HabitText.hour(hour, measure))
             },
-            axisLabels: stride(from: 0, to: 24, by: 3).map(Formats.hour),
+            axisLabels: stride(from: 0, to: 24, by: 3).map { Formats.hour($0) },
             measure: measure)
         HabitChart(
-            title: "Jours les plus actifs",
+            title: String(localized: "Busiest Days", comment: "Chart title"),
             subtitle: HabitText.weekdaysSubtitle(measure, usage.period),
             bars: usage.weekdays.map { day in
                 HabitChart.Bar(id: day.weekday, label: Formats.weekdayShort(day.weekday), value: day.average(measure),
@@ -71,12 +71,12 @@ private struct HabitChart: View {
         Card(title, note: subtitle) {
             Chart {
                 ForEach(bars) { bar in
-                    BarMark(x: .value("Moment", bar.label), y: .value("Valeur", bar.value), width: ChartStyle.barWidth)
+                    BarMark(x: .value("Time", bar.label), y: .value("Value", bar.value), width: ChartStyle.barWidth)
                         .foregroundStyle(Palette.accent.opacity(hovered == nil || hovered == bar.label ? 1 : ChartStyle.dimmed))
                         .cornerRadius(ChartStyle.barRadius)
                 }
                 if let hovered, let bar = bars.first(where: { $0.label == hovered }) {
-                    RuleMark(x: .value("Moment", bar.label))
+                    RuleMark(x: .value("Time", bar.label))
                         .foregroundStyle(.clear)
                         .annotation(position: .top, spacing: 0,
                                     overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
@@ -97,13 +97,13 @@ private struct HabitChart: View {
                 }
             }
             .frame(height: ChartStyle.smallHeight)
-            .accessibilityLabel("\(title), \(subtitle)")
+            .accessibilityLabel(Text(verbatim: title + ", " + subtitle))
             .accessibilityValue(bars.filter { $0.value > 0 }.map(\.sentence).joined(separator: ", "))
         }
         .frame(minWidth: 320, maxWidth: .infinity, alignment: .leading)
     }
 
-    /// "5 $", "12,3 k", "40" on the y axis.
+    /// "$5", "12.3K", "40" on the y axis.
     private func axisText(_ value: Double) -> String {
         switch measure {
         case .dollars: ChartStyle.axisDollars(value)

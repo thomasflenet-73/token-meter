@@ -10,7 +10,7 @@ struct PeriodPicker: View {
 
     var body: some View {
         @Bindable var usage = model.usage
-        Picker("Période", selection: $usage.period) {
+        Picker("Period", selection: $usage.period) {
             ForEach(Period.allCases, id: \.self) { period in
                 Text(period.title).tag(period)
             }
@@ -18,8 +18,8 @@ struct PeriodPicker: View {
         .pickerStyle(.segmented)
         .labelsHidden()
         .fixedSize()
-        .help("Choisir la période des projets, des modèles et des habitudes")
-        .accessibilityLabel("Période")
+        .help("Choose the period of the projects, the models and the habits")
+        .accessibilityLabel("Period")
     }
 }
 
@@ -42,7 +42,7 @@ struct ProjectName: View {
     }
 
     private var help: String {
-        guard let path = project.path else { return "Réponses dont le projet n'est pas connu" }
+        guard let path = project.path else { return String(localized: "Responses whose project is not known") }
         return path
     }
 }
@@ -112,12 +112,11 @@ enum ChartStyle {
     /// The other bars while one is under the mouse.
     static let dimmed = 0.45
 
-    /// Weeks start on Monday in the charts, whatever the Mac's region says.
-    static let calendar: Calendar = {
-        var calendar = Calendar.current
-        calendar.firstWeekday = 2
-        return calendar
-    }()
+    /// The Mac's calendar: weeks start on the first day of its region.
+    static var calendar: Calendar { Lang.current.calendar }
+
+    /// The first day of the week, 1 = Monday … 7 = Sunday.
+    static var firstWeekday: Int { Lang.current.firstWeekday }
 
     /// Midnight at the start of a day, where its bar starts.
     static func date(_ day: DayKey) -> Date {
@@ -128,14 +127,14 @@ enum ChartStyle {
 
     /// The x domain of a chart: from the first bar's start to the end of today's bar.
     static func domain(_ range: ClosedRange<DayKey>, bucket: Bucket) -> ClosedRange<Date> {
-        let first = bucket.start(of: range.lowerBound), last = bucket.start(of: range.upperBound)
+        let first = bucket.start(of: range.lowerBound, first: firstWeekday), last = bucket.start(of: range.upperBound, first: firstWeekday)
         let end = calendar.date(byAdding: .day, value: bucket == .day ? 1 : 7, to: date(last))!
         return date(first)...end
     }
 
     /// The bar a selected date falls in.
     static func bucketStart(of date: Date, bucket: Bucket) -> DayKey {
-        bucket.start(of: DayKey(date, calendar: calendar))
+        bucket.start(of: DayKey(date, calendar: calendar), first: firstWeekday)
     }
 
     /// False for a date too close to the right end of the chart: its label
@@ -145,16 +144,16 @@ enum ChartStyle {
         return domain.upperBound.timeIntervalSince(date) >= span * 0.08
     }
 
-    /// "3 nov." under a bar.
+    /// "Nov 3", "3 nov." under a bar.
     static func axisLabel(_ date: Date) -> String {
-        let day = DayKey(date, calendar: calendar)
-        return "\(day.day == 1 ? "1er" : "\(day.day)")\u{00A0}\(Formats.monthShort(day.month))"
+        Formats.shortDayMonth(DayKey(date, calendar: calendar))
     }
 
-    /// "5 $", "12 $" on the y axis; cents only when a step has some ("2,50 $").
+    /// "$5", "$12" on the y axis; cents only when a step has some ("$2.50").
     static func axisDollars(_ value: Double) -> String {
-        let text = Formats.dollars(value)
-        return text.hasSuffix(",00\u{00A0}$") ? String(text.dropLast(5)) + "\u{00A0}$" : text
+        let cents = (value * 100).rounded()
+        guard cents.truncatingRemainder(dividingBy: 100) == 0 else { return Formats.dollars(value) }
+        return value.formatted(.currency(code: "USD").presentation(.narrow).precision(.fractionLength(0)).locale(Lang.current.locale))
     }
 }
 

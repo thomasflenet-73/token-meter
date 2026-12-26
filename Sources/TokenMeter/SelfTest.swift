@@ -31,6 +31,7 @@ enum SelfTest {
             try? await Task.sleep(for: .seconds(0.5))
             check("the test store is in /tmp", Store.url.path.hasPrefix("/tmp") || Store.url.path.hasPrefix("/private/tmp"))
             check("the logs are a copy of the fake logs in /tmp", Store.logsFolder.path.hasPrefix("/tmp") || Store.logsFolder.path.hasPrefix("/private/tmp"))
+            languageChecks()
 
             if CommandLine.arguments.contains("--second-launch") {
                 await secondLaunchChecks(model.activity)
@@ -39,6 +40,7 @@ enum SelfTest {
                 await engineChecks(model.activity, usage: model.usage)
                 await agentChecks(model.engine, activity: model.activity)
                 await activityChecks()
+                await inspectorAfterNarrowWindowCheck(model)
                 // Choices the second launch must find again (S-010, S-015).
                 model.sidebar = .modeles
                 model.usage.period = .months12
@@ -252,7 +254,7 @@ enum SelfTest {
                 && WidgetFeed.delay(lastReload: now.addingTimeInterval(-700), now: now) == 0)
         check("S-027 an old file says when it was updated, a fresh one says nothing",
               WidgetCard.staleText(updatedAt: now.addingTimeInterval(-600), now: now) == nil
-                && WidgetCard.staleText(updatedAt: now.addingTimeInterval(-3600), now: now)?.hasPrefix("À jour") == true)
+                && WidgetCard.staleText(updatedAt: now.addingTimeInterval(-3600), now: now)?.contains(Formats.clock(now.addingTimeInterval(-3600))) == true)
     }
 
     /// S-025 and S-026: the window closes, Token Meter keeps feeding the widget,
@@ -406,7 +408,7 @@ enum SelfTest {
         check("S-014 every model equals reference.json", wrongModels.isEmpty && models.count == ref.models.count,
               "\(wrongModels.map(\.id)) \(models.count) vs \(ref.models.count)")
         check("S-014 a model with no price says « Prix inconnu »",
-              models.last.map { !$0.hasPrice && UsageText.cost($0) == "Prix inconnu" && $0.share == nil } ?? false)
+              models.last.map { !$0.hasPrice && UsageText.cost($0) == Lang.current.text("Unknown price", comment: "A model with no price") && $0.share == nil } ?? false)
 
         // S-015: the period changes the tables, and is remembered.
         Preferences.PeriodChoice.reset()
@@ -440,13 +442,13 @@ enum SelfTest {
             let expected = ref.sum(from: first, to: today)
             let hours = usage.hours
             let hourCost = hours.reduce(0) { $0 + $1.totals.cost }, hourResponses = hours.reduce(0) { $0 + $1.totals.responses }
-            check("S-016 \(period.title): the 24 hours add up to reference.json",
+            check("S-016 \(period.rawValue): the 24 hours add up to reference.json",
                   hours.map(\.hour) == Array(0..<24) && hourResponses == expected.responses && abs(hourCost - expected.cost) < 1e-5,
                   "\(hourResponses) vs \(expected.responses)")
             let active = ref.days.filter { $0.key >= first.description && $0.key <= today.description && $0.value.responses > 0 }.count
             let week = usage.weekdays
-            check("S-017 \(period.title): Monday to Sunday, each active day counted once",
-                  week.map(\.weekday) == Array(1...7) && week.reduce(0) { $0 + $1.activeDays } == active
+            check("S-017 \(period.rawValue): the seven days from the region's first, each active day counted once",
+                  week.map(\.weekday) == Lang.current.weekdays && week.reduce(0) { $0 + $1.activeDays } == active
                     && week.reduce(0) { $0 + $1.totals.responses } == expected.responses,
                   "\(week.reduce(0) { $0 + $1.activeDays }) vs \(active) days")
         }
@@ -511,12 +513,100 @@ enum SelfTest {
     /// The second launch finds the page and the period of the first (S-010, S-015).
     private static func rememberedChoicesChecks(_ model: AppModel) {
         check("S-010 the last page is opened again", model.sidebar == .modeles, "\(String(describing: model.sidebar))")
-        check("S-015 the period is found again", model.usage.period == .months12, model.usage.period.title)
+        check("S-015 the period is found again", model.usage.period == .months12, model.usage.period.rawValue)
         Preferences.Page.reset()
         Preferences.PeriodChoice.reset()
     }
 
     /// The Activité page's logic (S-003 banner, S-005 sentence, S-006 measure).
+    /// Words follow the Mac's language, numbers and the first day of the week
+    /// its region (ticket 03). tools/selftest.sh launches the app once in
+    /// French (fr, fr_FR) and once in English with a French region (en, en_FR),
+    /// and says which with APP_EXPECT_LANGUAGE and APP_EXPECT_REGION.
+    private static func languageChecks() {
+        let env = ProcessInfo.processInfo.environment
+        let languages = Bundle.main.localizations
+        check("T-03 the app holds its words in English and French", languages.contains("en") && languages.contains("fr"),
+              languages.joined(separator: ", "))
+        guard let language = env["APP_EXPECT_LANGUAGE"], let region = env["APP_EXPECT_REGION"] else { return }
+        let lang = Lang.current
+        let chosen = Bundle.main.preferredLocalizations.first ?? ""
+        check("T-03 the words are in the Mac's language (\(language))", chosen == language, chosen)
+        check("T-03 the numbers follow the Mac's region (\(region))", lang.locale.identifier == region, lang.locale.identifier)
+        let page = SidebarItem.vueEnsemble.title
+        let french = language == "fr"
+        check("T-03 a page name comes from the catalog in that language", page == (french ? "Vue d\u{2019}ensemble" : "Overview"), page)
+        let one = Formats.responses(1), two = Formats.responses(2)
+        check("T-03 plurals follow the language", french ? (one == "1 réponse" && two == "2 réponses") : (one == "1 response" && two == "2 responses"),
+              "\(one), \(two)")
+        let dollars = Formats.dollars(1234.5)
+        let expected = switch region {
+        case "fr_FR": "1\u{202F}234,50\u{00A0}$"
+        case "en_FR": "$1\u{00A0}234,50"
+        case "en_US": "$1,234.50"
+        default: dollars
+        }
+        check("T-03 dollars are written the region's way", dollars == expected, dollars)
+        let monday = region.hasSuffix("_FR")
+        check("T-03 the week starts on the region's first day", lang.firstWeekday == (monday ? 1 : 7), "\(lang.firstWeekday)")
+        let date = Formats.longDate(DayKey(year: 2026, month: 12, day: 1))
+        let longDate = switch region {
+        case "fr_FR": "mardi 1 décembre 2026"
+        case "en_FR": "Tuesday 1 December 2026"
+        default: "Tuesday, December 1, 2026"
+        }
+        check("T-03 dates follow the region, in the language's words", date == longDate, date)
+    }
+
+    /// Ticket 01 found it, ticket 03 fixed it: a project chosen, the Activité
+    /// page in a narrow window, then back to Projets at the starting size.
+    /// The page and its inspector used to be built in one pass and SwiftUI's
+    /// split view never settled: AppKit stopped the app. A crash here ends the
+    /// self-test with an error.
+    private static func inspectorAfterNarrowWindowCheck(_ model: AppModel) async {
+        func settle() async { try? await Task.sleep(for: .seconds(1)) }
+        guard let window = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }) else {
+            check("T-03 the main window is open for the inspector check", false)
+            return
+        }
+        let original = window.contentView?.bounds.size ?? NSSize(width: 1100, height: 720)
+        let start = NSSize(width: 1100, height: 720)   // the window's default size (App.swift)
+        window.setContentSize(start)
+        model.sidebar = .projets
+        await settle()
+        model.usage.selectedProject = model.usage.projects.first?.id
+        await settle()
+        model.sidebar = .activite
+        await settle()
+        window.setContentSize(NSSize(width: 760, height: start.height))
+        await settle()
+        window.setContentSize(start)
+        await settle()
+        model.sidebar = .projets
+        try? await Task.sleep(for: .seconds(1.5))
+        check("T-03 back on Projets with a project chosen after a narrow window, its detail opens and the app keeps running",
+              model.usage.selectedProject != nil && inspectorWidth(in: window) >= 300, "inspector \(Int(inspectorWidth(in: window))) pt")
+        model.usage.selectedProject = nil
+        model.sidebar = .activite
+        window.setContentSize(original)
+        await settle()
+    }
+
+    /// The width of the open inspector: the second column of the innermost
+    /// split view (the outer one holds the sidebar), 0 when it is hidden.
+    private static func inspectorWidth(in window: NSWindow) -> CGFloat {
+        var deepest = (depth: -1, width: CGFloat(0))
+        func walk(_ view: NSView, _ depth: Int) {
+            if let split = view as? NSSplitView, split.isVertical, split.arrangedSubviews.count == 2,
+               let side = split.arrangedSubviews.last, depth > deepest.depth {
+                deepest = (depth, side.isHidden ? 0 : side.frame.width)
+            }
+            for sub in view.subviews { walk(sub, depth + 1) }
+        }
+        if let root = window.contentView { walk(root, 0) }
+        return deepest.width
+    }
+
     private static func activityChecks() async {
         let today = Store.today
         func fresh() -> ActivityModel {
@@ -544,13 +634,17 @@ enum SelfTest {
             check("S-005 an active day exists", false)
             return
         }
-        check("S-005 the bubble says dollars", model.sentence(for: day) == "\(Formats.dollars(usage.cost)) le \(Formats.longDate(day))", model.sentence(for: day))
+        func says(_ amount: String) -> Bool {
+            let sentence = model.sentence(for: day)
+            return sentence.contains(amount) && sentence.contains(Formats.longDate(day))
+        }
+        check("S-005 the bubble says dollars", says(Formats.dollars(usage.cost)), model.sentence(for: day))
         model.measure = .tokens
-        check("S-005 the bubble follows Tokens", model.sentence(for: day) == "\(Formats.tokens(usage.tokens)) le \(Formats.longDate(day))")
+        check("S-005 the bubble follows Tokens", says(Formats.tokens(usage.tokens)), model.sentence(for: day))
         model.measure = .responses
-        check("S-005 the bubble follows Réponses", model.sentence(for: day) == "\(Formats.responses(usage.responses)) le \(Formats.longDate(day))")
+        check("S-005 the bubble follows Réponses", says(Formats.responses(usage.responses)), model.sentence(for: day))
         model.measure = .dollars
-        check("S-004 the total is in the header words", model.data.totalText.hasSuffix("sur les 365 derniers jours"))
+        check("S-004 the total is in the header words", model.data.totalText().hasSuffix(HeatmapText.span()))
         ActivityModel.MeasureStore.reset()
 
         // S-003: the banner.
@@ -560,7 +654,8 @@ enum SelfTest {
         check("S-003 a silent catch-up shows no banner", reader.banner == .hidden)
         reader.apply(.reading(done: 412, total: 1512))
         check("S-003 the banner shows the sessions read", reader.banner == .reading(done: 412, total: 1512))
-        check("S-003 VoiceOver value is a percentage", HeatmapText.percent(done: 412, total: 1512) == "27\u{00A0}%")
+        check("S-003 VoiceOver value is a percentage",
+              HeatmapText.percent(done: 412, total: 1512) == 0.27.formatted(.percent.precision(.fractionLength(0)).locale(Lang.current.locale)))
         reader.apply(.finished(sessions: 1512, unreadable: []))
         check("S-003 the end says how many sessions were read", reader.banner == .finished(sessions: 1512))
         try? await Task.sleep(for: .milliseconds(600))

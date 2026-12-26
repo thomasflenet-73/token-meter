@@ -47,8 +47,8 @@ public struct WidgetCard: View {
     private func medium(_ snapshot: WidgetSnapshot) -> some View {
         HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
-                figure("24 dernières heures", snapshot.last24h)
-                figure("7 derniers jours", snapshot.last7Days)
+                figure("Last 24 Hours", snapshot.last24h)
+                figure("Last 7 Days", snapshot.last7Days)
                 Spacer(minLength: 0)
                 footer(snapshot)
             }
@@ -61,12 +61,12 @@ public struct WidgetCard: View {
     private func large(_ snapshot: WidgetSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 8) {
-                figure("24 dernières heures", snapshot.last24h)
-                figure("7 derniers jours", snapshot.last7Days)
-                figure("30 derniers jours", snapshot.last30Days)
+                figure("Last 24 Hours", snapshot.last24h)
+                figure("Last 7 Days", snapshot.last7Days)
+                figure("Last 30 Days", snapshot.last30Days)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text("Les 26 dernières semaines")
+                Text("Last \(WidgetSnapshot.columns) Weeks", comment: "Title of the widget’s heatmap")
                     .font(.headline)
                 WeeksGrid(snapshot: snapshot, columns: WidgetSnapshot.columns, vibrant: vibrant, months: true)
             }
@@ -84,10 +84,10 @@ public struct WidgetCard: View {
 
     private func topProjects(_ snapshot: WidgetSnapshot, count: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Projets les plus chers sur 30 jours")
+            Text("Most Expensive Projects, Last 30 Days", comment: "Title in the large widget")
                 .font(.headline)
             if snapshot.topProjects.isEmpty {
-                Text("Aucune réponse sur les 30 derniers jours.")
+                Text(UsageText.noResponsesShort(.days30))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -115,7 +115,7 @@ public struct WidgetCard: View {
         VStack(alignment: .leading, spacing: 4) {
             Label("Token Meter", systemImage: "square.grid.3x3.fill")
                 .font(.headline)
-            Text("Le widget se remplit dès que Token Meter a lu les journaux. Ouvrez Token Meter une fois.")
+            Text("The widget fills in as soon as Token Meter has read the logs. Open Token Meter once.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
             Spacer(minLength: 0)
@@ -125,7 +125,7 @@ public struct WidgetCard: View {
 
     // MARK: Parts
 
-    private func figure(_ title: String, _ dollars: Double) -> some View {
+    private func figure(_ title: LocalizedStringKey, _ dollars: Double) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
                 .font(.caption)
@@ -156,19 +156,19 @@ public struct WidgetCard: View {
         }
     }
 
-    /// "À jour à 14:10" the same day, "À jour le 1 déc." before; nil while fresh.
-    nonisolated public static func staleText(updatedAt: Date, now: Date, calendar: Calendar = .current) -> String? {
+    /// "Up to date at 2:10 PM" the same day, "Up to date on Dec 1" before; nil while fresh.
+    nonisolated public static func staleText(updatedAt: Date, now: Date, lang: Lang = .current) -> String? {
         guard now.timeIntervalSince(updatedAt) > staleAfter else { return nil }
-        let french = Locale(identifier: "fr_FR")
-        if calendar.isDate(updatedAt, inSameDayAs: now) {
-            return "À jour à " + updatedAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: french, calendar: calendar, timeZone: calendar.timeZone))
+        if lang.calendar.isDate(updatedAt, inSameDayAs: now) {
+            let time = Formats.clock(updatedAt, lang: lang)
+            return lang.text("Up to date at \(time)", comment: "When the figures were last read; the hole is a time")
         }
-        let day = DayKey(updatedAt, calendar: calendar)
-        return "À jour le \(day.day) \(Formats.monthShort(day.month))"
+        let day = Formats.shortDayMonth(DayKey(updatedAt, calendar: lang.calendar), lang: lang)
+        return lang.text("Up to date on \(day)", comment: "When the widget’s figures were last read; the hole is a day and a month")
     }
 }
 
-/// The weeks of the map: one column per week, Monday on top, today in the
+/// The weeks of the map: one column per week, the first day of the week on top, today in the
 /// last column. Cases are as large as the space allows, square.
 struct WeeksGrid: View {
     let snapshot: WidgetSnapshot
@@ -211,7 +211,7 @@ struct WeeksGrid: View {
             .aspectRatio(CGFloat(columns) / CGFloat(Self.rows), contentMode: .fit)
         }
         .accessibilityElement()
-        .accessibilityLabel("Carte de chaleur des \(columns) dernières semaines")
+        .accessibilityLabel(Text("Heatmap of the last \(columns) weeks"))
     }
 
     private func color(_ level: Int) -> Color {
@@ -231,7 +231,7 @@ struct WeeksGrid: View {
 public extension WidgetSnapshot {
     /// What the widget gallery shows before Token Meter wrote its first file:
     /// made-up figures, the same every time.
-    static func sample(now: Date, calendar: Calendar = .current) -> WidgetSnapshot {
+    static func sample(now: Date, calendar: Calendar = Lang.current.calendar) -> WidgetSnapshot {
         let layout = HeatmapLayout(today: DayKey(now, calendar: calendar), columns: columns, calendar: calendar)
         var seed: UInt32 = 7
         let levels = (0..<(columns * HeatmapLayout.rowCount)).map { index -> Int in

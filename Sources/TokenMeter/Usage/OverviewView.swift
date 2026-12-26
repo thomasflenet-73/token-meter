@@ -47,12 +47,12 @@ struct OverviewView: View {
                     }
                 }
                 .gridProbe("cards", area: "page")
-                if let note = UsageText.unknown(overview.unknownPriceResponses) {
-                    Label("\(note) sur les 30 derniers jours", systemImage: "questionmark.circle")
+                if overview.unknownPriceResponses > 0 {
+                    Label(UsageText.unknownLast30Days(overview.unknownPriceResponses), systemImage: "questionmark.circle")
                         .font(TextStyle.fine)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, Space.xs)
-                        .help("Ces réponses viennent d'un modèle dont Token Meter ne connaît pas le prix : elles comptent dans les tokens et les réponses, pas dans les dollars.")
+                        .help("These responses come from a model whose price Token Meter does not know: they count in the tokens and the responses, not in the dollars.")
                         .gridProbe("unknown", area: "page")
                 }
             }
@@ -69,12 +69,12 @@ struct OverviewView: View {
 
     private func figures(_ overview: Overview) -> some View {
         HStack(alignment: .top, spacing: Space.gutter) {
-            figure("24 dernières heures", overview.last24h, before: overview.previous24h,
-                   against: "par rapport aux 24 heures d'avant")
-            figure("7 derniers jours", overview.last7Days, before: overview.previous7Days,
-                   against: "par rapport aux 7 jours d'avant")
-            figure("30 derniers jours", overview.last30Days, before: overview.previous30Days,
-                   against: "par rapport aux 30 jours d'avant")
+            figure(String(localized: "Last 24 Hours", comment: "A figure of the Overview"), overview.last24h, before: overview.previous24h,
+                   against: String(localized: "compared with the 24 hours before", comment: "After a change: +12% compared with the 24 hours before"))
+            figure(String(localized: "Last 7 Days", comment: "A figure of the Overview"), overview.last7Days, before: overview.previous7Days,
+                   against: String(localized: "compared with the 7 days before", comment: "After a change: +12% compared with the 7 days before"))
+            figure(String(localized: "Last 30 Days", comment: "A figure of the Overview"), overview.last30Days, before: overview.previous30Days,
+                   against: String(localized: "compared with the 30 days before", comment: "After a change: +12% compared with the 30 days before"))
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -92,17 +92,18 @@ struct OverviewView: View {
     private func daily(_ overview: Overview, today: DayKey) -> some View {
         let domain = ChartStyle.domain(today.adding(days: -29)...today, bucket: .day)
         let shown = hovered.map { ChartStyle.bucketStart(of: $0, bucket: .day) }
+        let last30 = String(localized: "Last 30 Days", comment: "What a card covers")
         let shownPoint = shown.flatMap { start in overview.daily.first { $0.start == start } }
-        return Card("Coût par jour", note: "30 derniers jours") {
+        return Card(UsageText.chartTitle(.day), note: last30) {
             Chart {
                 ForEach(overview.daily) { point in
-                    BarMark(x: .value("Jour", ChartStyle.date(point.start), unit: .day, calendar: ChartStyle.calendar),
-                            y: .value("Coût", point.totals.cost), width: ChartStyle.barWidth)
+                    BarMark(x: .value("Day", ChartStyle.date(point.start), unit: .day, calendar: ChartStyle.calendar),
+                            y: .value("Cost", point.totals.cost), width: ChartStyle.barWidth)
                         .foregroundStyle(Palette.accent)
                         .opacity(shown == nil || shown == point.start ? 1 : ChartStyle.dimmed)
                 }
                 if let shown {
-                    RuleMark(x: .value("Jour", ChartStyle.date(shown), unit: .day, calendar: ChartStyle.calendar))
+                    RuleMark(x: .value("Day", ChartStyle.date(shown), unit: .day, calendar: ChartStyle.calendar))
                         .foregroundStyle(.clear)
                         .annotation(position: .top, spacing: 0,
                                     overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
@@ -128,15 +129,15 @@ struct OverviewView: View {
                 }
             }
             .frame(height: ChartStyle.height)
-            .accessibilityLabel("Coût par jour sur les 30 derniers jours")
-            .accessibilityValue("\(overview.daily.count) jours actifs, \(Formats.dollars(overview.last30Days.cost)) en tout")
+            .accessibilityLabel("Cost per day over the last 30 days")
+            .accessibilityValue("\(overview.daily.count) active days, \(Formats.dollars(overview.last30Days.cost)) in all")
         }
     }
 
     // MARK: Les 12 dernières semaines
 
     private var weeksCard: some View {
-        Card("Les 12 dernières semaines") {
+        Card(String(localized: "Last 12 Weeks", comment: "Card of the Overview: the small heatmap")) {
             HeatmapView(activity: weeks, takesKeyboard: false)
                 .frame(width: Self.weeksWidth, alignment: .leading)
         }
@@ -147,9 +148,10 @@ struct OverviewView: View {
 
     private func topProjects(_ overview: Overview) -> some View {
         let most = overview.topProjects.map(\.cost).max() ?? 0
-        return Card("Projets les plus chers", note: "30 derniers jours") {
+        return Card(String(localized: "Most Expensive Projects", comment: "Card of the Overview"),
+                    note: String(localized: "Last 30 Days", comment: "What a card covers")) {
             if overview.topProjects.isEmpty {
-                Text("Aucune réponse sur les 30 derniers jours.")
+                Text(UsageText.noResponsesShort(.days30))
                     .foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .leading, spacing: Space.md) {
@@ -170,7 +172,7 @@ struct OverviewView: View {
                             .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
-                        .help("Ouvrir \(project.name) dans Projets")
+                        .help("Open \(project.name) in Projects")
                         .accessibilityElement(children: .combine)
                     }
                 }
@@ -184,9 +186,10 @@ struct OverviewView: View {
     private func models(_ overview: Overview, usage: UsageModel) -> some View {
         let priced = overview.models.filter { $0.hasPrice && $0.cost > 0 }
         let total = priced.reduce(0) { $0 + $1.cost }
-        return Card("Modèles", note: "30 derniers jours") {
+        return Card(String(localized: "Models", comment: "Card of the Overview"),
+                    note: String(localized: "Last 30 Days", comment: "What a card covers")) {
             if overview.models.isEmpty {
-                Text("Aucune réponse sur les 30 derniers jours.")
+                Text(UsageText.noResponsesShort(.days30))
                     .foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .leading, spacing: Space.md) {

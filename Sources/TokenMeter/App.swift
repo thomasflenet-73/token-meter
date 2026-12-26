@@ -12,6 +12,7 @@ import SwiftUI
 //   TokenMeter --selftest           run the self-test on a /tmp store and quit with 0 or 1 (tools/selftest.sh)
 //   APP_ACCENT=<id> TokenMeter      run with another accent from Theme.all (UI/Theme.swift)
 //   APP_GRID=1 TokenMeter           draw the 8 pt grid and the layout probes over the window
+//   APP_LANGUAGE=fr APP_REGION=fr_FR TokenMeter  words and numbers of another language and region (only with APP_STORE)
 
 @main
 struct TokenMeterApp: App {
@@ -21,6 +22,10 @@ struct TokenMeterApp: App {
     @ObservedObject private var measureMenu = MeasureMenuState.shared
     /// View > Période, the same way.
     @ObservedObject private var periodMenu = PeriodMenuState.shared
+
+    init() {
+        TestLanguage.apply()
+    }
 
     var body: some Scene {
         Window("Token Meter", id: "main") {
@@ -39,7 +44,7 @@ struct TokenMeterApp: App {
             ToolbarCommands()
             CommandGroup(replacing: .newItem) {}
             CommandGroup(after: .sidebar) {
-                Menu("Mesure") {
+                Menu("Measure") {
                     ForEach(Array(Measure.allCases.enumerated()), id: \.element) { index, measure in
                         Toggle(measure.title, isOn: Binding(
                             get: { measureMenu.measure == measure },
@@ -47,7 +52,7 @@ struct TokenMeterApp: App {
                             .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [.command, .option])
                     }
                 }
-                Menu("Période") {
+                Menu("Period") {
                     ForEach(Array(Period.allCases.enumerated()), id: \.element) { index, period in
                         Toggle(period.title, isOn: Binding(
                             get: { periodMenu.period == period },
@@ -56,7 +61,7 @@ struct TokenMeterApp: App {
                     }
                 }
                 // S-019: opens the Activité page on the detail of the case the keyboard is on (today at first), or closes it.
-                Button("Détail du jour") {
+                Button("Day Detail") {
                     model.sidebar = .activite
                     model.activity.toggleDetail(model.activity.focusDay ?? DayKey(Store.today))
                 }
@@ -162,5 +167,19 @@ enum Store {
             if let date = parser.date(from: text + " 18:00") { return date }
         }
         return .now
+    }
+}
+
+/// Tests and snapshots choose the language and the region (only with
+/// APP_STORE): APP_LANGUAGE=en APP_REGION=en_FR. Passing -AppleLanguages on
+/// the command line would do the same, but then SwiftUI opens no window.
+enum TestLanguage {
+    static func apply() {
+        let env = ProcessInfo.processInfo.environment
+        guard Store.isOverridden else { return }
+        var domain = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        if let language = env["APP_LANGUAGE"], !language.isEmpty { domain["AppleLanguages"] = [language] }
+        if let region = env["APP_REGION"], !region.isEmpty { domain["AppleLocale"] = region }
+        UserDefaults.standard.setVolatileDomain(domain, forName: UserDefaults.argumentDomain)
     }
 }

@@ -6,15 +6,22 @@ import SwiftUI
 /// sortable by any column. A click opens its detail on the right (S-013).
 struct ProjectsView: View {
     @Environment(AppModel.self) private var model
+    /// The inspector opens one turn after the page is on screen, never in the
+    /// same pass. A project stays chosen while another page shows: coming back
+    /// to Projets with it would build the page and its inspector at once, and
+    /// after a narrow window SwiftUI's split view then never settles on a width
+    /// (AppKit stops the app: "more Update Constraints in Window passes than
+    /// there are views"). SelfTest checks this path (T-03).
+    @State private var onScreen = false
 
     var body: some View {
         @Bindable var usage = model.usage
         Group {
             if usage.loaded && usage.projects.isEmpty {
                 ContentUnavailableView {
-                    Label("Aucun projet", systemImage: SidebarItem.projets.symbol)
+                    Label("No Projects", systemImage: SidebarItem.projets.symbol)
                 } description: {
-                    Text("Aucune réponse de Claude \(UsageText.span(usage.period)). Choisissez une période plus longue.")
+                    Text(UsageText.noResponses(usage.period))
                 }
             } else {
                 VStack(alignment: .leading, spacing: 0) {
@@ -28,8 +35,10 @@ struct ProjectsView: View {
             }
         }
         .navigationTitle(SidebarItem.projets.title)
+        .onAppear { DispatchQueue.main.async { onScreen = true } }
+        .onDisappear { onScreen = false }
         .inspector(isPresented: Binding(
-            get: { usage.selectedProject != nil },
+            get: { onScreen && usage.selectedProject != nil },
             set: { if !$0 { usage.selectedProject = nil } })) {
             ProjectDetailView()
                 .inspectorColumnWidth(min: 300, ideal: 360, max: 520)
@@ -40,7 +49,7 @@ struct ProjectsView: View {
         let totals = usage.periodTotals
         let count = usage.projects.count
         return PageHeader(value: Formats.dollars(totals.cost), caption: UsageText.span(usage.period),
-                          detail: "\(Formats.integer(count)) projet\(count > 1 ? "s" : "") · \(UsageText.detail(totals))") {
+                          detail: String(localized: "\(count) projects", comment: "A count of projects") + Formats.separator + UsageText.detail(totals)) {
             PeriodPicker()
         }
     }
@@ -49,11 +58,11 @@ struct ProjectsView: View {
         @Bindable var usage = model.usage
         let most = usage.projects.map(\.cost).max() ?? 0
         return Table(usage.sortedProjects, selection: $usage.selectedProject, sortOrder: $usage.projectOrder) {
-            TableColumn("Projet", value: \.sortName) { project in
+            TableColumn("Project", value: \.sortName) { project in
                 ProjectName(project: project)
             }
             .width(min: 140, ideal: 240)
-            TableColumn("Coût", value: \.cost) { project in
+            TableColumn("Cost", value: \.cost) { project in
                 HStack(spacing: Space.sm) {
                     ShareBar(fraction: most > 0 ? project.cost / most : 0)
                         .frame(width: 56)
@@ -69,7 +78,7 @@ struct ProjectsView: View {
             }
             .width(min: 56, ideal: 72)
             .alignment(.numeric)
-            TableColumn("Réponses", value: \.responses) { project in
+            TableColumn("Responses", value: \.responses) { project in
                 Text(Formats.integer(project.responses)).monospacedDigit()
             }
             .width(min: 64, ideal: 76)
@@ -79,7 +88,7 @@ struct ProjectsView: View {
             }
             .width(min: 60, ideal: 72)
             .alignment(.numeric)
-            TableColumn("Dernière utilisation", value: \.lastUsedSort) { project in
+            TableColumn("Last Used", value: \.lastUsedSort) { project in
                 Text(project.lastUsed.map { Formats.shortDate(DayKey($0)) } ?? "")
                     .monospacedDigit()
             }
@@ -109,7 +118,7 @@ struct ProjectDetailView: View {
                         chart(usage.series(project: id), usage: usage)
                         modelSplit(usage.models(project: id))
                     } else {
-                        Text("Aucune réponse \(UsageText.span(usage.period)).")
+                        Text(UsageText.noResponsesShort(usage.period))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -117,8 +126,8 @@ struct ProjectDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         } else {
-            ContentUnavailableView("Aucun projet choisi", systemImage: SidebarItem.projets.symbol,
-                                   description: Text("Choisissez un projet dans la liste."))
+            ContentUnavailableView("No Project Selected", systemImage: SidebarItem.projets.symbol,
+                                   description: Text("Choose a project in the list."))
         }
     }
 
@@ -134,7 +143,7 @@ struct ProjectDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let first = project.firstUsed {
-                Text("Première utilisation le \(Formats.longDate(DayKey(first)))")
+                Text("First used on \(Formats.longDate(DayKey(first)))", comment: "The hole is a long date")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -142,8 +151,9 @@ struct ProjectDetailView: View {
     }
 
     private func figures(_ project: ProjectUsage, period: Period) -> some View {
-        StatTile(title: "Coût \(UsageText.span(period))", value: Formats.dollars(project.cost),
-                 detail: "\(UsageText.detail(project.totals)) · \(HeatmapText.sessions(project.sessions))")
+        StatTile(title: String(localized: "Cost \(UsageText.span(period))", comment: "A tile; the hole is a period, as in: over the last 30 days"),
+                 value: Formats.dollars(project.cost),
+                 detail: UsageText.detail(project.totals) + Formats.separator + HeatmapText.sessions(project.sessions))
     }
 
     private func chart(_ series: [SeriesPoint], usage: UsageModel) -> some View {
@@ -155,13 +165,13 @@ struct ProjectDetailView: View {
         return Card(UsageText.chartTitle(bucket)) {
             Chart {
                 ForEach(series) { point in
-                    BarMark(x: .value("Jour", ChartStyle.date(point.start), unit: unit, calendar: ChartStyle.calendar),
-                            y: .value("Coût", point.totals.cost), width: ChartStyle.barWidth)
+                    BarMark(x: .value("Day", ChartStyle.date(point.start), unit: unit, calendar: ChartStyle.calendar),
+                            y: .value("Cost", point.totals.cost), width: ChartStyle.barWidth)
                         .foregroundStyle(Palette.accent.opacity(shown == nil || shown == point.start ? 1 : ChartStyle.dimmed))
                         .cornerRadius(ChartStyle.barRadius)
                 }
                 if let shown {
-                    RuleMark(x: .value("Jour", ChartStyle.date(shown), unit: unit, calendar: ChartStyle.calendar))
+                    RuleMark(x: .value("Day", ChartStyle.date(shown), unit: unit, calendar: ChartStyle.calendar))
                         .foregroundStyle(.clear)
                         .annotation(position: .top, spacing: 0,
                                     overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
@@ -186,12 +196,12 @@ struct ProjectDetailView: View {
             }
             .frame(height: ChartStyle.smallHeight)
             .accessibilityLabel(UsageText.chartTitle(bucket))
-            .accessibilityValue("\(series.count) barres, \(Formats.dollars(series.reduce(0) { $0 + $1.totals.cost })) en tout")
+            .accessibilityValue("\(series.count) bars, \(Formats.dollars(series.reduce(0) { $0 + $1.totals.cost })) in all")
         }
     }
 
     private func modelSplit(_ models: [ModelUsage]) -> some View {
-        Card("Par modèle") {
+        Card(String(localized: "By Model", comment: "Card of a project’s detail")) {
             VStack(alignment: .leading, spacing: Space.md) {
             ForEach(models) { model in
                 VStack(alignment: .leading, spacing: Space.sm) {

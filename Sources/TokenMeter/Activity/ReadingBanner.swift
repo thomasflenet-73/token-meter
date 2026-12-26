@@ -33,7 +33,7 @@ struct ReadingBanner: View {
         .overlay(alignment: .topTrailing) {
             // Journals that were skipped keep the banner: it can be closed.
             if case .finished = activity.banner, !activity.unreadable.isEmpty {
-                Button("Fermer", systemImage: "xmark") { activity.dismissBanner() }
+                Button("Close", systemImage: "xmark") { activity.dismissBanner() }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
                     .padding(Space.sm)
@@ -46,7 +46,7 @@ struct ReadingBanner: View {
 
     private var label: String {
         if case .finished(let sessions) = activity.banner { return HeatmapText.readingDone(sessions: sessions) }
-        return "Lecture des journaux"
+        return String(localized: "Reading logs", comment: "What VoiceOver says of the banner while the logs are read")
     }
 
     private var value: String {

@@ -46,7 +46,7 @@ func readTheRealJournals() async throws {
     _ = try await engine.usageSnapshot()
     let snapshotCached = clock.now - t4
     let t5 = clock.now
-    let report = UsageReport(snapshot: snapshot, today: DayKey(.now))
+    let report = UsageReport(snapshot: snapshot, today: DayKey(.now), lang: Langs.fr)
     let overview = report.overview(last24h: try await engine.totals(since: Date.now.addingTimeInterval(-86_400)))
     let projects = report.projects(.all), modelRows = report.models(.all), weekly = report.modelSeries(.months12)
     let pages = clock.now - t5

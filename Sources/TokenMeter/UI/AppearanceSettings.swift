@@ -9,7 +9,7 @@ struct AppearanceSettings: View {
         Section {
             HeatmapPreview()
                 .padding(.vertical, Space.xs)
-            LabeledContent("Couleur d’accent") {
+            LabeledContent("Accent Color") {
                 VStack(alignment: .trailing, spacing: Space.xs) {
                     HStack(spacing: Space.sm) {
                         ForEach(Theme.all) { theme in
@@ -24,7 +24,7 @@ struct AppearanceSettings: View {
                 }
             }
         } footer: {
-            Text("La carte de chaleur garde l’orange de Claude, quelle que soit la couleur d’accent.")
+            Text("The heatmap keeps Claude orange, whatever the accent color.")
         }
     }
 }
@@ -51,9 +51,9 @@ private struct HeatmapPreview: View {
                 }
             }
             HStack(spacing: Space.xs) {
-                Text("Moins").font(.caption).foregroundStyle(.secondary)
+                Text("Less", comment: "Legend of the heatmap: Less … More").font(.caption).foregroundStyle(.secondary)
                 ForEach(HeatmapPalette.levels, id: \.self) { cell($0) }
-                Text("Plus").font(.caption).foregroundStyle(.secondary)
+                Text("More", comment: "Legend of the heatmap: Less … More").font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(Space.md)
@@ -62,7 +62,7 @@ private struct HeatmapPreview: View {
         .overlay(shape.strokeBorder(.separator, lineWidth: 1))
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Aperçu des couleurs de la carte de chaleur, de Moins à Plus")
+        .accessibilityLabel("Preview of the heatmap colors, from Less to More")
     }
 
     private func cell(_ level: Int) -> some View {

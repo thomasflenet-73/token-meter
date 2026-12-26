@@ -47,8 +47,8 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .general: "Général"
-        case .appearance: "Apparence"
+        case .general: String(localized: "General", comment: "Settings tab")
+        case .appearance: String(localized: "Appearance", comment: "Settings tab")
         }
     }
 

@@ -118,7 +118,8 @@ extension UsageReport {
         return sums.enumerated().map { HourUsage(hour: $0.offset, totals: $0.element) }
     }
 
-    /// Monday to Sunday, each with its sums and its active days in the period.
+    /// The seven days of the week from the region's first day, each with its
+    /// sums and its active days in the period.
     public func weekdays(_ period: Period) -> [WeekdayUsage] {
         var sums = [Totals](repeating: Totals(), count: 7)
         var days = [Set<DayKey>](repeating: [], count: 7)
@@ -132,7 +133,7 @@ extension UsageReport {
             sums[weekday - 1].add(row)
             days[weekday - 1].insert(row.day)
         }
-        return (1...7).map { WeekdayUsage(weekday: $0, totals: sums[$0 - 1], activeDays: days[$0 - 1].count) }
+        return lang.weekdays.map { WeekdayUsage(weekday: $0, totals: sums[$0 - 1], activeDays: days[$0 - 1].count) }
     }
 
     /// The days with at least one response, for the streaks.
@@ -169,102 +170,106 @@ extension Totals {
 
 // MARK: Words
 
-/// The sentences of « Mes habitudes » that depend on numbers.
+/// The sentences of « Mes habitudes » that depend on numbers. Each one is
+/// whole in the catalog, with holes, so a language can put its words in its
+/// own order.
 public enum HabitText {
-    private static let nbsp = "\u{00A0}"
-
-    /// A value of the measure: "12,40 $", "12,3 k tokens", "84 réponses".
+    /// A value of the measure: "$12.40", "12.3K tokens", "84 responses".
     /// Averages are rounded to whole tokens and responses.
-    public static func value(_ value: Double, _ measure: Measure) -> String {
+    public static func value(_ value: Double, _ measure: Measure, lang: Lang = .current) -> String {
         switch measure {
-        case .dollars: Formats.dollars(value)
-        case .tokens: Formats.tokens(Int(value.rounded()))
-        case .responses: Formats.responses(Int(value.rounded()))
+        case .dollars: Formats.dollars(value, lang: lang)
+        case .tokens: Formats.tokens(Int(value.rounded()), lang: lang)
+        case .responses: Formats.responses(Int(value.rounded()), lang: lang)
         }
     }
 
-    /// "Coût par heure, sur les 30 derniers jours"
-    public static func hoursSubtitle(_ measure: Measure, _ period: Period) -> String {
-        let what = switch measure {
-        case .dollars: "Coût par heure"
-        case .tokens: "Tokens par heure"
-        case .responses: "Réponses par heure"
+    /// "Cost per hour, over the last 30 days"
+    public static func hoursSubtitle(_ measure: Measure, _ period: Period, lang: Lang = .current) -> String {
+        let span = UsageText.span(period, lang: lang)
+        return switch measure {
+        case .dollars: lang.text("Cost per hour, \(span)", comment: "Subtitle of the busiest hours chart; the hole is a period, as in: over the last 30 days")
+        case .tokens: lang.text("Tokens per hour, \(span)", comment: "Subtitle of the busiest hours chart; the hole is a period, as in: over the last 30 days")
+        case .responses: lang.text("Responses per hour, \(span)", comment: "Subtitle of the busiest hours chart; the hole is a period, as in: over the last 30 days")
         }
-        return "\(what), \(UsageText.span(period))"
     }
 
-    /// "Coût moyen par jour actif, sur les 30 derniers jours"
-    public static func weekdaysSubtitle(_ measure: Measure, _ period: Period) -> String {
-        let what = switch measure {
-        case .dollars: "Coût moyen par jour actif"
-        case .tokens: "Tokens en moyenne par jour actif"
-        case .responses: "Réponses en moyenne par jour actif"
+    /// "Average cost per active day, over the last 30 days"
+    public static func weekdaysSubtitle(_ measure: Measure, _ period: Period, lang: Lang = .current) -> String {
+        let span = UsageText.span(period, lang: lang)
+        return switch measure {
+        case .dollars: lang.text("Average cost per active day, \(span)", comment: "Subtitle of the busiest days chart; the hole is a period")
+        case .tokens: lang.text("Average tokens per active day, \(span)", comment: "Subtitle of the busiest days chart; the hole is a period")
+        case .responses: lang.text("Average responses per active day, \(span)", comment: "Subtitle of the busiest days chart; the hole is a period")
         }
-        return "\(what), \(UsageText.span(period))"
     }
 
-    /// "de 14 h à 15 h", "de 23 h à minuit"
-    public static func hourSpan(_ hour: Int) -> String {
-        "de \(Formats.hour(hour)) à \(hour >= 23 ? "minuit" : Formats.hour(hour + 1))"
+    /// "$12.40 from 2 PM to 3 PM", "No responses from 3 AM to 4 AM"
+    public static func hour(_ usage: HourUsage, _ measure: Measure, lang: Lang = .current) -> String {
+        let start = Formats.hour(usage.hour, lang: lang), end = Formats.hour((usage.hour + 1) % 24, lang: lang)
+        guard usage.totals.responses > 0 else {
+            return lang.text("No responses from \(start) to \(end)", comment: "Bubble of an hour bar: two hours of the clock")
+        }
+        if measure == .dollars, usage.totals.cost <= 0 {
+            return lang.text("No known cost from \(start) to \(end)", comment: "Bubble of an hour bar: two hours of the clock")
+        }
+        let amount = value(usage.totals.value(measure), measure, lang: lang)
+        return lang.text("\(amount) from \(start) to \(end)", comment: "Bubble of an hour bar: an amount, then two hours of the clock")
     }
 
-    /// "12,40 $ de 14 h à 15 h", "Aucune réponse de 3 h à 4 h"
-    public static func hour(_ usage: HourUsage, _ measure: Measure) -> String {
-        let when = hourSpan(usage.hour)
-        guard usage.totals.responses > 0 else { return "Aucune réponse \(when)" }
-        if measure == .dollars, usage.totals.cost <= 0 { return "Aucun coût connu \(when)" }
-        return "\(value(usage.totals.value(measure), measure)) \(when)"
+    /// "Monday: $12.40 on average over 4 active days", "Sunday: no active days"
+    public static func weekday(_ usage: WeekdayUsage, _ measure: Measure, lang: Lang = .current) -> String {
+        let name = Formats.capitalized(Formats.weekdayName(usage.weekday, lang: lang), lang: lang)
+        let days = usage.activeDays
+        guard days > 0 else { return lang.text("\(name): no active days", comment: "Bubble of a weekday bar; the hole is a day of the week") }
+        if measure == .dollars, usage.totals.cost <= 0 {
+            return lang.text("\(name): no known cost over \(days) active days", comment: "Bubble of a weekday bar: a day of the week, a count of days")
+        }
+        let amount = value(usage.average(measure), measure, lang: lang)
+        return lang.text("\(name): \(amount) on average over \(days) active days",
+                         comment: "Bubble of a weekday bar: a day of the week, an amount, a count of days")
     }
 
-    /// "lundi" … "dimanche"
-    public static func weekdayName(_ weekday: Int) -> String {
-        ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"][min(max(weekday, 1), 7) - 1]
+    /// "12 days", "1 day"
+    public static func days(_ count: Int, lang: Lang = .current) -> String {
+        lang.text("\(count) days", comment: "A count of days")
     }
 
-    /// "En moyenne 12,40 $ le lundi, sur 4 lundis actifs", "Aucun lundi actif"
-    public static func weekday(_ usage: WeekdayUsage, _ measure: Measure) -> String {
-        let name = weekdayName(usage.weekday)
-        guard usage.activeDays > 0 else { return "Aucun \(name) actif" }
-        let count = "sur \(Formats.integer(usage.activeDays)) \(name)\(usage.activeDays > 1 ? "s actifs" : " actif")"
-        if measure == .dollars, usage.totals.cost <= 0 { return "Aucun coût connu le \(name), \(count)" }
-        return "En moyenne \(value(usage.average(measure), measure)) le \(name), \(count)"
+    /// "Current streak: 12 days", "Current streak: none"
+    public static func current(_ streaks: Streaks, lang: Lang = .current) -> String {
+        guard streaks.current > 0 else { return lang.text("Current streak: none") }
+        let length = days(streaks.current, lang: lang)
+        return lang.text("Current streak: \(length)", comment: "The hole is a count of days")
     }
 
-    /// "12 jours", "1 jour"
-    public static func days(_ count: Int) -> String {
-        "\(Formats.integer(count))\(nbsp)jour\(count > 1 ? "s" : "")"
-    }
-
-    /// "Série en cours : 12 jours", "Série en cours : aucune"
-    public static func current(_ streaks: Streaks) -> String {
-        "Série en cours\(nbsp): \(streaks.current > 0 ? days(streaks.current) : "aucune")"
-    }
-
-    /// "Plus longue série : 31 jours, du 2 septembre au 2 octobre 2026", nil without any.
-    public static func longest(_ streaks: Streaks) -> String? {
+    /// "Longest streak: 31 days, from September 2 to October 2, 2026", nil without any.
+    public static func longest(_ streaks: Streaks, lang: Lang = .current) -> String? {
         guard let streak = streaks.longest else { return nil }
-        return "Plus longue série\(nbsp): \(days(streak.length)), \(range(streak.first, streak.last))"
+        let length = days(streak.length, lang: lang), when = range(streak.first, streak.last, lang: lang)
+        return lang.text("Longest streak: \(length), \(when)", comment: "A count of days, then a span of dates such as: from September 2 to October 2, 2026")
     }
 
-    /// "le 2 septembre 2026", "du 2 au 14 septembre 2026",
-    /// "du 2 septembre au 2 octobre 2026", "du 28 décembre 2025 au 3 janvier 2026"
-    public static func range(_ first: DayKey, _ last: DayKey) -> String {
-        if first == last { return "le \(Formats.dayMonthYear(first))" }
-        if first.year != last.year { return "du \(Formats.dayMonthYear(first)) au \(Formats.dayMonthYear(last))" }
-        if first.month != last.month { return "du \(Formats.dayMonth(first)) au \(Formats.dayMonthYear(last))" }
-        return "du \(first.day == 1 ? "1er" : "\(first.day)") au \(Formats.dayMonthYear(last))"
+    /// "on September 2, 2026", "from September 2 to September 14, 2026",
+    /// "from December 28, 2025 to January 3, 2026"
+    public static func range(_ first: DayKey, _ last: DayKey, lang: Lang = .current) -> String {
+        let end = Formats.dayMonthYear(last, lang: lang)
+        if first == last { return lang.text("on \(end)", comment: "A single day of a streak: on September 2, 2026") }
+        let start = first.year == last.year ? Formats.dayMonth(first, lang: lang) : Formats.dayMonthYear(first, lang: lang)
+        return lang.text("from \(start) to \(end)", comment: "A span of days: from September 2 to October 2, 2026")
     }
 
-    /// "Activité de 9 h 05 à 23 h 40", "Activité à 9 h 05", nil for a day with no response.
-    public static func activeHours(_ detail: DayDetail, timeZone: TimeZone = .autoupdatingCurrent) -> String? {
+    /// "Active from 9:05 AM to 11:40 PM", "Active at 9:05 AM", nil for a day with no response.
+    public static func activeHours(_ detail: DayDetail, lang: Lang = .current) -> String? {
         guard let first = detail.first, let last = detail.last, detail.totals.responses > 0 else { return nil }
-        let start = Formats.clock(first, timeZone: timeZone), end = Formats.clock(last, timeZone: timeZone)
-        return start == end ? "Activité à \(start)" : "Activité de \(start) à \(end)"
+        let start = Formats.clock(first, lang: lang), end = Formats.clock(last, lang: lang)
+        return start == end
+            ? lang.text("Active at \(start)", comment: "The time of the only response of a day")
+            : lang.text("Active from \(start) to \(end)", comment: "The times of the first and last responses of a day")
     }
 
-    /// "12,40 $ · 12,3 k tokens · 84 réponses", with "Aucun coût connu" when nothing has a price.
-    public static func dayTotals(_ detail: DayDetail) -> String {
-        let cost = detail.totals.cost > 0 ? Formats.dollars(detail.totals.cost) : "Aucun coût connu"
-        return "\(cost) · \(UsageText.detail(detail.totals))"
+    /// "$12.40 · 12.3K tokens · 84 responses", with "No known cost" when nothing has a price.
+    public static func dayTotals(_ detail: DayDetail, lang: Lang = .current) -> String {
+        let cost = detail.totals.cost > 0 ? Formats.dollars(detail.totals.cost, lang: lang) : lang.text("No known cost")
+        return cost + Formats.separator + UsageText.detail(detail.totals, lang: lang)
     }
 }

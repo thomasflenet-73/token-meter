@@ -20,8 +20,8 @@ struct MapWidget: Widget {
             EntryView(entry: entry)
                 .containerBackground(.background, for: .widget)
         }
-        .configurationDisplayName("Carte de chaleur")
-        .description("Les dernières semaines de la carte et ce que Claude Code a coûté récemment.")
+        .configurationDisplayName("Heatmap")
+        .description("The last weeks of the heatmap and what your coding agents cost recently.")
         .supportedFamilies([.systemMedium, .systemLarge])
     }
 }

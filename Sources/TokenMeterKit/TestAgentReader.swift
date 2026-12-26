@@ -12,7 +12,7 @@ import Foundation
 /// Other kinds of lines are skipped; a turn whose `tokens` cannot be read is unrecognized.
 /// See Fixtures/test-agent/README.md.
 struct TestAgentReader: AgentReader {
-    static let info = AgentInfo(id: .testAgent, name: "Agent d'essai", form: .growingLog, precision: .exact, readerVersion: 1)
+    static let info = AgentInfo(id: .testAgent, name: Lang.current.text("Test Agent", comment: "The name of a fake agent the tests use"), form: .growingLog, precision: .exact, readerVersion: 1)
     var info: AgentInfo { Self.info }
     let roots: [URL]
     private let log = GrowingLog()

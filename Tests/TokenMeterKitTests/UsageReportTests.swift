@@ -25,9 +25,14 @@ private func span(_ project: String?, _ first: String, _ last: String) -> Sessio
 
     @Test func civilDayMath() {
         #expect(day("2026-12-01").weekday == 2)             // a Tuesday
-        #expect(day("2026-12-01").weekStart == day("2026-11-30"))
-        #expect(day("2026-11-30").weekStart == day("2026-11-30"))
-        #expect(day("2026-12-06").weekStart == day("2026-11-30"))   // Sunday belongs to the week before
+        // Weeks from Monday (1): Sunday belongs to the week before.
+        #expect(day("2026-12-01").weekStart(first: 1) == day("2026-11-30"))
+        #expect(day("2026-11-30").weekStart(first: 1) == day("2026-11-30"))
+        #expect(day("2026-12-06").weekStart(first: 1) == day("2026-11-30"))
+        // Weeks from Sunday (7): Sunday starts the next one.
+        #expect(day("2026-12-01").weekStart(first: 7) == day("2026-11-29"))
+        #expect(day("2026-12-06").weekStart(first: 7) == day("2026-12-06"))
+        #expect(day("2026-11-29").weekStart(first: 7) == day("2026-11-29"))
         #expect(day("2026-12-01").monthStart == day("2026-12-01"))
         #expect(day("2026-03-29").adding(days: 1) == day("2026-03-30"))   // clock change in Paris
         #expect(day("2026-10-25").adding(days: -1) == day("2026-10-24"))
@@ -42,7 +47,8 @@ private func span(_ project: String?, _ first: String, _ last: String) -> Sessio
         #expect(Period.months12.firstDay(today: today) == day("2025-12-02"))
         #expect(Period.all.firstDay(today: today) == nil)
         #expect(Period.standard == .days30)
-        #expect(Period.allCases.map(\.title) == ["7 jours", "30 jours", "12 mois", "Tout"])
+        #expect(Period.allCases.map { $0.title(lang: Langs.fr) } == ["7 jours", "30 jours", "12 mois", "Tout"])
+        #expect(Period.allCases.map { $0.title(lang: Langs.enUS) } == ["7 days", "30 days", "12 months", "All"])
         #expect(Period.days30.bucket == .day && Period.months12.bucket == .week)
     }
 
@@ -53,7 +59,7 @@ private func span(_ project: String?, _ first: String, _ last: String) -> Sessio
             row("2026-12-01", "/p/a", cost: 3),
             row("2026-12-02", "/p/a", cost: 50),    // after today: never counted
         ], sessions: [])
-        let report = UsageReport(snapshot: snapshot, today: day("2026-12-01"), home: "/home")
+        let report = UsageReport(snapshot: snapshot, today: day("2026-12-01"), home: "/home", lang: Langs.fr)
         #expect(report.totals(.days7).cost == 5)
         #expect(report.totals(.days30).cost == 105)
         #expect(report.totals(.all).cost == 105)
@@ -75,7 +81,7 @@ private func span(_ project: String?, _ first: String, _ last: String) -> Sessio
             row("2026-12-01", "/p/d", cost: 0.25),
         ], sessions: [])
         let last24h = Totals(responses: 3, tokens: TokenCounts(input: 30), cost: 1)
-        let o = UsageReport(snapshot: snapshot, today: day("2026-12-01"), home: "/home").overview(last24h: last24h)
+        let o = UsageReport(snapshot: snapshot, today: day("2026-12-01"), home: "/home", lang: Langs.fr).overview(last24h: last24h)
         #expect(o.last24h == last24h)
         #expect(o.last7Days.cost == 3.75 && o.last7Days.responses == 7)
         #expect(o.last30Days.cost == 33.75)
@@ -119,9 +125,11 @@ private func span(_ project: String?, _ first: String, _ last: String) -> Sessio
             span("/Users/demo/Documents/Clients/api", "2026-11-21", "2026-11-21"),
             span("/Users/demo/Site", "2026-11-21", "2026-11-21"),
         ])
-        let report = UsageReport(snapshot: snapshot, today: day("2026-12-01"), home: "/Users/demo")
+        let report = UsageReport(snapshot: snapshot, today: day("2026-12-01"), home: "/Users/demo", lang: Langs.fr)
         let projects = report.projects(.days30)
         #expect(projects.map(\.name) == ["api", "api", "Site", "Projet inconnu"])
+        let english = UsageReport(snapshot: snapshot, today: day("2026-12-01"), home: "/Users/demo", lang: Langs.enUS)
+        #expect(english.projects(.days30).last?.name == "Unknown project")
         #expect(projects.map(\.parent) == ["~/Documents/Clients", "~/Projets", nil, nil])
         #expect(projects[1].cost == 2 && projects[1].sessions == 1)
         let all = report.projects(.all)
@@ -140,13 +148,18 @@ private func span(_ project: String?, _ first: String, _ last: String) -> Sessio
             row("2026-12-01", "/p/b", "claude-opus-5-5", cost: 50),
             row("2026-11-16", "/p/a", "claude-opus-5-5", cost: 7),
         ], sessions: [])
-        let report = UsageReport(snapshot: snapshot, today: day("2026-12-01"), home: "/home")
+        let report = UsageReport(snapshot: snapshot, today: day("2026-12-01"), home: "/home", lang: Langs.fr)
         let daily = report.series(project: "/p/a", period: .days7)
         #expect(daily.map(\.start) == [day("2026-11-30"), day("2026-12-01")])
         #expect(daily.map(\.totals.cost) == [4, 2])
         let weekly = report.series(project: "/p/a", period: .months12)
         #expect(weekly.map(\.start) == [day("2026-11-16"), day("2026-11-30")])
         #expect(weekly.map(\.totals.cost) == [7, 6])
+        // An American Mac: weeks from Sunday, 2026-11-29 holds the last three days.
+        let american = UsageReport(snapshot: snapshot, today: day("2026-12-01"), home: "/home", lang: Langs.enUS)
+        let sundays = american.series(project: "/p/a", period: .months12)
+        #expect(sundays.map(\.start) == [day("2026-11-15"), day("2026-11-29")])
+        #expect(sundays.map(\.totals.cost) == [7, 6])
         let split = report.models(project: "/p/a", period: .days7)
         #expect(split.map(\.name) == ["Opus 5.5", "Haiku 5.5"])
         #expect(abs((split[0].share ?? 0) - 5.0 / 6) < 1e-12 && abs((split[1].share ?? 0) - 1.0 / 6) < 1e-12)
@@ -160,7 +173,7 @@ private func span(_ project: String?, _ first: String, _ last: String) -> Sessio
             row("2026-12-01", "/p/a", "claude-nova-1", tokens: 1_000, cost: 0, unknown: 1),
             row("2026-12-01", "/p/a", "claude-sonnet-5-5", tokens: 10, cost: 1),
         ], sessions: [])
-        let models = UsageReport(snapshot: snapshot, today: day("2026-12-01"), home: "/home").models(.days7)
+        let models = UsageReport(snapshot: snapshot, today: day("2026-12-01"), home: "/home", lang: Langs.fr).models(.days7)
         #expect(models.map(\.name) == ["Opus 5.5", "Sonnet 5.5", "Nova 1"])
         #expect(models.map(\.hasPrice) == [true, true, false])
         #expect(models.map(\.share) == [0.75, 0.25, nil])
@@ -181,19 +194,29 @@ private func span(_ project: String?, _ first: String, _ last: String) -> Sessio
     }
 
     @Test func newFormats() {
-        let n = "\u{00A0}"
-        #expect(Formats.tokenCount(8_450) == "8\u{202F}450")
-        #expect(Formats.tokenCount(12_345) == "12,3\(n)k")
-        #expect(Formats.tokenCount(1_234_567) == "1,2\(n)M")
-        #expect(Formats.tokenCount(1) == "1")
-        #expect(Formats.percent(0.42) == "42\(n)%")
-        #expect(Formats.percent(0.042) == "4,2\(n)%")
-        #expect(Formats.percent(0.0003) == "<\(n)0,1\(n)%")
-        #expect(Formats.percent(0) == "0\(n)%")
-        #expect(Formats.percent(1) == "100\(n)%")
-        #expect(Formats.shortDate(day("2026-12-01")) == "1er\(n)déc.\(n)2026")
-        #expect(Formats.shortDate(day("2026-11-03")) == "3\(n)nov.\(n)2026")
-        #expect(Formats.integer(1512) == "1\u{202F}512")
+        let fr = Langs.fr, en = Langs.enUS
+        let n = "\u{00A0}", th = "\u{202F}"
+        #expect(Formats.tokenCount(8_450, lang: fr) == "8\(th)450")
+        #expect(Formats.tokenCount(8_450, lang: en) == "8,450")
+        #expect(Formats.tokenCount(12_345, lang: fr) == "12,3\(n)k")
+        #expect(Formats.tokenCount(12_345, lang: en) == "12.3K")
+        #expect(Formats.tokenCount(1_234_567, lang: fr) == "1,2\(n)M")
+        #expect(Formats.tokenCount(1_234_567, lang: en) == "1.2M")
+        #expect(Formats.tokenCount(1, lang: fr) == "1")
+        #expect(Formats.percent(0.42, lang: fr) == "42\(n)%")
+        #expect(Formats.percent(0.42, lang: en) == "42%")
+        #expect(Formats.percent(0.042, lang: fr) == "4,2\(n)%")
+        #expect(Formats.percent(0.042, lang: en) == "4.2%")
+        #expect(Formats.percent(0.0003, lang: fr) == "<\(n)0,1\(n)%")
+        #expect(Formats.percent(0.0003, lang: en) == "< 0.1%")
+        #expect(Formats.percent(0, lang: fr) == "0\(n)%")
+        #expect(Formats.percent(1, lang: fr) == "100\(n)%")
+        #expect(Formats.shortDate(day("2026-12-01"), lang: fr) == "1 déc. 2026")
+        #expect(Formats.shortDate(day("2026-12-01"), lang: en) == "Dec 1, 2026")
+        #expect(Formats.shortDate(day("2026-11-03"), lang: fr) == "3 nov. 2026")
+        #expect(Formats.integer(1512, lang: fr) == "1\(th)512")
+        #expect(Formats.integer(1512, lang: en) == "1,512")
+        #expect(Formats.integer(1512, lang: Langs.enFR) == "1\(th)512")
     }
 
     // MARK: The engine on the fake logs: per project and per model, as reference.json
@@ -205,7 +228,7 @@ private func span(_ project: String?, _ first: String, _ last: String) -> Sessio
         let log = EventLog(engine.start())
         #expect(await log.waitForFinished())
         let snapshot = try await engine.usageSnapshot()
-        let report = UsageReport(snapshot: snapshot, today: day("2026-12-01"), home: "/Users/demo")
+        let report = UsageReport(snapshot: snapshot, today: day("2026-12-01"), home: "/Users/demo", lang: Langs.fr)
 
         // Everything: the same totals as the days of the map.
         let all = report.totals(.all)

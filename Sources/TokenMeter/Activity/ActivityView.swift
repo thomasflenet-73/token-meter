@@ -57,14 +57,14 @@ struct ActivityView: View {
     /// The total on the left, the measure on the right; in a narrow window
     /// the measure goes under the total, so the sentence is never cut.
     private func header(_ activity: ActivityModel) -> some View {
-        PageHeader(value: HeatmapText.totalValue(activity.data), caption: HeatmapText.span, dimmed: !activity.data.hasData) {
+        PageHeader(value: HeatmapText.totalValue(activity.data), caption: HeatmapText.span(), dimmed: !activity.data.hasData) {
             measurePicker(activity)
         }
     }
 
     private func measurePicker(_ activity: ActivityModel) -> some View {
         @Bindable var activity = activity
-        return Picker("Mesure", selection: $activity.measure) {
+        return Picker("Measure", selection: $activity.measure) {
             ForEach(Measure.allCases, id: \.self) { measure in
                 Text(measure.title).tag(measure)
             }
@@ -72,23 +72,23 @@ struct ActivityView: View {
         .pickerStyle(.segmented)
         .labelsHidden()
         .fixedSize()
-        .help("Choisir ce que comptent la carte de chaleur et les habitudes")
-        .accessibilityLabel("Mesure")
+        .help("Choose what the heatmap and the habits count")
+        .accessibilityLabel("Measure")
     }
 
     private var legend: some View {
         HStack(spacing: Space.xs) {
             Spacer(minLength: 0)
-            Text("Moins")
+            Text("Less", comment: "Legend of the heatmap: Less … More")
             ForEach(HeatmapPalette.levels, id: \.self) { level in
                 LegendCase(level: level)
             }
-            Text("Plus")
+            Text("More", comment: "Legend of the heatmap: Less … More")
         }
         .font(.caption)
         .foregroundStyle(.secondary)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Légende, de moins à plus")
+        .accessibilityLabel("Legend, from less to more")
     }
 }
 
@@ -132,24 +132,28 @@ private struct StatTiles: View {
     }
 
     private var current: some View {
-        StatTile(title: "Série en cours", value: streaks.current > 0 ? HabitText.days(streaks.current) : "Aucune",
-                 detail: streaks.current > 0 ? "d'affilée jusqu'à aujourd'hui" : "ni hier ni aujourd'hui", symbol: "flame")
+        StatTile(title: String(localized: "Current Streak", comment: "Tile above the heatmap"),
+                 value: streaks.current > 0 ? HabitText.days(streaks.current) : String(localized: "None", comment: "No streak: the value of a tile"),
+                 detail: streaks.current > 0 ? String(localized: "in a row up to today", comment: "Under the current streak: 12 days in a row up to today")
+                     : String(localized: "not yesterday or today", comment: "Under a current streak of none"), symbol: "flame")
     }
 
     private var longest: some View {
-        StatTile(title: "Plus longue série", value: streaks.longest.map { HabitText.days($0.length) } ?? "Aucune",
+        StatTile(title: String(localized: "Longest Streak", comment: "Tile above the heatmap"),
+                 value: streaks.longest.map { HabitText.days($0.length) } ?? String(localized: "None", comment: "No streak: the value of a tile"),
                  detail: streaks.longest.map { HabitText.range($0.first, $0.last) }, symbol: "trophy")
     }
 
     private var active: some View {
-        StatTile(title: "Jours actifs", value: HabitText.days(data.activeDays),
-                 detail: "sur les \(HeatmapLayout.windowLength) derniers", symbol: "calendar")
+        StatTile(title: String(localized: "Active Days", comment: "Tile above the heatmap"), value: HabitText.days(data.activeDays),
+                 detail: HeatmapText.span(), symbol: "calendar")
     }
 
     private var average: some View {
         let days = data.activeDays
-        return StatTile(title: "Moyenne par jour actif",
-                        value: days > 0 ? HabitText.value(data.total / Double(days), data.measure) : "Aucune",
-                        detail: "sur les \(HeatmapLayout.windowLength) derniers jours", symbol: "chart.bar")
+        return StatTile(title: String(localized: "Average per Active Day", comment: "Tile above the heatmap"),
+                        value: days > 0 ? HabitText.value(data.total / Double(days), data.measure)
+                            : String(localized: "None", comment: "No streak: the value of a tile"),
+                        detail: HeatmapText.span(), symbol: "chart.bar")
     }
 }

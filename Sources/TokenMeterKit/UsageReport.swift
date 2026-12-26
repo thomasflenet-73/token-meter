@@ -26,8 +26,9 @@ extension DayKey {
         (Self.civil.component(.weekday, from: civilDate) + 5) % 7 + 1
     }
 
-    /// The Monday of this day's week (weeks start on Monday).
-    public var weekStart: DayKey { adding(days: 1 - weekday) }
+    /// The first day of this day's week, when weeks start on `first`
+    /// (1 = Monday … 7 = Sunday, `Lang.firstWeekday`).
+    public func weekStart(first: Int) -> DayKey { adding(days: -((weekday - first + 7) % 7)) }
 
     /// The 1st of this day's month.
     public var monthStart: DayKey { DayKey(year: year, month: month, day: 1) }
@@ -42,7 +43,8 @@ extension DayKey {
 
 /// The period of the Projets and Modèles pages. Like the carte de chaleur,
 /// a period ends today and counts today: « 7 jours » is today and the 6 days
-/// before, « 12 mois » the 365 last days.
+/// before, « 12 mois » the 365 last days. The raw values are kept in the
+/// preferences: never translate them.
 public enum Period: String, CaseIterable, Sendable {
     case days7 = "7j"
     case days30 = "30j"
@@ -51,12 +53,15 @@ public enum Period: String, CaseIterable, Sendable {
 
     public static let standard = Period.days30
 
-    public var title: String {
+    /// "7 days", "30 days", "12 months", "All": the picker and the menu.
+    public var title: String { title(lang: .current) }
+
+    public func title(lang: Lang = .current) -> String {
         switch self {
-        case .days7: "7 jours"
-        case .days30: "30 jours"
-        case .months12: "12 mois"
-        case .all: "Tout"
+        case .days7: HabitText.days(7, lang: lang)
+        case .days30: HabitText.days(30, lang: lang)
+        case .months12: lang.text("\(12) months", comment: "A count of months, on the period picker")
+        case .all: lang.text("All", comment: "The period picker: since the beginning")
         }
     }
 
@@ -77,8 +82,9 @@ public enum Period: String, CaseIterable, Sendable {
 public enum Bucket: Sendable {
     case day, week
 
-    /// The day a bar starts: the day itself, or the Monday of its week.
-    public func start(of day: DayKey) -> DayKey { self == .day ? day : day.weekStart }
+    /// The day a bar starts: the day itself, or the first day of its week
+    /// (`first`: 1 = Monday … 7 = Sunday, the region's `Lang.firstWeekday`).
+    public func start(of day: DayKey, first: Int) -> DayKey { self == .day ? day : day.weekStart(first: first) }
 }
 
 // MARK: Results
@@ -160,7 +166,7 @@ public struct ModelUsage: Sendable, Equatable, Identifiable {
 /// One bar, or one piece of a stacked bar.
 public struct SeriesPoint: Sendable, Equatable, Identifiable {
     public var id: String { "\(start)|\(model ?? "")" }
-    /// The day, or the Monday of the week.
+    /// The day, or the first day of the week.
     public var start: DayKey
     /// nil for the total of every model.
     public var model: String?
@@ -192,14 +198,13 @@ public struct Overview: Sendable, Equatable {
     /// How many top projects Vue d'ensemble and the large widget show.
     public static let topCount = 5
 
-    /// "+12 %" or "−8 %" against the span before; nil when that span cost
+    /// "+12%" or "-8%" against the span before; nil when that span cost
     /// nothing (no base to compare with) or when nothing changed to the percent.
-    public static func trend(_ now: Totals, before: Totals) -> (text: String, up: Bool)? {
+    public static func trend(_ now: Totals, before: Totals, lang: Lang = .current) -> (text: String, up: Bool)? {
         guard before.cost > 0 else { return nil }
         let change = (now.cost - before.cost) / before.cost
-        let percent = Int((abs(change) * 100).rounded())
-        guard percent > 0 else { return nil }
-        return ("\(change > 0 ? "+" : "\u{2212}")\(percent)\u{00A0}%", change > 0)
+        guard Int((abs(change) * 100).rounded()) > 0 else { return nil }
+        return (Formats.change(change, lang: lang), change > 0)
     }
 }
 
@@ -213,14 +218,17 @@ public struct UsageReport: Sendable {
     /// Names shared by more than one project: those show their parent folder.
     private let sharedNames: Set<String>
     private let projectSpans: [String: (first: Date, last: Date)]
-    /// The Monday of every day that has a row: weekly bars look it up instead
-    /// of asking the calendar for every row.
-    private let mondays: [DayKey: DayKey]
+    /// The first day of the week of every day that has a row: weekly bars
+    /// look it up instead of asking the calendar for every row.
+    private let weekStarts: [DayKey: DayKey]
+    /// The words of the report (« Projet inconnu ») and the first day of the week.
+    public let lang: Lang
 
-    public init(snapshot: UsageSnapshot, today: DayKey, home: String = NSHomeDirectory()) {
+    public init(snapshot: UsageSnapshot, today: DayKey, home: String = NSHomeDirectory(), lang: Lang = .current) {
         self.snapshot = snapshot
         self.today = today
         self.home = home
+        self.lang = lang
         var spans: [String: (first: Date, last: Date)] = [:]
         for s in snapshot.sessions {
             let key = s.project ?? ""
@@ -231,9 +239,10 @@ public struct UsageReport: Sendable {
             }
         }
         projectSpans = spans
-        var mondays: [DayKey: DayKey] = [:]
-        for day in Set(snapshot.rows.map(\.day)) { mondays[day] = day.weekStart }
-        self.mondays = mondays
+        var weekStarts: [DayKey: DayKey] = [:]
+        let first = lang.firstWeekday
+        for day in Set(snapshot.rows.map(\.day)) { weekStarts[day] = day.weekStart(first: first) }
+        self.weekStarts = weekStarts
         var paths = Set(snapshot.rows.compactMap(\.project))
         paths.formUnion(snapshot.sessions.compactMap(\.project))
         var count: [String: Int] = [:]
@@ -318,7 +327,7 @@ public struct UsageReport: Sendable {
         }
         return totals.map { key, sums in
             let path = paths[key] ?? nil
-            let name = path.map(Self.name(of:)) ?? "Projet inconnu"
+            let name = path.map(Self.name(of:)) ?? lang.text("Unknown project", comment: "Responses whose project folder is not known")
             let span = projectSpans[key]
             return ProjectUsage(
                 path: path, name: name,
@@ -386,7 +395,7 @@ public struct UsageReport: Sendable {
     }
 
     private func barStart(_ day: DayKey, _ bucket: Bucket) -> DayKey {
-        bucket == .day ? day : (mondays[day] ?? day.weekStart)
+        bucket == .day ? day : (weekStarts[day] ?? day.weekStart(first: lang.firstWeekday))
     }
 
     // MARK: Names
@@ -456,54 +465,90 @@ private extension Character {
 
 /// The sentences of the M2 pages that depend on numbers.
 public enum UsageText {
-    /// "12,3 k tokens · 84 réponses"
-    public static func detail(_ totals: Totals) -> String {
-        "\(Formats.tokens(totals.tokens.total)) · \(Formats.responses(totals.responses))"
+    /// "12.3K tokens · 84 responses"
+    public static func detail(_ totals: Totals, lang: Lang = .current) -> String {
+        Formats.tokens(totals.tokens.total, lang: lang) + Formats.separator + Formats.responses(totals.responses, lang: lang)
     }
 
-    /// "Coût inconnu pour 42 réponses", nil when every response has a price.
-    public static func unknown(_ count: Int) -> String? {
-        count > 0 ? "Coût inconnu pour \(Formats.responses(count))" : nil
+    /// "Unknown cost for 42 responses", nil when every response has a price.
+    public static func unknown(_ count: Int, lang: Lang = .current) -> String? {
+        count > 0 ? lang.text("Unknown cost for \(count) responses", comment: "Responses of a model with no price") : nil
+    }
+
+    /// "Unknown cost for 42 responses over the last 30 days"
+    public static func unknownLast30Days(_ count: Int, lang: Lang = .current) -> String {
+        lang.text("Unknown cost for \(count) responses over the last 30 days", comment: "Under the Overview: responses of a model with no price")
     }
 
     /// The cost of a model, or « Prix inconnu ».
-    public static func cost(_ model: ModelUsage) -> String {
-        model.hasPrice ? Formats.dollars(model.cost) : "Prix inconnu"
+    public static func cost(_ model: ModelUsage, lang: Lang = .current) -> String {
+        model.hasPrice ? Formats.dollars(model.cost, lang: lang) : lang.text("Unknown price", comment: "A model with no price")
     }
 
     /// The share of a model, "" when it has none.
-    public static func share(_ model: ModelUsage) -> String {
-        model.share.map(Formats.percent) ?? ""
+    public static func share(_ model: ModelUsage, lang: Lang = .current) -> String {
+        model.share.map { Formats.percent($0, lang: lang) } ?? ""
     }
 
-    /// "le mardi 3 novembre 2026", "la semaine du 3 nov. 2026"
-    public static func when(_ start: DayKey, bucket: Bucket) -> String {
+    /// "$12.40 on Tuesday, November 3, 2026", "No responses in the week of Nov 3, 2026"
+    public static func bar(_ totals: Totals?, start: DayKey, bucket: Bucket, lang: Lang = .current) -> String {
         switch bucket {
-        case .day: "le \(Formats.longDate(start))"
-        case .week: "la semaine du \(Formats.shortDate(start))"
+        case .day:
+            let date = Formats.longDate(start, lang: lang)
+            guard let totals, totals.responses > 0 else {
+                return lang.text("No responses on \(date)", comment: "Bubble of a bar; the hole is a long date")
+            }
+            if totals.cost <= 0 { return lang.text("No known cost on \(date)", comment: "Bubble of a day; the hole is a long date") }
+            let amount = Formats.dollars(totals.cost, lang: lang)
+            return lang.text("\(amount) on \(date)", comment: "Bubble of a day or a bar: an amount, then a long date")
+        case .week:
+            let date = Formats.shortDate(start, lang: lang)
+            guard let totals, totals.responses > 0 else {
+                return lang.text("No responses in the week of \(date)", comment: "Bubble of a week bar; the hole is the first day of the week")
+            }
+            if totals.cost <= 0 {
+                return lang.text("No known cost in the week of \(date)", comment: "Bubble of a week bar; the hole is the first day of the week")
+            }
+            let amount = Formats.dollars(totals.cost, lang: lang)
+            return lang.text("\(amount) in the week of \(date)", comment: "Bubble of a week bar: an amount, then the first day of the week")
         }
     }
 
-    /// "12,40 $ le mardi 3 novembre 2026", "Aucune réponse la semaine du 3 nov. 2026"
-    public static func bar(_ totals: Totals?, start: DayKey, bucket: Bucket) -> String {
-        let when = when(start, bucket: bucket)
-        guard let totals, totals.responses > 0 else { return "Aucune réponse \(when)" }
-        if totals.cost <= 0 { return "Aucun coût connu \(when)" }
-        return "\(Formats.dollars(totals.cost)) \(when)"
+    /// "Cost per Day" or "Cost per Week"
+    public static func chartTitle(_ bucket: Bucket, lang: Lang = .current) -> String {
+        bucket == .day ? lang.text("Cost per Day", comment: "Title of a chart") : lang.text("Cost per Week", comment: "Title of a chart")
     }
 
-    /// "Coût par jour" or "Coût par semaine"
-    public static func chartTitle(_ bucket: Bucket) -> String {
-        bucket == .day ? "Coût par jour" : "Coût par semaine"
+    /// "Cost per Day, by Model" or "Cost per Week, by Model"
+    public static func chartTitleByModel(_ bucket: Bucket, lang: Lang = .current) -> String {
+        bucket == .day ? lang.text("Cost per Day, by Model", comment: "Title of the stacked chart of the Models page")
+            : lang.text("Cost per Week, by Model", comment: "Title of the stacked chart of the Models page")
     }
 
-    /// "sur les 30 derniers jours", "sur les 12 derniers mois", "depuis le début"
-    public static func span(_ period: Period) -> String {
+    /// "over the last 30 days", "over the last 12 months", "since the beginning"
+    public static func span(_ period: Period, lang: Lang = .current) -> String {
         switch period {
-        case .days7: "sur les 7 derniers jours"
-        case .days30: "sur les 30 derniers jours"
-        case .months12: "sur les 12 derniers mois"
-        case .all: "depuis le début"
+        case .days7: lastDays(7, lang: lang)
+        case .days30: lastDays(30, lang: lang)
+        case .months12: lang.text("over the last \(12) months", comment: "A period, after a figure: $16.03 over the last 12 months")
+        case .all: lang.text("since the beginning", comment: "A period, after a figure: $16.03 since the beginning")
         }
+    }
+
+    /// "No responses over the last 30 days. Choose a longer period."
+    public static func noResponses(_ period: Period, lang: Lang = .current) -> String {
+        let span = span(period, lang: lang)
+        return lang.text("No responses \(span). Choose a longer period.", comment: "An empty page or chart; the hole is a period, as in: over the last 30 days")
+    }
+
+    /// "No responses over the last 30 days."
+    public static func noResponsesShort(_ period: Period, lang: Lang = .current) -> String {
+        let span = span(period, lang: lang)
+        return lang.text("No responses \(span).", comment: "An empty card; the hole is a period, as in: over the last 30 days")
+    }
+
+    /// "over the last 365 days"
+    public static func lastDays(_ count: Int, lang: Lang = .current) -> String {
+        lang.text("over the last \(count) days", comment: "A period, after a figure: $16.03 over the last 30 days")
     }
 }

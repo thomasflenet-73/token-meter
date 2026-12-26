@@ -35,18 +35,18 @@ struct Theme: Identifiable, Hashable {
         // Claude orange: the app's own accent and its default. White on base is
         // 4.6:1; deep on the lightest window gray is 5.1:1; light on the dark
         // window is 6.9:1 (design/DESIGN-SYSTEM.md has the full table).
-        Theme(id: "claude", name: "Claude", shades: .init(light: 0xE8906A, base: 0xBA5836, deep: 0xA34628)),
-        Theme(id: "system", name: "Système", shades: nil),
-        Theme(id: "blue", name: "Bleu", shades: .init(light: 0x7CC0FF, base: 0x0A84FF, deep: 0x0064D2)),
-        Theme(id: "indigo", name: "Indigo", shades: .init(light: 0xA5ADFF, base: 0x5E6AD2, deep: 0x4650B8)),
-        Theme(id: "violet", name: "Violet", shades: .init(light: 0xB9A6FF, base: 0x7B5CFF, deep: 0x6342E6)),
-        Theme(id: "pink", name: "Rose", shades: .init(light: 0xFF9CCB, base: 0xE84A93, deep: 0xC0306F)),
-        Theme(id: "red", name: "Rouge", shades: .init(light: 0xFF8A9A, base: 0xE11D48, deep: 0xBE123C)),
-        Theme(id: "orange", name: "Orange vif", shades: .init(light: 0xFFB87A, base: 0xF97316, deep: 0xC2410C)),
-        Theme(id: "yellow", name: "Jaune", shades: .init(light: 0xFFE17A, base: 0xF5B800, deep: 0x946800), darkText: true),
-        Theme(id: "mint", name: "Menthe", shades: .init(light: 0x8EEBC4, base: 0x2BC48A, deep: 0x0F7A55), darkText: true),
-        Theme(id: "teal", name: "Turquoise", shades: .init(light: 0x8BE9F5, base: 0x06B6D4, deep: 0x0E7490), darkText: true),
-        Theme(id: "graphite", name: "Graphite", shades: .init(light: 0xC7C7CC, base: 0x7C7C84, deep: 0x55555C)),
+        Theme(id: "claude", name: String(localized: "Claude", comment: "Accent color: Claude orange"), shades: .init(light: 0xE8906A, base: 0xBA5836, deep: 0xA34628)),
+        Theme(id: "system", name: String(localized: "System", comment: "Accent color: the one set in System Settings"), shades: nil),
+        Theme(id: "blue", name: String(localized: "Blue", comment: "Accent color"), shades: .init(light: 0x7CC0FF, base: 0x0A84FF, deep: 0x0064D2)),
+        Theme(id: "indigo", name: String(localized: "Indigo", comment: "Accent color"), shades: .init(light: 0xA5ADFF, base: 0x5E6AD2, deep: 0x4650B8)),
+        Theme(id: "violet", name: String(localized: "Purple", comment: "Accent color"), shades: .init(light: 0xB9A6FF, base: 0x7B5CFF, deep: 0x6342E6)),
+        Theme(id: "pink", name: String(localized: "Pink", comment: "Accent color"), shades: .init(light: 0xFF9CCB, base: 0xE84A93, deep: 0xC0306F)),
+        Theme(id: "red", name: String(localized: "Red", comment: "Accent color"), shades: .init(light: 0xFF8A9A, base: 0xE11D48, deep: 0xBE123C)),
+        Theme(id: "orange", name: String(localized: "Bright Orange", comment: "Accent color"), shades: .init(light: 0xFFB87A, base: 0xF97316, deep: 0xC2410C)),
+        Theme(id: "yellow", name: String(localized: "Yellow", comment: "Accent color"), shades: .init(light: 0xFFE17A, base: 0xF5B800, deep: 0x946800), darkText: true),
+        Theme(id: "mint", name: String(localized: "Mint", comment: "Accent color"), shades: .init(light: 0x8EEBC4, base: 0x2BC48A, deep: 0x0F7A55), darkText: true),
+        Theme(id: "teal", name: String(localized: "Teal", comment: "Accent color"), shades: .init(light: 0x8BE9F5, base: 0x06B6D4, deep: 0x0E7490), darkText: true),
+        Theme(id: "graphite", name: String(localized: "Graphite", comment: "Accent color"), shades: .init(light: 0xC7C7CC, base: 0x7C7C84, deep: 0x55555C)),
     ]
 }
 
@@ -78,7 +78,7 @@ final class ThemeStore {
     var theme: Theme {
         let chosen = Theme.all.first { $0.id == themeID } ?? Theme.all[0]
         if chosen.id == "system", macIsMulticolor, let brand = Self.brand {
-            return Theme(id: "system", name: "System", shades: brand.shades, darkText: brand.darkText)
+            return Theme(id: "system", name: chosen.name, shades: brand.shades, darkText: brand.darkText)
         }
         return chosen
     }

@@ -2,9 +2,15 @@
 # Runs the in-app self-test against a fresh store in /tmp, on a copy of the fake logs
 # (the test adds and deletes journals in the copy, never in Fixtures/), then launches the
 # app a second time on the same store (S-007). Exit code 0 when every check passed.
+# The first launch runs in French (fr, fr_FR), the second in English with a
+# French region (en, en_FR): the words follow the language, the numbers the region.
+# Before both, tools/strings.py check: every sentence in the catalog, in English
+# and French, and no text written in the code.
 # LOT=<name> uses that lot's build (see build.sh).
 set -u
 source "${0:A:h}/env.sh"
+python3 "$repo/tools/strings.py" check | grep -E "^(FAIL|STRINGS)"
+(( ${pipestatus[1]} == 0 )) || exit 1
 rm -rf ~/Library/Saved\ Application\ State/org.tokenmeter.app.savedState
 store=/tmp/$tag-self.store
 logs=/tmp/$tag-self-logs
@@ -12,8 +18,8 @@ rm -f $store $store-shm $store-wal
 rm -rf $logs && cp -R "$APP_LOGS" $logs
 export APP_REFERENCE="$repo/Fixtures/claude/reference.json"
 export APP_LOGS=$logs
-echo "first launch"
-APP_STORE=$store $app --selftest || exit 1
-echo "second launch, same database"
+echo "first launch, in French"
+APP_LANGUAGE=fr APP_REGION=fr_FR APP_EXPECT_LANGUAGE=fr APP_EXPECT_REGION=fr_FR APP_STORE=$store $app --selftest || exit 1
+echo "second launch, same database, in English with a French region"
 rm -rf ~/Library/Saved\ Application\ State/org.tokenmeter.app.savedState
-APP_STORE=$store $app --selftest --second-launch
+APP_LANGUAGE=en APP_REGION=en_FR APP_EXPECT_LANGUAGE=en APP_EXPECT_REGION=en_FR APP_STORE=$store $app --selftest --second-launch

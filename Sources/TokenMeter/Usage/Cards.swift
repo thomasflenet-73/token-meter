@@ -75,9 +75,9 @@ struct Card<Content: View, Accessory: View>: View {
 /// choice that changes it at the right. In a narrow window the choice goes
 /// under, so the sentence is never cut.
 struct PageHeader<Control: View>: View {
-    /// "16,03 $"
+    /// "$16.03"
     let value: String
-    /// "sur les 30 derniers jours"
+    /// "over the last 30 days"
     let caption: String
     var detail: String?
     var dimmed = false
@@ -169,7 +169,7 @@ struct ShareBar: View {
 struct TrendBadge: View {
     let text: String
     let up: Bool
-    /// "par rapport aux 7 jours d'avant"
+    /// "compared with the 7 days before"
     let against: String
 
     var body: some View {
@@ -181,8 +181,8 @@ struct TrendBadge: View {
             .padding(.vertical, Space.xs)
             .background(.quaternary, in: .capsule)
             .fixedSize()
-            .help("\(text) \(against)")
-            .accessibilityLabel("\(text) \(against)")
+            .help(Text("\(text) \(against)", comment: "A change, then: compared with the 7 days before"))
+            .accessibilityLabel(Text("\(text) \(against)", comment: "A change, then: compared with the 7 days before"))
     }
 }
 

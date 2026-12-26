@@ -1,0 +1,18 @@
+# Literals of the code that look like words but are never shown as a sentence,
+# so they do not go through the catalog. One per line: file | literal | why.
+# tools/strings.py check reads this list. Keep it short: a text people read
+# belongs in Localization/Localizable.xcstrings.
+ClaudeCodeReader.swift | Claude Code | the name of an agent: a name, the same in every language
+LogLine.swift | unknown shape | an internal reason code of an unrecognized line, never shown as is
+LogLine.swift | broken JSON | an internal reason code of an unrecognized line, never shown as is
+TestAgentReader.swift | broken JSON | an internal reason code of an unrecognized line, never shown as is
+TestAgentReader.swift | unknown tokens | an internal reason code of an unrecognized line, never shown as is
+LogLine.swift | no model | an internal reason code of an unrecognized line, never shown as is
+LogLine.swift | no timestamp | an internal reason code of an unrecognized line, never shown as is
+TestAgentReader.swift | no id, date or model | an internal reason code of an unrecognized line, never shown as is
+App.swift | Token Meter | the name of the database folder in Application Support, not a sentence
+App.swift | yyyy-MM-dd HH:mm | a date pattern for reading APP_TODAY, not a sentence
+Formats.swift | Hhk K | the letters of an hour in a date pattern, not a sentence
+WidgetCard.swift | Agenda | a sample project name in the widget gallery: project names are folder names, never translated
+WidgetCard.swift | Site | a sample project name in the widget gallery: project names are folder names, never translated
+WidgetCard.swift | Notes | a sample project name in the widget gallery: project names are folder names, never translated

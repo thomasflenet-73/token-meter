@@ -36,13 +36,13 @@ struct ContentView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let loadedAt = model.usage.loadedAt {
                 // When the figures were last read, so a number never passes for fresher than it is.
-                Label("À jour à \(Formats.clock(loadedAt))", systemImage: "checkmark.circle")
+                Label("Up to date at \(Formats.clock(loadedAt))", systemImage: "checkmark.circle")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Space.lg)
                     .padding(.vertical, Space.md)
-                    .help("Token Meter relit les journaux de Claude Code dès qu'ils changent")
+                    .help("Token Meter reads the agents’ logs again as soon as they change")
             }
         }
         .navigationSplitViewColumnWidth(min: 180, ideal: 212)

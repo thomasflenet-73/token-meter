@@ -4,8 +4,9 @@ import Foundation
 // where each day sits, how dark it is, and the sentences that go with it.
 
 /// The grid of the carte de chaleur: 53 columns of 7 days, weeks start on
-/// Monday, today is in the last column and the days after today are absent.
-/// Rows run Monday (0) to Sunday (6).
+/// the first day of the week of the Mac's region (Monday in France, Sunday in
+/// the United States), today is in the last column and the days after today
+/// are absent. Row 0 is that first day.
 ///
 /// The "365 last days" are today and the 364 days before. The grid is a bit
 /// larger (up to 6 days before that window, in the first column): those
@@ -26,20 +27,23 @@ public struct HeatmapLayout: Sendable, Equatable {
     /// Columns of this grid: 53 for the year, fewer for a smaller map
     /// (Vue d'ensemble shows 12 weeks).
     public let columns: Int
-    /// Row of today, 0 = Monday.
+    /// Row of today, 0 = the first day of the week.
     public let todayRow: Int
+    /// The first day of the week, 1 = Monday … 7 = Sunday (`DayKey.weekday`).
+    public let firstWeekday: Int
     /// The first day of the 365-day window (today minus 364 days).
     public let windowStart: DayKey
     /// Column-major: index = column * 7 + row. nil after today.
     private let grid: [DayKey?]
 
-    public init(today: DayKey, columns: Int = HeatmapLayout.columnCount, calendar: Calendar = .current) {
+    /// `calendar`: its `firstWeekday` gives the first row (`Lang.calendar`).
+    public init(today: DayKey, columns: Int = HeatmapLayout.columnCount, calendar: Calendar = Lang.current.calendar) {
         self.today = today
         self.columns = max(columns, 1)
         let noon = today.date(calendar: calendar)
-        // Calendar.firstWeekday is never read: the week always starts on Monday.
-        let row = (calendar.component(.weekday, from: noon) + 5) % 7
+        let row = (calendar.component(.weekday, from: noon) - calendar.firstWeekday + 7) % 7
         todayRow = row
+        firstWeekday = (calendar.firstWeekday + 5) % 7 + 1
         func shifted(_ days: Int) -> DayKey {
             DayKey(calendar.date(byAdding: .day, value: days, to: noon)!, calendar: calendar)
         }
@@ -63,6 +67,9 @@ public struct HeatmapLayout: Sendable, Equatable {
         guard let index = grid.firstIndex(of: day) else { return nil }
         return (index / Self.rowCount, index % Self.rowCount)
     }
+
+    /// The weekday of a row, 1 = Monday … 7 = Sunday.
+    public func weekday(ofRow row: Int) -> Int { (firstWeekday - 1 + row) % 7 + 1 }
 
     /// True for today and the 364 days before.
     public func isInWindow(_ day: DayKey) -> Bool {
@@ -159,109 +166,103 @@ public struct HeatmapData: Sendable, Equatable {
     }
 
     /// The sentence of a case, the same for the bubble and for VoiceOver.
-    public func sentence(for day: DayKey) -> String {
-        HeatmapText.sentence(day: day, usage: usage[day], measure: measure)
+    public func sentence(for day: DayKey, lang: Lang = .current) -> String {
+        HeatmapText.sentence(day: day, usage: usage[day], measure: measure, lang: lang)
     }
 
-    /// "1 234,56 $ sur les 365 derniers jours", or the empty-measure sentence.
-    public var totalText: String {
-        HeatmapText.total(self)
+    /// "$1,234.56 over the last 365 days", or the empty-measure sentence.
+    public func totalText(lang: Lang = .current) -> String {
+        HeatmapText.total(self, lang: lang)
     }
 }
 
 /// The words of the Activité page that depend on numbers. Every figure and
-/// date goes through `Formats`.
+/// date goes through `Formats`, every sentence through the catalog.
 public enum HeatmapText {
-    private static let nbsp = "\u{00A0}"
-    private static let thin = "\u{202F}"
-
-    /// "12,40 $ le mardi 3 novembre 2026", "Aucune activité le …", or with
-    /// prices missing (dollars only): "12,40 $ le …, plus 4 réponses au prix inconnu".
-    public static func sentence(day: DayKey, usage: DayUsage?, measure: Measure) -> String {
-        let date = Formats.longDate(day)
+    /// "$12.40 on Tuesday, November 3, 2026", "No activity on …", or with
+    /// prices missing (dollars only): "$12.40 on …, plus 4 responses with an unknown price".
+    public static func sentence(day: DayKey, usage: DayUsage?, measure: Measure, lang: Lang = .current) -> String {
+        let date = Formats.longDate(day, lang: lang)
         guard let usage, usage.responses > 0 || usage.unknownPriceResponses > 0 else {
-            return "Aucune activité le \(date)"
+            return lang.text("No activity on \(date)", comment: "Bubble of a day on the heatmap; the hole is a long date")
         }
-        let unknown = measure == .dollars && usage.unknownPriceResponses > 0
-            ? ", plus \(Formats.responses(usage.unknownPriceResponses)) au prix inconnu" : ""
+        let unknown = measure == .dollars ? usage.unknownPriceResponses : 0
         switch measure {
         case .dollars:
             // Every response of the day has an unknown price: there is no cost to show.
-            if usage.cost <= 0 { return "Aucun coût connu le \(date)\(unknown)" }
-            return "\(Formats.dollars(usage.cost)) le \(date)\(unknown)"
+            if usage.cost <= 0 {
+                return unknown > 0
+                    ? lang.text("No known cost on \(date), plus \(unknown) responses with an unknown price",
+                                comment: "Bubble of a day: a long date, then a count of responses")
+                    : lang.text("No known cost on \(date)", comment: "Bubble of a day; the hole is a long date")
+            }
+            let amount = Formats.dollars(usage.cost, lang: lang)
+            return unknown > 0
+                ? lang.text("\(amount) on \(date), plus \(unknown) responses with an unknown price",
+                            comment: "Bubble of a day: an amount, a long date, then a count of responses")
+                : lang.text("\(amount) on \(date)", comment: "Bubble of a day or a bar: an amount, then a long date")
         case .tokens:
-            return "\(Formats.tokens(usage.tokens)) le \(date)"
+            let amount = Formats.tokens(usage.tokens, lang: lang)
+            return lang.text("\(amount) on \(date)", comment: "Bubble of a day or a bar: an amount, then a long date")
         case .responses:
-            return "\(Formats.responses(usage.responses)) le \(date)"
+            let amount = Formats.responses(usage.responses, lang: lang)
+            return lang.text("\(amount) on \(date)", comment: "Bubble of a day or a bar: an amount, then a long date")
         }
     }
 
-    /// "1 234,56 $ sur les 365 derniers jours". With nothing to count:
-    /// "Aucun coût connu sur les 365 derniers jours" (and its tokens and responses forms).
-    public static func total(_ data: HeatmapData) -> String {
-        "\(totalValue(data)) \(span)"
+    /// "$1,234.56 over the last 365 days". With nothing to count:
+    /// "No known cost over the last 365 days" (and its tokens and responses forms).
+    public static func total(_ data: HeatmapData, lang: Lang = .current) -> String {
+        let value = totalValue(data, lang: lang), when = span(lang: lang)
+        return lang.text("\(value) \(when)", comment: "The total of the heatmap: an amount, then: over the last 365 days")
     }
 
-    /// "sur les 365 derniers jours"
-    public static let span = "sur les \(HeatmapLayout.windowLength) derniers jours"
+    /// "over the last 365 days"
+    public static func span(lang: Lang = .current) -> String {
+        UsageText.lastDays(HeatmapLayout.windowLength, lang: lang)
+    }
 
-    /// The first part of `total`, the figure alone: "1 234,56 $", "Aucun coût connu".
-    public static func totalValue(_ data: HeatmapData) -> String {
-        let span = ""
+    /// The first part of `total`, the figure alone: "$1,234.56", "No known cost".
+    public static func totalValue(_ data: HeatmapData, lang: Lang = .current) -> String {
         guard data.hasData else {
-            switch data.measure {
-            case .dollars: return "Aucun coût connu\(span)"
-            case .tokens: return "Aucun token\(span)"
-            case .responses: return "Aucune réponse\(span)"
+            return switch data.measure {
+            case .dollars: lang.text("No known cost")
+            case .tokens: lang.text("No tokens")
+            case .responses: lang.text("No responses")
             }
         }
-        switch data.measure {
-        case .dollars: return "\(Formats.dollars(data.total))\(span)"
-        case .tokens: return "\(Formats.tokens(Int(data.total.rounded())))\(span)"
-        case .responses: return "\(Formats.responses(Int(data.total.rounded())))\(span)"
+        return switch data.measure {
+        case .dollars: Formats.dollars(data.total, lang: lang)
+        case .tokens: Formats.tokens(Int(data.total.rounded()), lang: lang)
+        case .responses: Formats.responses(Int(data.total.rounded()), lang: lang)
         }
     }
 
     // MARK: Lecture des journaux (S-003)
 
-    /// "Lecture des journaux : 412 sessions sur 1 512"
-    public static func readingTitle(done: Int, total: Int) -> String {
-        "Lecture des journaux : \(sessions(done)) sur \(integer(total))"
+    /// "Reading logs: 412 of 1,512 sessions"
+    public static func readingTitle(done: Int, total: Int, lang: Lang = .current) -> String {
+        lang.text("Reading logs: \(done) of \(total) sessions", comment: "The banner while the logs are read")
     }
 
-    /// "1 512 sessions lues"
-    public static func readingDone(sessions count: Int) -> String {
-        "\(sessions(count)) lue\(count > 1 ? "s" : "")"
+    /// "1,512 sessions read"
+    public static func readingDone(sessions count: Int, lang: Lang = .current) -> String {
+        lang.text("\(count) sessions read", comment: "The banner when the logs have been read")
     }
 
-    /// "3 journaux illisibles ont été ignorés." (nil when there are none)
-    public static func unreadable(count: Int) -> String? {
-        switch count {
-        case ..<1: nil
-        case 1: "1 journal illisible a été ignoré."
-        default: "\(integer(count)) journaux illisibles ont été ignorés."
-        }
+    /// "3 unreadable logs were skipped." (nil when there are none)
+    public static func unreadable(count: Int, lang: Lang = .current) -> String? {
+        count > 0 ? lang.text("\(count) unreadable logs were skipped.", comment: "The banner after a read") : nil
     }
 
-    /// What VoiceOver reads as the value of the progress bar: "27 %".
-    public static func percent(done: Int, total: Int) -> String {
-        guard total > 0 else { return "0\(nbsp)%" }
-        return "\(min(max(done * 100 / total, 0), 100))\(nbsp)%"
+    /// What VoiceOver reads as the value of the progress bar: "27%".
+    public static func percent(done: Int, total: Int, lang: Lang = .current) -> String {
+        let share = total > 0 ? Double(min(max(done * 100 / total, 0), 100)) / 100 : 0
+        return share.formatted(.percent.precision(.fractionLength(0)).locale(lang.locale))
     }
 
     /// "412 sessions", "1 session"
-    public static func sessions(_ count: Int) -> String {
-        "\(integer(count))\(nbsp)session\(count > 1 ? "s" : "")"
-    }
-
-    /// 1512 -> "1 512" (narrow no-break space between thousands, like `Formats`).
-    public static func integer(_ value: Int) -> String {
-        let digits = String(abs(value))
-        var out = ""
-        for (index, character) in digits.enumerated() {
-            if index > 0, (digits.count - index) % 3 == 0 { out += thin }
-            out.append(character)
-        }
-        return value < 0 ? "-" + out : out
+    public static func sessions(_ count: Int, lang: Lang = .current) -> String {
+        lang.text("\(count) sessions", comment: "A count of sessions")
     }
 }
