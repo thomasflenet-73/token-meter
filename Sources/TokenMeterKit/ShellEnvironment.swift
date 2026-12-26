@@ -41,6 +41,7 @@ public enum ShellEnvironment {
         process.arguments = ["-l", "-i", "-c", script]
         process.standardInput = FileHandle.nullDevice
         let output = Pipe()
+        defer { try? output.fileHandleForReading.close() }
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         let done = DispatchSemaphore(value: 0)

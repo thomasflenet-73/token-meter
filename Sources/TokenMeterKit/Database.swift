@@ -46,6 +46,10 @@ struct JournalWrite: Sendable {
     var cursor: String?
     var responses: [ReadResponse]
     var unrecognized: [UnrecognizedLine] = []
+    /// The file is one session, `session` (a journal). False for a source
+    /// that holds several (an agent's database): only the sessions its
+    /// responses name get a row.
+    var isOneSession = true
 }
 
 /// Totals of one group of responses: same 15-minute slot, provider, model,
@@ -469,7 +473,7 @@ actor Database {
         // responses name gets its row, its project from its first `cwd`.
         let ses = try statement("INSERT OR IGNORE INTO sessions(agent,id,machine,folder) VALUES(?,?,?,?)")
         let fill = try statement("UPDATE sessions SET project=COALESCE(project,?) WHERE agent=? AND id=?")
-        if w.responses.isEmpty || w.responses.contains(where: { $0.response.sessionID == w.session }) {
+        if w.isOneSession || w.responses.contains(where: { $0.response.sessionID == w.session }) {
             bind(ses, 1, w.agent.rawValue); bind(ses, 2, w.session); bind(ses, 3, Machine.local); bind(ses, 4, w.folder)
             try stepDone(ses)
             if let cwd = w.firstCwd {

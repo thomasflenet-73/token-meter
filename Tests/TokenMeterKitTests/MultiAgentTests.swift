@@ -370,7 +370,8 @@ struct MultiAgentTests {
                                 isSubagent: false, replace: false, setsProject: false, firstCwd: "/Users/demo/one",
                                 size: 1, position: 1, mtime: 1, headHash: Data(), tailHash: Data(), cursor: "3",
                                 responses: [response("a", session: "s1", cwd: nil), response("bb", session: "s1", cwd: "/Users/demo/one"),
-                                            response("ccc", session: "s2", cwd: "/Users/demo/two")])
+                                            response("ccc", session: "s2", cwd: "/Users/demo/two")],
+                                isOneSession: false)
         }
     }
 
@@ -388,6 +389,12 @@ struct MultiAgentTests {
             SELECT COUNT(*) FROM sessions WHERE (id = 's1' AND project = '/Users/demo/one') OR (id = 's2' AND project = '/Users/demo/two')
             """) == 2)
         #expect(try await engine.writer.scalar("SELECT COUNT(*) FROM sessions WHERE first_ts IS NULL") == 0)
+        // Read again with nothing new: no session named after the file appears.
+        let reader = ManySessionsReader(file: file)
+        var again = try reader.read(reader.source(), state: nil)
+        again.responses = []
+        _ = try await engine.writer.apply([again])
+        #expect(try await engine.writer.scalar("SELECT COUNT(*) FROM sessions WHERE agent = 'many-sessions'") == 2)
         engine.stop()
     }
 
