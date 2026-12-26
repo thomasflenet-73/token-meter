@@ -2,6 +2,7 @@
 """Looks for personal traces in the repository and in the built app.
 
     python3 tools/traces.py                 the repo, its git history, and ~/Applications/Token Meter.app
+                                            (with LOT=<name>: the lot's app instead)
     python3 tools/traces.py <path.app>      another built app (a lot, a release)
     python3 tools/traces.py --repo-only     the repo and its history, no app
 
@@ -28,7 +29,9 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 DEFAULT_LIST = os.path.join(os.path.dirname(REPO), "Compteur", "docs", "traces-interdites.txt")
-DEFAULT_APP = os.path.expanduser("~/Applications/Token Meter.app")
+# The app build.sh installs: the lot's copy when LOT is set, as in build.sh.
+DEFAULT_APP = (os.path.expanduser("~/Library/Developer/TokenMeter/lots/%s/Token Meter.app" % os.environ["LOT"])
+               if os.environ.get("LOT") else os.path.expanduser("~/Applications/Token Meter.app"))
 
 # The fake home folder of the test logs, and macOS's shared one.
 ALLOWED_HOMES = {b"demo", b"shared"}
@@ -98,15 +101,40 @@ def scan_repo(words, found):
         if os.path.isfile(path):
             with open(path, "rb") as f:
                 scan(f.read(), words, rel, found)
-    # The history: authors, committers and messages of every commit.
-    log = subprocess.run(["git", "-C", REPO, "log", "--all", "--format=%an <%ae>%n%cn <%ce>%n%B%n----"],
-                         capture_output=True).stdout
-    scan(log, words, "git history", found, ALLOWED_GIT_EMAILS)
+    # The history: every object reachable from a branch or a tag, so a file
+    # committed then removed is still searched. Commits hold the authors,
+    # committers and messages (the only place the allowed addresses may be);
+    # blobs hold every version of every file; trees hold the file names.
+    objects = scan_history(words, found)
     # The local identity of this repo.
     for key in ("user.name", "user.email"):
         value = subprocess.run(["git", "-C", REPO, "config", "--local", key], capture_output=True).stdout
         scan(value, words, "git config " + key, found, ALLOWED_GIT_EMAILS)
-    return len(files)
+    return len(files), objects
+
+
+def scan_history(words, found):
+    listing = subprocess.run(["git", "-C", REPO, "rev-list", "--all", "--objects"],
+                             capture_output=True, check=True).stdout
+    shas = b"\n".join(line.split(b" ", 1)[0] for line in listing.splitlines() if line)
+    if not shas:
+        return 0
+    data = subprocess.run(["git", "-C", REPO, "cat-file", "--batch"], input=shas + b"\n",
+                          capture_output=True, check=True).stdout
+    count, at = 0, 0
+    while at < len(data):
+        end = data.index(b"\n", at)
+        sha, kind, size = data[at:end].split(b" ")
+        body = data[end + 1:end + 1 + int(size)]
+        at = end + 1 + int(size) + 1
+        place = "git history (%s %s)" % (kind.decode(), sha[:10].decode())
+        if kind == b"tree":
+            # Entries are "<mode> <name>\0<20-byte id>": search the names only.
+            body = b"\n".join(re.findall(rb"\d+ ([^\0]*)\0", body))
+        allowed = ALLOWED_GIT_EMAILS if kind in (b"commit", b"tag") else frozenset()
+        scan(body, words, place, found, allowed)
+        count += 1
+    return count
 
 
 def scan_app(app, words, found):
@@ -130,8 +158,8 @@ def main(args):
         return 2
     words = load_list(list_path)
     found = []
-    files = scan_repo(words, found)
-    print("TRACES repo: %d files and the git history, %d words of the list" % (files, len(words)))
+    files, objects = scan_repo(words, found)
+    print("TRACES repo: %d files, %d git objects of the history, %d words of the list" % (files, objects, len(words)))
     if "--repo-only" not in args:
         apps = [a for a in args if not a.startswith("--")] or [DEFAULT_APP]
         for app in apps:

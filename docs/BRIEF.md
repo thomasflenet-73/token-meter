@@ -2,7 +2,7 @@
 
 Une app Mac qui montre combien de tokens consomment les agents de code installés sur la machine, ce que ça vaudrait au prix de l'API, et où ça part. Elle s'adresse à des gens qui codent avec un ou plusieurs agents, pas forcément Claude Code.
 
-Identifiant de l'app : `org.tokenmeter.app`. Commande : `token-meter`.
+Identifiant de l'app : `org.tokenmeter.app`. Commande prévue : `token-meter`.
 
 ## Pour qui
 Des gens qui codent avec un ou plusieurs agents (Claude Code, Codex, Copilot, Gemini…), sur un Mac à puce Apple sous macOS 26 ou plus, et qui savent coller une commande dans le Terminal.
@@ -21,7 +21,7 @@ Dans cet ordre quand il faut trancher :
 4. Une vraie app Mac, calme et rapide.
 
 ## Forme
-Une fenêtre avec barre latérale et une fenêtre de réglages. Un widget de bureau viendra plus tard. Français et anglais, selon la langue du Mac. Pas de compte, pas de service en ligne.
+Une fenêtre avec barre latérale et une fenêtre de réglages. Un widget de bureau viendra plus tard. Français et anglais à terme, selon la langue du Mac. Pas de compte, pas de service en ligne.
 
 Pages de la fenêtre : Vue d'ensemble, Activité (carte de chaleur et habitudes), Projets, Modèles.
 

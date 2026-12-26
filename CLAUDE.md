@@ -32,6 +32,7 @@ address, no home folder other than `/Users/demo`, no real project names.
 - Self-test (the app's real functions on a /tmp store): `tools/selftest.sh`. Exit 0 when every check passes. Add a check for every story with logic in `SelfTest.swift`.
 - After every UI change, take snapshots with sample data and look at them: `tools/snap.sh`.
   It writes `/tmp/TokenMeter-shots/<page>-light.png` and `-dark.png` for every sidebar page, and `settings-<tab>-light.png` and `-dark.png` for every Settings tab, then quits. `APP_SNAPSHOT_PAGES=all,settings tools/snap.sh` limits the pages.
+  Without the Screen Recording permission for the terminal, snap.sh falls back to drawing the window itself: the sidebar and glass come out blank (empty in light, a white block in dark). Judge the sidebar in the real app then, not in those pictures.
   For a panel, sheet, or popover, add a capture to `Snapshot.swift` like the Settings loop.
 - Snapshots and the self-test read the fake logs (`APP_LOGS=Fixtures/projects`), with today set to 2026-12-01 (`APP_TODAY`) in Paris time, so pictures do not change from day to day. They refuse to run without `APP_STORE` in /tmp. They never take the focus: the app runs without a Dock icon.
 - Never test against the real database in `~/Library/Application Support/Token Meter/`, and never write anything in an agent's folder (`~/.claude`…). Reading the real logs is allowed for speed measurements only, into a /tmp store, and without printing what the conversations say.
@@ -44,7 +45,7 @@ address, no home folder other than `/Users/demo`, no real project names.
 Work is cut into tickets, one per session, and two tickets may run side by side. Each one works in its own copy and its own lot, so they never share a folder, a build, a database, or a snapshot folder:
 
 1. From `token-meter/`: `git worktree add ../token-meter-02 -b ticket-02`, then work in `../token-meter-02`.
-2. Prefix every script with the lot: `LOT=02 tools/test.sh`, `LOT=02 ./build.sh`, `LOT=02 tools/snap.sh`, `LOT=02 tools/selftest.sh`.
+2. Prefix every script with the lot: `LOT=02 tools/test.sh`, `LOT=02 ./build.sh`, `LOT=02 tools/snap.sh`, `LOT=02 tools/selftest.sh`, `LOT=02 python3 tools/traces.py` (it then checks the lot's app).
 3. Each lot gets its own build folder (`~/Library/Developer/TokenMeter/build-02`, `test-build-02`), its own app copy (`~/Library/Developer/TokenMeter/lots/02/Token Meter.app`), its own test stores (`/tmp/TokenMeter-02-*.store`) and its own snapshots (`/tmp/TokenMeter-02-shots`).
 4. Never `--open` with a LOT: only the main copy, built from `token-meter/` after the work is merged, is the app people open.
 5. At the end: merge what the other ticket already put on the main branch, run every test again, merge your branch, remove your worktree.

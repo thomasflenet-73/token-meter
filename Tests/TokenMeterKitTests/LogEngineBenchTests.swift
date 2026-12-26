@@ -6,8 +6,8 @@ import Testing
 /// First read, second start and totals on the real journals. Read only:
 /// the journals are opened for reading, the database is in /tmp, nothing
 /// from the conversations is printed (counts, sizes and timings only).
-/// Runs only with COMPTEUR_BENCH=1.
-@Test(.enabled(if: ProcessInfo.processInfo.environment["COMPTEUR_BENCH"] == "1"))
+/// Runs only with TOKENMETER_BENCH=1.
+@Test(.enabled(if: ProcessInfo.processInfo.environment["TOKENMETER_BENCH"] == "1"))
 func readTheRealJournals() async throws {
     let logs = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/projects")
     let dir = URL(fileURLWithPath: "/tmp/tokenmeter-bench-\(getpid())")

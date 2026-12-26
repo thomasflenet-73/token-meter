@@ -3,8 +3,8 @@ import Testing
 @testable import TokenMeterKit
 
 /// Speed of `LogLine.parse` on the biggest real journals (read only, nothing
-/// printed but counts and timings). Runs only with COMPTEUR_BENCH=1.
-@Test(.enabled(if: ProcessInfo.processInfo.environment["COMPTEUR_BENCH"] == "1"))
+/// printed but counts and timings). Runs only with TOKENMETER_BENCH=1.
+@Test(.enabled(if: ProcessInfo.processInfo.environment["TOKENMETER_BENCH"] == "1"))
 func parseThroughputOnRealJournals() throws {
     let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/projects")
     let keys: [URLResourceKey] = [.fileSizeKey]
