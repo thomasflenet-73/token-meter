@@ -346,6 +346,9 @@ def shown(directory):
         with open(en_path, encoding="utf-8") as f:
             en_texts = set(json.load(f))
         for text in sorted(fr_texts & en_texts):
+            # Read back from the pictures: a few letters alone are marks of a chart read as text.
+            if len(re.findall(r"[A-Za-zÀ-ÿ]", text)) < 4:
+                continue
             words = set(re.findall(r"[A-Za-zÀ-ÿ]{2,}", text))
             strange = sorted(w for w in words if w not in shared and w not in data_words)
             if strange:

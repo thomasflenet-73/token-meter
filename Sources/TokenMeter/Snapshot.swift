@@ -21,7 +21,7 @@ enum Snapshot {
             NSApp.terminate(nil)
             return
         }
-        let only = env["APP_SNAPSHOT_PAGES"].map { Set($0.split(separator: ",").map(String.init)) }
+        let only = env["APP_SNAPSHOT_PAGES"].flatMap { $0.isEmpty ? nil : Set($0.split(separator: ",").map(String.init)) }
         Task {
             // A sleeping display gives screencapture nothing. Declaring user
             // activity wakes it; the assertion keeps it on until the run quits.
@@ -41,6 +41,7 @@ enum Snapshot {
             Preferences.PeriodChoice.reset()
             model.usage.period = .standard
             await model.usage.refreshNow()
+            await writeDataWords(model, dir: dir)
             for mode in ["light", "dark"] {
                 NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
                 for page in SidebarItem.allCases where only?.contains(page.rawValue) ?? true {
@@ -228,6 +229,26 @@ enum Snapshot {
                let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
                 try? png.write(to: URL(fileURLWithPath: "\(dir)/widget-vide-\(mode).png"))
             }
+        }
+    }
+
+    /// Names that come from the data, never from the catalog (projects,
+    /// folders, models, agents): the same in every language. data-words.json,
+    /// next to the language folders, for `tools/strings.py shown`.
+    private static func writeDataWords(_ model: AppModel, dir: String) async {
+        var words = Set<String>()
+        func add(_ text: String?) {
+            guard let text else { return }
+            for word in text.split(whereSeparator: { !$0.isLetter }) where word.count >= 2 { words.insert(String(word)) }
+        }
+        let report = model.usage.report
+        for project in report.projects(.all) { add(project.name); add(project.parent); add(project.path) }
+        for usage in report.models(.all) { add(usage.name); add(usage.id) }
+        for agent in (try? await model.engine.agents()) ?? [] { add(agent.info.name) }
+        add("Token Meter")
+        let parent = URL(fileURLWithPath: dir).deletingLastPathComponent()
+        if let data = try? JSONSerialization.data(withJSONObject: words.sorted(), options: [.prettyPrinted]) {
+            try? data.write(to: parent.appending(path: "data-words.json"))
         }
     }
 
