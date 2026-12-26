@@ -1,8 +1,8 @@
 # Faux journaux Claude Code
 
-`Fixtures/projects/` imite `~/.claude/projects` (mêmes noms de champs, mêmes types de lignes, dates `2026-11-30T14:03:12.345Z`). Tout le texte est inventé. `Fixtures/reference.json` donne les totaux, calculés hors de l'app. Rien ici ne s'écrit à la main : `python3 tools/make-fixtures.py` puis `python3 tools/reference.py` refont tout, à l'octet près (graine fixe).
+`Fixtures/claude/projects/` imite `~/.claude/projects` (mêmes noms de champs, mêmes types de lignes, dates `2026-11-30T14:03:12.345Z`). Tout le texte est inventé. `Fixtures/claude/reference.json` donne les totaux, calculés hors de l'app. Rien ici ne s'écrit à la main : `python3 tools/make-fixtures.py` puis `python3 tools/reference.py` refont tout, à l'octet près (graine fixe).
 
-Les chemins ci-dessous sont relatifs à `Fixtures/projects/`. Les sessions spéciales ont des identifiants lisibles : `5eed<NNNN>-0000-4000-8000-<000000000000 + n>` (NNNN = numéro du cas, n = rang), les sous-agents `a5eed<NNN>…`. Les autres sessions ont des UUID aléatoires.
+Les chemins ci-dessous sont relatifs à `Fixtures/claude/projects/`. Les sessions spéciales ont des identifiants lisibles : `5eed<NNNN>-0000-4000-8000-<000000000000 + n>` (NNNN = numéro du cas, n = rang), les sous-agents `a5eed<NNN>…`. Les autres sessions ont des UUID aléatoires.
 
 ## Ce qu'il y a dedans
 

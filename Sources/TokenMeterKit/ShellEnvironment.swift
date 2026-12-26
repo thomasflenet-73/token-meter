@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// The variables of the person's login shell. An app opened from the Finder
 /// does not get what a terminal sets (`export CLAUDE_CONFIG_DIR=…` in
@@ -44,21 +45,32 @@ public enum ShellEnvironment {
         process.standardError = FileHandle.nullDevice
         let done = DispatchSemaphore(value: 0)
         process.terminationHandler = { _ in done.signal() }
-        do { try process.run() } catch { return [:] }
-        // Read while it runs, so a full pipe never blocks the shell.
-        let reading = DispatchQueue(label: "tokenmeter.shellenv")
-        nonisolated(unsafe) var data = Data()
-        let readDone = DispatchSemaphore(value: 0)
-        reading.async {
-            data = output.fileHandleForReading.readDataToEndOfFile()
-            readDone.signal()
+        // Read as it arrives, and keep what arrived: a program the startup
+        // files leave running may hold the pipe open long after the answer.
+        let received = Received()
+        let ended = DispatchSemaphore(value: 0)
+        output.fileHandleForReading.readabilityHandler = { handle in
+            let chunk = handle.availableData
+            if chunk.isEmpty { handle.readabilityHandler = nil; ended.signal() } else { received.data.withLock { $0.append(chunk) } }
         }
-        if done.wait(timeout: .now() + timeout) == .timedOut {
-            process.terminate()
-            _ = done.wait(timeout: .now() + 1)
+        do { try process.run() } catch {
+            output.fileHandleForReading.readabilityHandler = nil
             return [:]
         }
-        _ = readDone.wait(timeout: .now() + 1)
+        if done.wait(timeout: .now() + timeout) == .timedOut {
+            // An interactive zsh may ignore SIGTERM: SIGKILL if it stays.
+            process.terminate()
+            if done.wait(timeout: .now() + 0.5) == .timedOut {
+                kill(process.processIdentifier, SIGKILL)
+                _ = done.wait(timeout: .now() + 0.5)
+            }
+            output.fileHandleForReading.readabilityHandler = nil
+            return [:]
+        }
+        // The shell has ended; its last bytes may still be on their way.
+        _ = ended.wait(timeout: .now() + 0.3)
+        output.fileHandleForReading.readabilityHandler = nil
+        let data = received.data.withLock { $0 }
         var found: [String: String] = [:]
         let text = String(decoding: data, as: UTF8.self)
         for part in text.components(separatedBy: marker) {
@@ -67,5 +79,10 @@ public enum ShellEnvironment {
             if names.contains(name) { found[name] = String(part[part.index(after: eq)...]) }
         }
         return found
+    }
+
+    /// What the shell printed so far, shared with the reading handler.
+    private final class Received: Sendable {
+        let data = Mutex(Data())
     }
 }

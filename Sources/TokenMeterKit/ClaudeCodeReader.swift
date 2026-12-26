@@ -3,9 +3,9 @@ import Foundation
 /// Claude Code's reader: journals that only grow, one per session, under a
 /// `projects` folder (S-001, S-003). Files are opened read-only and never written.
 ///
-/// Where it looks (the same as ccusage): every folder of `CLAUDE_CONFIG_DIR`
-/// (comma separated) when it is set, else `~/.config/claude` and `~/.claude`;
-/// in each, the `projects` folder.
+/// Where it looks: every folder of `CLAUDE_CONFIG_DIR` (comma separated),
+/// then `~/.config/claude` and `~/.claude` (ccusage drops the last two when
+/// the variable is set; Token Meter keeps them); in each, the `projects` folder.
 struct ClaudeCodeReader: AgentReader {
     static let info = AgentInfo(id: .claudeCode, name: "Claude Code", form: .growingLog, precision: .exact, readerVersion: 1)
     var info: AgentInfo { Self.info }
@@ -23,18 +23,16 @@ struct ClaudeCodeReader: AgentReader {
     /// app's, completed with the login shell's (`ShellEnvironment`): an app
     /// opened from the Finder does not get the variables of a terminal.
     static func folders(environment: [String: String], home: URL) -> [URL] {
-        let configs: [URL]
         let custom = (environment["CLAUDE_CONFIG_DIR"] ?? "")
             .split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        if !custom.isEmpty {
-            configs = custom.map { path in
+            .map { path in
                 let expanded = path == "~" ? home.path : path.hasPrefix("~/") ? home.path + path.dropFirst(1) : path
                 return URL(fileURLWithPath: expanded, isDirectory: true)
             }
-        } else {
-            configs = [home.appending(path: ".config/claude", directoryHint: .isDirectory),
-                       home.appending(path: ".claude", directoryHint: .isDirectory)]
-        }
+        // The usual folders stay: sessions written before the variable was
+        // set, or by another profile, are still there.
+        let configs = custom + [home.appending(path: ".config/claude", directoryHint: .isDirectory),
+                                home.appending(path: ".claude", directoryHint: .isDirectory)]
         return unique(configs.map { $0.appending(path: "projects", directoryHint: .isDirectory) })
     }
 

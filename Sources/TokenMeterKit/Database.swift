@@ -464,16 +464,39 @@ actor Database {
             """)
         }
 
-        // The session row.
+        // The session rows. A journal is one session (Claude Code), but a
+        // database or a rewritten file may hold several: every session its
+        // responses name gets its row, its project from its first `cwd`.
         let ses = try statement("INSERT OR IGNORE INTO sessions(agent,id,machine,folder) VALUES(?,?,?,?)")
-        bind(ses, 1, w.agent.rawValue); bind(ses, 2, w.session); bind(ses, 3, Machine.local); bind(ses, 4, w.folder)
-        try stepDone(ses)
-        if let cwd = w.firstCwd {
-            let sql = w.setsProject ? "UPDATE sessions SET project=? WHERE agent=? AND id=?"
-                : "UPDATE sessions SET project=COALESCE(project,?) WHERE agent=? AND id=?"
-            let p = try statement(sql)
-            bind(p, 1, cwd); bind(p, 2, w.agent.rawValue); bind(p, 3, w.session)
-            try stepDone(p)
+        let fill = try statement("UPDATE sessions SET project=COALESCE(project,?) WHERE agent=? AND id=?")
+        if w.responses.isEmpty || w.responses.contains(where: { $0.response.sessionID == w.session }) {
+            bind(ses, 1, w.agent.rawValue); bind(ses, 2, w.session); bind(ses, 3, Machine.local); bind(ses, 4, w.folder)
+            try stepDone(ses)
+            if let cwd = w.firstCwd {
+                let p = w.setsProject ? try statement("UPDATE sessions SET project=? WHERE agent=? AND id=?") : fill
+                bind(p, 1, cwd); bind(p, 2, w.agent.rawValue); bind(p, 3, w.session)
+                try stepDone(p)
+            }
+        }
+        var others: [String: (machine: String, cwd: String?)] = [:]
+        var order: [String] = []
+        for item in w.responses where item.response.sessionID != w.session {
+            let r = item.response
+            if let known = others[r.sessionID] {
+                if known.cwd == nil, let cwd = r.cwd { others[r.sessionID] = (known.machine, cwd) }
+            } else {
+                others[r.sessionID] = (r.machine, r.cwd); order.append(r.sessionID)
+            }
+        }
+        for id in order {
+            let other = others[id]!
+            bind(ses, 1, w.agent.rawValue); bind(ses, 2, id); bind(ses, 3, other.machine); bind(ses, 4, w.folder)
+            try stepDone(ses)
+            if let cwd = other.cwd {
+                bind(fill, 1, cwd); bind(fill, 2, w.agent.rawValue); bind(fill, 3, id)
+                try stepDone(fill)
+            }
+            touched.insert(SessionRef(agent: w.agent.rawValue, id: id))
         }
 
         // The responses. On a key that exists, the same rule as `Dedup.merge`:

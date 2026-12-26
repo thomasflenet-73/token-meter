@@ -46,6 +46,7 @@ Prix vérifiés le 2026-12-01 sur https://platform.claude.com/docs/en/about-clau
 - Chaque agent a son lecteur, qui suit la même interface (`AgentReader`) : où il cherche, la forme de ses fichiers, comment il les lit, la précision de ses chiffres, et ce qu'il n'a pas compris. Le moteur ne connaît aucun format de fichier.
 - Trois formes de sources sont prévues : des journaux qui ne font que grandir (Claude Code, Codex), une base SQLite tenue par l'agent, un fichier réécrit en entier dont les compteurs ne font qu'augmenter. Seule la première est lue aujourd'hui ; chaque journal garde un curseur libre pour les deux autres.
 - Précision d'un agent, gardée sur chaque réponse : exacte, par session (le total d'une session est juste, son partage par jour non), incomplète (des réponses manquent aux journaux), illisible (l'agent garde ses chiffres en ligne).
+- Une source peut contenir plusieurs sessions (la base d'un agent) : chaque session nommée par ses réponses a sa ligne, et son projet vient du premier `cwd` de ses réponses.
 - Chaque réponse garde son agent, sa machine (`local` pour ce Mac), son fournisseur, son mode de service, ses tokens de réflexion et, si l'agent l'annonce, son coût annoncé. La clé d'une réponse est unique dans toute la base : celle de Claude Code est inchangée, celle d'un autre agent commence par son identifiant (`test-agent:…`). Deux agents ne mélangent jamais leurs réponses, ni leurs sessions.
 - Entrée : toujours l'entrée sans le cache. Un agent qui compte le cache dans l'entrée voit son lecteur le retirer avant d'écrire.
 - Réflexion : montrée à part, jamais ajoutée au total des tokens ni au coût, car elle est déjà comptée dans la sortie. Claude Code ne la distingue pas : 0.
@@ -57,8 +58,8 @@ Prix vérifiés le 2026-12-01 sur https://platform.claude.com/docs/en/about-clau
 
 ## Où Claude Code écrit
 
-- Comme ccusage : quand `CLAUDE_CONFIG_DIR` est réglé, ses dossiers (séparés par des virgules) et eux seuls ; sinon `~/.config/claude` puis `~/.claude`. Dans chaque dossier, les journaux sont sous `projects/`. Un dossier absent est sauté ; deux chemins qui mènent au même dossier ne sont lus qu'une fois.
-- Une app ouverte depuis le Finder ne reçoit pas les variables du terminal. Si `CLAUDE_CONFIG_DIR` manque, Token Meter la demande au shell de connexion une fois au démarrage, avec 3 secondes au plus pour répondre ; sans réponse, il garde les dossiers par défaut.
+- Les dossiers de `CLAUDE_CONFIG_DIR` (séparés par des virgules) quand elle est réglée, puis toujours `~/.config/claude` et `~/.claude`. ccusage oublie ces deux-là quand la variable est réglée ; Token Meter les garde, pour les sessions écrites avant ou par un autre profil. Une réponse présente dans deux dossiers ne compte qu'une fois. Dans chaque dossier, les journaux sont sous `projects/`. Un dossier absent est surveillé quand même : s'il apparaît pendant que l'app tourne, il est lu aussitôt. Deux chemins qui mènent au même dossier ne sont lus qu'une fois.
+- Une app ouverte depuis le Finder ne reçoit pas les variables du terminal. Si `CLAUDE_CONFIG_DIR` manque, Token Meter la demande au shell de connexion une fois au démarrage, avec 3 secondes au plus pour répondre ; sans réponse, il garde les dossiers habituels et arrête ce shell. Un programme que le shell laisse tourner en fond ne fait pas perdre la réponse.
 
 ## Base
 

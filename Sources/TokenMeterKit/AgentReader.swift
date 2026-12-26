@@ -81,7 +81,7 @@ struct ReadResponse: Sendable {
 protocol AgentReader: Sendable {
     var info: AgentInfo { get }
     /// The folders it looks in, settings included, existing or not. The
-    /// engine watches those that exist.
+    /// engine watches all of them: one created later is seen when it appears.
     var roots: [URL] { get }
     /// Every file under every root.
     func discover() -> [SourceFile]
@@ -108,7 +108,7 @@ extension AgentReader {
         var out: [URL] = []
         for folder in folders {
             let url = folder.standardizedFileURL
-            let real = LogWatcher.realPath(url.path) ?? url.path
+            let real = LogWatcher.watchedPath(url.path)
             if seen.insert(real).inserted { out.append(url) }
         }
         return out

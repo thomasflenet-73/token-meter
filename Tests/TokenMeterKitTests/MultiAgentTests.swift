@@ -61,7 +61,18 @@ struct MultiAgentTests {
         let byKey = Dictionary(uniqueKeysWithValues: alone.map { ($0.key, $0) })
         for r in stored {
             let single = try #require(byKey[r.key], "unexpected key \(r.key)")
-            #expect(r.agent == single.agent && r.tokens == single.tokens && r.sessionID == single.sessionID
+            // A response copied into a resumed session keeps the session of
+            // the first journal read, which depends on the reading order
+            // (REGLES.md): it must be one of the journals that give it.
+            var sameSession = r.sessionID == single.sessionID
+            if !sameSession {
+                let key = r.key.replacingOccurrences(of: "'", with: "''")
+                sameSession = try await engine.writer.scalar("""
+                    SELECT COUNT(*) FROM lines l JOIN journals j ON j.id = l.journal_id JOIN responses x ON x.id = l.response_id
+                    WHERE x.key = '\(key)' AND j.session = x.session
+                    """) > 0
+            }
+            #expect(r.agent == single.agent && r.tokens == single.tokens && sameSession
                     && r.model == single.model && r.provider == single.provider && r.mode == single.mode
                     && r.reportedCost == single.reportedCost, "response \(r.key)")
         }
@@ -226,12 +237,14 @@ struct MultiAgentTests {
 
     @Test func claudeCodeFolders() throws {
         let home = URL(fileURLWithPath: "/Users/demo", isDirectory: true)
-        #expect(ClaudeCodeReader.folders(environment: [:], home: home).map(\.path)
-                == ["/Users/demo/.config/claude/projects", "/Users/demo/.claude/projects"])
+        let usual = ["/Users/demo/.config/claude/projects", "/Users/demo/.claude/projects"]
+        #expect(ClaudeCodeReader.folders(environment: [:], home: home).map(\.path) == usual)
         #expect(ClaudeCodeReader.folders(environment: ["CLAUDE_CONFIG_DIR": ""], home: home).count == 2)
+        // CLAUDE_CONFIG_DIR adds its folders; the usual ones stay.
         #expect(ClaudeCodeReader.folders(environment: ["CLAUDE_CONFIG_DIR": "/Volumes/Work/claude, ~/alt ,~/alt,"], home: home).map(\.path)
-                == ["/Volumes/Work/claude/projects", "/Users/demo/alt/projects"])
-        #expect(ClaudeCodeReader.folders(environment: ["CLAUDE_CONFIG_DIR": "~"], home: home).map(\.path) == ["/Users/demo/projects"])
+                == ["/Volumes/Work/claude/projects", "/Users/demo/alt/projects"] + usual)
+        #expect(ClaudeCodeReader.folders(environment: ["CLAUDE_CONFIG_DIR": "~"], home: home).map(\.path) == ["/Users/demo/projects"] + usual)
+        #expect(ClaudeCodeReader.folders(environment: ["CLAUDE_CONFIG_DIR": "~/.claude"], home: home).map(\.path) == usual.reversed())
 
         // A folder reached through a symbolic link is read once.
         let ws = try Workspace(copyFixtures: false)
@@ -270,6 +283,14 @@ struct MultiAgentTests {
         try handle.close()
         #expect(await log.wait(seconds: 5) { $0.contains(.updated) })
         #expect(try await engine.rawTotals().responses == 5)
+
+        // A folder created after the start is watched too.
+        let updates = log.updatedCount
+        let late = missing.appendingPathComponent("later/s4.jsonl")
+        try FileManager.default.createDirectory(at: late.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try (answerLine("four") + Data([10])).write(to: late)
+        #expect(await log.wait(seconds: 8) { $0.filter { $0 == .updated }.count > updates })
+        #expect(try await engine.rawTotals().responses == 6)
         engine.stop()
     }
 
@@ -299,6 +320,75 @@ struct MultiAgentTests {
         let start = Date()
         #expect(ShellEnvironment.completed([:], names: ["CLAUDE_CONFIG_DIR"], shell: slow.path, timeout: 0.5).isEmpty)
         #expect(Date().timeIntervalSince(start) < 3)
+        // Startup files that leave a program running, holding the output open: the answer still counts.
+        let busy = dir.appendingPathComponent("busy-shell")
+        try """
+        #!/bin/sh
+        sleep 8 &
+        export CLAUDE_CONFIG_DIR="/Volumes/Work/claude"
+        shift 3
+        /bin/sh -c "$1"
+        """.write(to: busy, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: busy.path)
+        let begin = Date()
+        #expect(ShellEnvironment.completed([:], names: ["CLAUDE_CONFIG_DIR"], shell: busy.path)["CLAUDE_CONFIG_DIR"] == "/Volumes/Work/claude")
+        #expect(Date().timeIntervalSince(begin) < 3)
+        // A shell that ignores the polite stop is stopped for good.
+        let stubborn = dir.appendingPathComponent("stubborn-shell")
+        try "#!/bin/sh\ntrap '' TERM\necho $$ > \"\(dir.path)/pid\"\nwhile :; do sleep 1; done\n".write(to: stubborn, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stubborn.path)
+        #expect(ShellEnvironment.completed([:], names: ["CLAUDE_CONFIG_DIR"], shell: stubborn.path, timeout: 0.5).isEmpty)
+        let pid = Int32(try String(contentsOf: dir.appendingPathComponent("pid"), encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+        #expect(pid > 0 && kill(pid, 0) != 0)
+    }
+
+    // MARK: A source that holds several sessions (a database, ticket 17)
+
+    /// One file, several sessions, as an agent's own database gives them.
+    struct ManySessionsReader: AgentReader {
+        static let id: AgentID = "many-sessions"
+        let file: URL
+        var info: AgentInfo { AgentInfo(id: Self.id, name: "Many", form: .database, precision: .exact, readerVersion: 1) }
+        var roots: [URL] { [file.deletingLastPathComponent()] }
+        var bytesRead: Int { 0 }
+        func source() -> SourceFile {
+            SourceFile(agent: Self.id, path: file.path, relative: file.lastPathComponent, session: file.lastPathComponent,
+                       folder: "db", isSubagent: false, size: 1, mtime: 1)
+        }
+        func discover() -> [SourceFile] { [source()] }
+        func discover(changes: Set<String>, under root: URL) -> Discovery { Discovery(files: [source()]) }
+        func read(_ file: SourceFile, state: JournalState?) throws -> JournalWrite {
+            func response(_ id: String, session: String, cwd: String?) -> ReadResponse {
+                ReadResponse(response: Response(
+                    key: "many-sessions:\(id)", timestamp: Date(timeIntervalSince1970: 1_764_500_000), model: "claude-opus-5-5",
+                    sessionID: session, isSubagent: false, cwd: cwd, tokens: TokenCounts(input: 10, output: 5), mode: nil,
+                    inferenceGeo: nil, stopReason: "end_turn", agent: Self.id, machine: Machine.local, provider: "anthropic",
+                    reportedCost: nil, precision: .exact), offset: id.count)
+            }
+            return JournalWrite(agent: Self.id, readerVersion: 1, path: file.path, session: file.session, folder: file.folder,
+                                isSubagent: false, replace: false, setsProject: false, firstCwd: "/Users/demo/one",
+                                size: 1, position: 1, mtime: 1, headHash: Data(), tailHash: Data(), cursor: "3",
+                                responses: [response("a", session: "s1", cwd: nil), response("bb", session: "s1", cwd: "/Users/demo/one"),
+                                            response("ccc", session: "s2", cwd: "/Users/demo/two")])
+        }
+    }
+
+    @Test func aSourceWithSeveralSessionsGivesEachItsRowAndProject() async throws {
+        let ws = try Workspace(copyFixtures: false)
+        let file = ws.root.appendingPathComponent("many/agent.db")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data([0]).write(to: file)
+        let engine = LogEngine(readers: [ManySessionsReader(file: file)], databaseURL: ws.database)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        #expect(try await engine.writer.scalar("SELECT COUNT(*) FROM sessions WHERE agent = 'many-sessions'") == 2)
+        #expect(try await engine.writer.scalar("SELECT COUNT(*) FROM sessions WHERE id = 'agent.db'") == 0)
+        #expect(try await engine.writer.scalar("""
+            SELECT COUNT(*) FROM sessions WHERE (id = 's1' AND project = '/Users/demo/one') OR (id = 's2' AND project = '/Users/demo/two')
+            """) == 2)
+        #expect(try await engine.writer.scalar("SELECT COUNT(*) FROM sessions WHERE first_ts IS NULL") == 0)
+        engine.stop()
     }
 
     // MARK: What the reader did not understand

@@ -46,10 +46,13 @@ final class LogWatcher: Sendable {
         self.init(roots: [root], latency: latency)
     }
 
-    /// Watches every folder of `roots` that exists. Returns nil when none
-    /// does or the stream cannot start.
+    /// Watches every folder of `roots`, even one that does not exist yet:
+    /// FSEvents follows a path, so a folder created later (an agent that
+    /// starts writing in `~/.config/claude`) is seen when it appears, as a
+    /// change of the folder itself. Returns nil when `roots` is empty or the
+    /// stream cannot start.
     init?(roots: [URL], latency: TimeInterval = 0.5) {
-        let pairs = roots.compactMap { url in Self.realPath(url.path).map { (real: $0, given: url.path) } }
+        let pairs = roots.map { url in (real: Self.watchedPath(url.path), given: url.path) }
         guard !pairs.isEmpty else { return nil }
         let (stream, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
         wake = stream
@@ -139,6 +142,20 @@ final class LogWatcher: Sendable {
 
     /// The path with every symbolic link resolved (FSEvents reports real
     /// paths: `/private/var/...` for a folder in `/var/...`).
+    static func watchedPath(_ path: String) -> String {
+        if let real = realPath(path) { return real }
+        // Not there yet: resolve the part that exists (`/tmp` is `/private/tmp`).
+        var head = (path as NSString).standardizingPath
+        var tail: [String] = []
+        while head != "/" && !head.isEmpty {
+            if let real = realPath(head) { return ([real] + tail.reversed()).joined(separator: "/") }
+            tail.append((head as NSString).lastPathComponent)
+            head = (head as NSString).deletingLastPathComponent
+        }
+        return "/" + tail.reversed().joined(separator: "/")
+    }
+
+    /// The path with every symbolic link resolved, nil when it does not exist.
     static func realPath(_ path: String) -> String? {
         guard let p = realpath(path, nil) else { return nil }
         defer { free(p) }

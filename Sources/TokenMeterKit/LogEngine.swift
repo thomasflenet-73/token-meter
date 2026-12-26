@@ -51,8 +51,7 @@ public final class LogEngine: UsageEngine, Sendable {
     public static func standard(databaseURL: URL, prices: PriceTable = .standard,
                                 timeZone: TimeZone = .autoupdatingCurrent) -> LogEngine {
         let home = URL.homeDirectory
-        let first = ClaudeCodeReader.folders(environment: ProcessInfo.processInfo.environment, home: home).last
-            ?? home.appending(path: ".claude/projects", directoryHint: .isDirectory)
+        let first = home.appending(path: ".claude/projects", directoryHint: .isDirectory)
         return LogEngine(makeReaders: {
             let environment = ShellEnvironment.completed(ProcessInfo.processInfo.environment, names: ["CLAUDE_CONFIG_DIR"])
             return [ClaudeCodeReader(roots: ClaudeCodeReader.folders(environment: environment, home: home))]
@@ -287,7 +286,9 @@ public final class LogEngine: UsageEngine, Sendable {
         currentReaders.withLock { $0 = readers }
         let everything = readers.flatMap { $0.discover() }
         guard !everything.isEmpty else {
-            events.yield(.noLogs(folder: logsFolder.path))
+            // The folder named on the empty screen: Claude Code's usual one.
+            let shown = readers.first(where: { $0.info.id == .claudeCode })?.roots.last ?? logsFolder
+            events.yield(.noLogs(folder: shown.path))
             return
         }
         do {
