@@ -54,7 +54,7 @@ def usage(inp, cached=0, write=0, out=0, reasoning=0):
 
 
 def add(a, b):
-    return {k: a.get(k, 0) + b.get(k, 0) for k in set(a) | set(b)}
+    return {k: a.get(k, 0) + b.get(k, 0) for k in sorted(set(a) | set(b))}
 
 
 class Rollout:

@@ -68,6 +68,10 @@ fi
 # (Localizable.strings and .stringsdict). The app picks the Mac's language.
 xcrun xcstringstool compile "$here/Localization/Localizable.xcstrings" --output-directory "$app/Contents/Resources" \
   || { echo "build failed: the catalog of words does not compile"; exit 1; }
+# The licenses that ask to travel with the program (Zstandard's BSD, MIT notices): in Resources.
+cp -X "$here/LICENSE" "$app/Contents/Resources/LICENSE.txt"
+cp -X "$here/CREDITS.md" "$app/Contents/Resources/CREDITS.md"
+cp -X "$here/Sources/CZstd/LICENSE" "$app/Contents/Resources/Zstandard-LICENSE.txt"
 xattr -cr "$app"
 codesign --force --sign - "$app" 2>&1 | grep -v "replacing existing signature" || true
 echo "installed $app (signed ad hoc)"

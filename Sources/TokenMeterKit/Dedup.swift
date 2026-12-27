@@ -21,6 +21,15 @@ public enum Dedup {
     /// as far as the counted fields go.
     public static func merge(_ current: Response, _ candidate: Response) -> Response {
         var result = current
+        let equal = (candidate.stopReason != nil) == (current.stopReason != nil) && candidate.tokens.output == current.tokens.output
+        if !prefers(candidate, over: current), equal, candidate.timestamp < current.timestamp {
+            // Two equal lines: what describes the response comes from the older one.
+            result.mode = candidate.mode
+            result.inferenceGeo = candidate.inferenceGeo
+            result.model = candidate.model
+            result.provider = candidate.provider
+            result.reportedCost = candidate.reportedCost
+        }
         if prefers(candidate, over: current) {
             result.tokens = candidate.tokens
             result.stopReason = candidate.stopReason

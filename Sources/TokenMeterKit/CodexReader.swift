@@ -201,6 +201,10 @@ struct CodexReader: AgentReader {
         var total = 0
 
         var isEmpty: Bool { input == 0 && cached == 0 && cacheWrite == 0 && output == 0 && reasoning == 0 && total == 0 }
+        /// Nothing billed: no input, no output. When its context is full,
+        /// Codex writes a reading with only `total_tokens` (to fill the
+        /// window): that is not a request.
+        var billsNothing: Bool { input == 0 && output == 0 }
         var list: [Int] { [input, cached, cacheWrite, output, reasoning, total] }
 
         /// The cache can never be more than the input (as ccusage reads it).
@@ -363,7 +367,7 @@ struct CodexReader: AgentReader {
         if let last, advanced { delta = last }
         else if let total { delta = total - (memory.total ?? Usage()) }
         if let total { memory.total = total }
-        guard var usage = delta?.normalized, !usage.isEmpty else { return .skipped }
+        guard var usage = delta?.normalized, !usage.billsNothing else { return .skipped }
         if usage.total == 0 { usage.total = usage.input + usage.output }
         let running: Usage
         if let total { running = total; memory.rebuilt = total } else { memory.rebuilt = memory.rebuilt + usage; running = memory.rebuilt }
@@ -392,7 +396,7 @@ struct CodexReader: AgentReader {
         guard let raw = payload["usage"], !(raw is NSNull) else { return .skipped }
         guard let usage = Usage(raw)?.normalized else { return .unrecognized(reason: "unknown token_usage_record", at: at) }
         guard let at else { return .unrecognized(reason: "token_usage_record without a date", at: nil) }
-        guard !usage.isEmpty else { return .skipped }
+        guard !usage.billsNothing else { return .skipped }
         var full = usage
         if full.total == 0 { full.total = full.input + full.output }
         let thread = payload["thread_token_usage"].flatMap { $0 is NSNull ? nil : Usage($0)?.normalized }

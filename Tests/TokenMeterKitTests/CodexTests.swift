@@ -230,6 +230,56 @@ struct CodexTests {
         engine.stop()
     }
 
+    @Test func aCopyWithoutItsParentsSettingsGetsThemBack() async throws {
+        // The parent ran in fast mode; its copy, read first, lost that line.
+        let ws = try Workspace(copyFixtures: false)
+        let home = ws.root.appendingPathComponent("codex")
+        let day = home.appendingPathComponent("sessions/2026/11/30")
+        try FileManager.default.createDirectory(at: day, withIntermediateDirectories: true)
+        let u = usage(20000, cached: 5000, output: 400)
+        func file(_ lines: [Data]) -> Data { lines.reduce(into: Data()) { $0.append($1); $0.append(10) } }
+        let parent = file([
+            line("2026-11-30T09:00:00.000Z", "session_meta", ["id": sid(30), "cwd": "/Users/demo/Projets/api"]),
+            line("2026-11-30T09:00:01.000Z", "turn_context", ["model": "gpt-5.6-luna"]),
+            line("2026-11-30T09:00:02.000Z", "event_msg", ["type": "thread_settings_applied", "thread_settings": ["service_tier": "priority"]]),
+            reading("2026-11-30T09:00:30.000Z", last: u, total: u)])
+        let copy = file([
+            line("2026-11-30T10:00:00.000Z", "session_meta", ["id": sid(31), "cwd": "/Users/demo/Projets/api"]),
+            line("2026-11-30T10:00:00.000Z", "turn_context", ["model": "gpt-5.6-luna"]),
+            reading("2026-11-30T10:00:00.000Z", last: u, total: u)])
+        try copy.write(to: day.appendingPathComponent("rollout-2026-11-30T10-00-00-\(sid(31)).jsonl"))
+        let engine = ws.codexEngine(home)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        #expect(try await engine.writer.allResponses().first?.mode == nil)
+        try parent.write(to: day.appendingPathComponent("rollout-2026-11-30T09-00-00-\(sid(30)).jsonl"))
+        _ = await log.wait(seconds: 10) { $0.contains(.updated) }
+        await engine.refresh()
+        let all = try await engine.writer.allResponses()
+        #expect(all.count == 1 && all.first?.mode == "fast" && all.first?.sessionID == sid(30))
+        engine.stop()
+    }
+
+    @Test func aJournalCompressedAfterItWasReadCountsItsLinesOnce() async throws {
+        let ws = try Workspace(copyFixtures: false)
+        let home = try ws.copyCodex()
+        let ref = try Reference(agent: "codex")
+        let engine = ws.codexEngine(home)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        func codex() async throws -> AgentStatus? { try await engine.agents().first { $0.info.id == .codex } }
+        #expect(try await codex()?.unrecognizedLines == ref.int("unrecognizedLines"))
+        // Codex compresses the journal with the broken lines: the plain one goes.
+        let plain = home.appendingPathComponent("sessions/2026/11/20/rollout-2026-11-20T12-00-00-\(sid(12)).jsonl")
+        try rawZstd(try Data(contentsOf: plain)).write(to: URL(fileURLWithPath: plain.path + ".zst"))
+        try FileManager.default.removeItem(at: plain)
+        _ = await log.wait(seconds: 10) { $0.filter { $0 == .updated }.count >= 1 }
+        await engine.refresh()
+        #expect(try await engine.writer.allResponses().count == ref.int("responses"))
+        #expect(try await codex()?.unrecognizedLines == ref.int("unrecognizedLines"))
+        engine.stop()
+    }
+
     // MARK: [unit] Where the reader looks, and which files it takes
 
     @Test func codexHomeReplacesTheUsualFolder() {
@@ -280,6 +330,16 @@ struct CodexTests {
         #expect(r.memory.readings == 3)
         #expect(r.responses[0].key != r.responses[1].key)
         #expect(r.responses.allSatisfy { $0.model == "gpt-5.6-luna" && $0.cwd == "/Users/demo/x" })
+    }
+
+    @Test func aFullContextReadingIsNotARequest() {
+        // Codex fills the window: only `total_tokens` moves, nothing is billed.
+        let u = usage(1000, output: 50)
+        let r = responses([
+            reading("2026-11-02T08:00:01.000Z", last: u, total: u),
+            reading("2026-11-02T08:00:09.000Z", last: ["total_tokens": 271000], total: ["total_tokens": 272000]),
+        ])
+        #expect(r.responses.count == 1 && r.unrecognized == 0)
     }
 
     @Test func theCacheComesOutOfTheInputAndReasoningIsNotAdded() {

@@ -125,7 +125,9 @@ struct DatabaseError: Error, CustomStringConvertible {
 ///   for the forms that are not growing logs. Kept, marked absent, when the
 ///   file goes away: its responses stay.
 /// - `sessions`: per agent, the project (first `cwd`) and the span.
-/// - `unrecognized`: lines with tokens the reader did not understand.
+/// - `unrecognized`: lines with tokens the reader did not understand. Only
+///   those of journals still on disk are counted: a journal that Codex
+///   replaced by its compressed copy would count them twice.
 /// - `agents`: which agents are cut (not read, not counted, history kept).
 /// - `meta`: key and value.
 /// - `imports` (format 3): every import of another app's history (Compteur),
@@ -476,8 +478,8 @@ actor Database {
         WITH ids AS (SELECT id FROM agents UNION SELECT DISTINCT agent FROM responses)
         SELECT ids.id, COALESCE(a.enabled, 1),
                (SELECT COUNT(*) FROM responses r WHERE r.agent = ids.id),
-               (SELECT COUNT(*) FROM unrecognized u WHERE u.agent = ids.id),
-               (SELECT MAX(ts) FROM unrecognized u WHERE u.agent = ids.id),
+               (SELECT COUNT(*) FROM unrecognized u JOIN journals j ON j.id = u.journal_id WHERE u.agent = ids.id AND j.absent = 0),
+               (SELECT MAX(u.ts) FROM unrecognized u JOIN journals j ON j.id = u.journal_id WHERE u.agent = ids.id AND j.absent = 0),
                (SELECT COUNT(*) FROM sessions s WHERE s.agent = ids.id AND s.precision = 'incomplete'),
                (SELECT COUNT(*) FROM sessions s WHERE s.agent = ids.id)
         FROM ids LEFT JOIN agents a ON a.id = ids.id ORDER BY ids.id
@@ -640,8 +642,8 @@ actor Database {
             is_subagent = CASE WHEN excluded.ts < ts THEN excluded.is_subagent ELSE is_subagent END,
             ts = MIN(ts, excluded.ts),
             slot = MIN(slot, excluded.slot),
-            provider = CASE WHEN \(Self.prefers) THEN excluded.provider ELSE provider END,
-            model = CASE WHEN \(Self.prefers) THEN excluded.model ELSE model END,
+            provider = CASE WHEN \(Self.prefersOrOlder) THEN excluded.provider ELSE provider END,
+            model = CASE WHEN \(Self.prefersOrOlder) THEN excluded.model ELSE model END,
             input = CASE WHEN \(Self.prefers) THEN excluded.input ELSE input END,
             output = CASE WHEN \(Self.prefers) THEN excluded.output ELSE output END,
             cache_write_5m = CASE WHEN \(Self.prefers) THEN excluded.cache_write_5m ELSE cache_write_5m END,
@@ -649,9 +651,9 @@ actor Database {
             cache_read = CASE WHEN \(Self.prefers) THEN excluded.cache_read ELSE cache_read END,
             web_searches = CASE WHEN \(Self.prefers) THEN excluded.web_searches ELSE web_searches END,
             reasoning = CASE WHEN \(Self.prefers) THEN excluded.reasoning ELSE reasoning END,
-            reported_cost = CASE WHEN \(Self.prefers) THEN excluded.reported_cost ELSE reported_cost END,
-            mode = CASE WHEN \(Self.prefers) THEN excluded.mode ELSE mode END,
-            geo = CASE WHEN \(Self.prefers) THEN excluded.geo ELSE geo END,
+            reported_cost = CASE WHEN \(Self.prefersOrOlder) THEN excluded.reported_cost ELSE reported_cost END,
+            mode = CASE WHEN \(Self.prefersOrOlder) THEN excluded.mode ELSE mode END,
+            geo = CASE WHEN \(Self.prefersOrOlder) THEN excluded.geo ELSE geo END,
             stop_reason = CASE WHEN \(Self.prefers) THEN excluded.stop_reason ELSE stop_reason END
         RETURNING id
         """)
@@ -716,6 +718,14 @@ actor Database {
         }
         return count
     }
+
+    /// What describes the response (model, mode, provider, region, announced
+    /// cost): from the preferred line, and between two equal lines from the
+    /// older one, with the session (a Codex copy may lack its parent's settings).
+    private static let prefersOrOlder = """
+    (\(prefers) OR ((excluded.stop_reason IS NOT NULL) = (stop_reason IS NOT NULL) AND excluded.output = output
+                     AND excluded.ts < ts))
+    """
 
     /// The candidate (`excluded`) is preferred over the stored row.
     private static let prefers = """
