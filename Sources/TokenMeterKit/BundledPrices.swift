@@ -2,7 +2,7 @@
 // The price table the app ships with: used until a daily refresh brings a newer one.
 
 enum BundledPrices {
-    static let built = "2026-12-27"
+    static let built = "2026-12-27T10:57:22Z"
     static let json = #"""
 {
  "built": "2026-12-27",
@@ -5284,14 +5284,33 @@ enum BundledPrices {
     "url": "https://developers.openai.com/api/docs/pricing"
    },
    "gpt-5.6": {
+    "aliasOf": "gpt-5.6-sol",
     "date": "2026-12-27",
     "long": {
      "cacheRead": 1.0,
+     "cacheWrite1h": 25.0,
+     "cacheWrite5m": 12.5,
      "input": 10.0,
      "output": 45.0
     },
+    "modes": {
+     "fast": [
+      {
+       "factor": 2.0,
+       "long": true
+      }
+     ],
+     "flex": [
+      {
+       "factor": 0.5,
+       "long": true
+      }
+     ]
+    },
     "price": {
      "cacheRead": 0.5,
+     "cacheWrite1h": 12.5,
+     "cacheWrite5m": 6.25,
      "input": 5.0,
      "output": 30.0
     },

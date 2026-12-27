@@ -57,6 +57,9 @@ def main():
     parser.add_argument("--models-dev")
     parser.add_argument("--litellm")
     parser.add_argument("--date", default=datetime.date.today().isoformat())
+    # The moment the table is made: two tables made the same day stay apart, so
+    # a Mac that took the first one takes the second one too.
+    parser.add_argument("--built", default=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
     args = parser.parse_args()
     md = load(args.models_dev, MODELS_DEV)
     ll = load(args.litellm, LITELLM)
@@ -121,7 +124,7 @@ def main():
         f.write("// Made by tools/make-prices.py from models.dev, LiteLLM and tools/prices/official.json. Do not edit.\n")
         f.write("// The price table the app ships with: used until a daily refresh brings a newer one.\n\n")
         f.write("enum BundledPrices {\n")
-        f.write("    static let built = \"%s\"\n" % args.date)
+        f.write("    static let built = \"%s\"\n" % args.built)
         f.write("    static let json = #\"\"\"\n")
         f.write(text)
         f.write("\n\"\"\"#\n}\n")

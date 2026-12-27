@@ -38,7 +38,7 @@ Quand Token Meter lira d'autres agents (Codex, Copilot, OpenCode, Gemini…), ch
 
 ## Les prix
 
-Les prix vérifiés à la source viennent des pages publiques des éditeurs, lues à la main et notées avec leur adresse et leur date dans `tools/prices/official.json` : [platform.claude.com/docs/en/about-claude/pricing](https://platform.claude.com/docs/en/about-claude/pricing) pour Claude, [developers.openai.com/api/docs/pricing](https://developers.openai.com/api/docs/pricing) pour les GPT, [api-docs.deepseek.com/quick_start/pricing](https://api-docs.deepseek.com/quick_start/pricing) pour les heures de pointe de DeepSeek.
+Les prix vérifiés à la source viennent des pages publiques des éditeurs, relevées par `tools/official-prices.py` et notées avec leur adresse et leur date dans `tools/prices/official.json` : [platform.claude.com/docs/en/about-claude/pricing](https://platform.claude.com/docs/en/about-claude/pricing) pour Claude, [developers.openai.com/api/docs/pricing](https://developers.openai.com/api/docs/pricing) pour les GPT, [api-docs.deepseek.com/quick_start/pricing](https://api-docs.deepseek.com/quick_start/pricing) pour les heures de pointe de DeepSeek.
 
 **models.dev** ([github.com/sst/models.dev](https://github.com/sst/models.dev)), sous licence MIT (« Copyright (c) 2025 models.dev », licence vérifiée le 2026-12-27). Sa table `https://models.dev/api.json` est la première source des prix : l'app la télécharge une fois par jour, une copie de neuf fournisseurs est livrée dans `Sources/TokenMeterKit/BundledPrices.swift`, et un extrait sert aux tests (`Fixtures/prices/models-dev.json`).
 

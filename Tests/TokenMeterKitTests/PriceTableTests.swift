@@ -107,6 +107,9 @@ import Testing
         #expect(table.source == "models.dev")
         #expect(table.pricing(for: "claude-opus-5-6", at: Self.date("2026-12-27T08:00:00Z"))?.price.input == 3)
         #expect(table.pricing(for: "claude-opus-5-6", at: Self.date("2026-12-26T22:00:00Z"))?.price.input == 4)
+        // Midnight of the Mac (Paris), not of UTC: 23:30 UTC on the 26th is already the 27th in Paris.
+        #expect(table.pricing(for: "claude-opus-5-6", at: Self.date("2026-12-26T23:30:00Z"))?.price.input == 3)
+        #expect(table.pricing(for: "claude-opus-5-6", at: Self.date("2026-12-26T22:59:00Z"))?.price.input == 4)
         // Our rule on top: the 1-hour cache write is twice the input.
         #expect(table.pricing(for: "claude-opus-5-6", at: clock.read())?.price.cacheWrite1h == 6)
         // A model that had no price gets this one for its past days too.
@@ -158,6 +161,10 @@ import Testing
         let after = try await engine.dailyUsage()
         #expect(abs((after[yesterday]?.cost ?? 0) - 4) < 1e-9)
         #expect(abs((after[today]?.cost ?? 0) - 2) < 1e-9)
+        // Projets and Modèles too: each row at the price of its own day.
+        let rows = try await engine.usageSnapshot().rows
+        #expect(abs(rows.filter { $0.day == yesterday }.reduce(0) { $0 + $1.cost } - 4) < 1e-9)
+        #expect(abs(rows.filter { $0.day == today }.reduce(0) { $0 + $1.cost } - 2) < 1e-9)
         // The last 24 hours price each response at its own moment too.
         let last = try await engine.totals(since: Self.date("2026-12-26T00:00:00Z"))
         #expect(abs(last.cost - 6) < 1e-9)
@@ -181,8 +188,15 @@ import Testing
                                               "tiers": [["input": 8, "output": 30, "cache_read": 0.4, "cache_write": 10,
                                                          "tier": ["type": "context", "size": 200_000]]]]),
         ]))
+        // Totals asked once before the change: the new prices must not hide behind kept totals.
+        let first = try await engine.dailyUsage()
+        _ = try await engine.usageSnapshot()
+        #expect(abs((first[DayKey(year: 2026, month: 12, day: 27)]?.cost ?? 0) - 1.2) < 1e-9)
         table.merge(newer, source: "models.dev", day: Self.date("2026-12-26T23:00:00Z"))
         await engine.setPrices(table)
+        let rows = try await engine.usageSnapshot().rows
+        #expect(abs(rows.filter { $0.day == DayKey(year: 2026, month: 12, day: 26) }.reduce(0) { $0 + $1.cost } - 1.2) < 1e-9)
+        #expect(abs(rows.filter { $0.day == DayKey(year: 2026, month: 12, day: 27) }.reduce(0) { $0 + $1.cost } - 2.4) < 1e-9)
         let days = try await engine.dailyUsage()
         #expect(abs((days[DayKey(year: 2026, month: 12, day: 26)]?.cost ?? 0) - 1.2) < 1e-9)   // 300 000 × 4 $
         #expect(abs((days[DayKey(year: 2026, month: 12, day: 27)]?.cost ?? 0) - 2.4) < 1e-9)   // 300 000 × 8 $, the whole request
@@ -192,7 +206,7 @@ import Testing
     // MARK: [unit] Une table anormale est refusée et l'ancienne reste.
 
     enum Abnormal: String, CaseIterable, Sendable {
-        case notJSON, empty, negative, tenTimes, tenTimesLess, noOpenAI, truncated
+        case notJSON, empty, negative, tenTimes, tenTimesLess, noOpenAI, truncated, cacheReadTimesThousand, longTierTimesThousand
     }
 
     static func abnormal(_ kind: Abnormal) throws -> Data {
@@ -205,6 +219,12 @@ import Testing
             return try modelsDev(setting: ["claude-opus-5-6": ("anthropic", ["input": 4000, "output": 20000, "cache_read": 200])])
         case .tenTimesLess:
             return try modelsDev(setting: ["claude-opus-5-6": ("anthropic", ["input": 0.000004, "output": 0.00002])])
+        case .cacheReadTimesThousand:
+            return try modelsDev(setting: ["claude-opus-5-6": ("anthropic", ["input": 4, "output": 20, "cache_read": 200, "cache_write": 5])])
+        case .longTierTimesThousand:
+            return try modelsDev(setting: ["claude-opus-5-6": ("anthropic", ["input": 4, "output": 20, "cache_read": 0.2, "cache_write": 5,
+                                                                             "tiers": [["input": 4000, "output": 20000, "cache_read": 200, "cache_write": 5000,
+                                                                                        "tier": ["type": "context", "size": 200_000]]]])])
         case .noOpenAI:
             var root = try modelsDevObject()
             root["openai"] = nil
@@ -242,6 +262,10 @@ import Testing
             case .tenTimesLess:
                 if case .priceJump(let model, let factor) = refusals.first?.reason {
                     #expect(model == "claude-opus-5-6" && factor < 0.1)
+                } else { Issue.record("\(refusals)") }
+            case .cacheReadTimesThousand, .longTierTimesThousand:
+                if case .priceJump(let model, let factor) = refusals.first?.reason {
+                    #expect(model == "claude-opus-5-6" && factor >= 100)
                 } else { Issue.record("\(refusals)") }
             case .noOpenAI: #expect(refusals.first?.reason == .missingProvider("openai"))
             case .truncated:
@@ -316,11 +340,11 @@ import Testing
     @Test func aCorrectionComesBeforeEverythingAndCanBeUndone() async throws {
         let folder = Self.folder(); defer { try? FileManager.default.removeItem(at: folder) }
         let clock = Clock("2026-12-27T11:00:00Z")
-        let newer = try Self.modelsDev(setting: ["claude-opus-5-6": ("anthropic", ["input": 3, "output": 15])])
+        let newer = try Self.modelsDev(setting: ["claude-opus-5-6": ("anthropic", ["input": 3, "output": 15, "cache_read": 0.15, "cache_write": 3.75])])
         let updater = try Self.updater(folder, network: FakeNetwork(modelsDev: .success(newer)), clock: clock)
         let mine = Pricing(price: Price(input: 1, cacheWrite5m: 1, cacheWrite1h: 1, cacheRead: 1, output: 1))
         try await updater.setCorrection(mine, for: "claude-opus-5-6")
-        _ = await updater.refresh()
+        #expect(await updater.refresh() == .updated(source: "models.dev", changed: ["claude-opus-5-6"], added: []))
         let table = await updater.table()
         for day in ["2025-01-01T00:00:00Z", "2026-12-26T12:00:00Z", "2026-12-27T12:00:00Z"] {
             #expect(table.pricing(for: "claude-opus-5-6", at: Self.date(day)) == mine)
@@ -498,5 +522,106 @@ import Testing
         #expect(p("gpt-5.1-codex-mini") == Price(input: 0.25, cacheWrite5m: 0.25, cacheWrite1h: 0.25, cacheRead: 0.025, output: 2))
         #expect(p("gpt-5.6-luna") == Price(input: 0.2, cacheWrite5m: 0.25, cacheWrite1h: 0.5, cacheRead: 0.02, output: 1.2))
         #expect(table.unpriced(["claude-opus-5-6", "claude-nova-1", "claude-opus-5-6-20261221"]) == ["claude-nova-1"])
+    }
+
+    // MARK: Found by the verifier
+
+    static func price(_ input: Double, _ output: Double) -> Pricing {
+        Pricing(price: Price(input: input, cacheWrite5m: input, cacheWrite1h: input, cacheRead: input / 10, output: output))
+    }
+
+    @Test func theOfficialPriceOfANewVersionTakesOverAPriceLearnedByARefresh() async throws {
+        let folder = Self.folder(); defer { try? FileManager.default.removeItem(at: folder) }
+        let clock = Clock("2026-12-27T11:00:00Z")
+        let learned = try Self.modelsDev(setting: ["claude-opus-7": ("anthropic", ["input": 6, "output": 30])])
+        let first = try Self.updater(folder, network: FakeNetwork(modelsDev: .success(learned)), clock: clock)
+        _ = await first.refresh()
+        #expect(await first.table().pricing(for: "claude-opus-7")?.price.input == 6)
+        var newer = try Self.base()
+        newer.models["claude-opus-7"] = ModelPrices(provider: "anthropic", released: nil,
+                                                    points: [PricePoint(since: nil, pricing: Self.price(7, 35), origin: "official", checked: nil)], seen: [:])
+        for id in newer.models.keys { newer.models[id]!.seen["bundled"] = newer.models[id]!.points[0].pricing }
+        clock.advance(hours: 24 * 14)
+        let updated = PriceUpdater(folder: folder, bundled: newer, bundleBuilt: "2027-01-10", fetch: FakeNetwork(modelsDev: .failure(URLError(.timedOut))).fetch,
+                                   now: clock.read, timeZone: Self.paris, isEnabled: { true })
+        let table = await updated.table()
+        #expect(table.pricing(for: "claude-opus-7", at: Self.date("2026-12-28T12:00:00Z"))?.price.input == 6)
+        #expect(table.pricing(for: "claude-opus-7", at: clock.read())?.price.input == 7)
+    }
+
+    @Test func twoTablesMadeTheSameDayAreBothTaken() async throws {
+        let folder = Self.folder(); defer { try? FileManager.default.removeItem(at: folder) }
+        let clock = Clock("2026-12-20T12:00:00Z")
+        let offline = FakeNetwork(modelsDev: .failure(URLError(.timedOut)))
+        let first = PriceUpdater(folder: folder, bundled: try Self.base(), bundleBuilt: "2026-12-20T08:00:00Z", fetch: offline.fetch,
+                                 now: clock.read, timeZone: Self.paris, isEnabled: { true })
+        _ = await first.table()
+        var again = try Self.base()
+        again.models["claude-opus-5-6"]!.points = [PricePoint(since: nil, pricing: Self.price(2, 10), origin: "official", checked: nil)]
+        for id in again.models.keys { again.models[id]!.seen["bundled"] = again.models[id]!.points[0].pricing }
+        clock.advance(hours: 2)
+        let second = PriceUpdater(folder: folder, bundled: again, bundleBuilt: "2026-12-20T09:30:00Z", fetch: offline.fetch,
+                                  now: clock.read, timeZone: Self.paris, isEnabled: { true })
+        #expect(await second.table().pricing(for: "claude-opus-5-6", at: clock.read())?.price.input == 2)
+    }
+
+    @Test func aDatedIdNewToTheTableKeepsThePastOfItsModel() {
+        var table = PriceTable(models: ["gpt-4o": ModelPrices(provider: "openai", released: "2024-05-13",
+                                                              points: [PricePoint(since: nil, pricing: Self.price(2.5, 10), origin: "official", checked: nil)],
+                                                              seen: [:])])
+        #expect(table.pricing(for: "gpt-4o-2024-05-13", at: Self.date("2026-01-01T12:00:00Z"))?.price.input == 2.5)
+        let day = Self.date("2026-12-26T23:00:00Z")
+        table.merge(["gpt-4o-2024-05-13": SourceModel(provider: "openai", released: nil, pricing: Self.price(5, 15))], source: "litellm", day: day)
+        #expect(table.pricing(for: "gpt-4o-2024-05-13", at: Self.date("2026-01-01T12:00:00Z"))?.price.input == 2.5)
+        #expect(table.pricing(for: "gpt-4o-2024-05-13", at: Self.date("2026-12-27T12:00:00Z"))?.price.input == 5)
+        #expect(table.pricing(for: "gpt-4o", at: Self.date("2026-12-27T12:00:00Z"))?.price.input == 2.5)
+    }
+
+    @Test func aCorrectionOfAModelHoldsForItsDatedId() async throws {
+        let folder = Self.folder(); defer { try? FileManager.default.removeItem(at: folder) }
+        let updater = PriceUpdater(folder: folder, fetch: FakeNetwork(modelsDev: .failure(URLError(.timedOut))).fetch, isEnabled: { true })
+        try await updater.setCorrection(Self.price(9, 9), for: "claude-haiku-4-5")
+        #expect(await updater.table().pricing(for: "claude-haiku-4-5-20251001")?.price.input == 9)
+    }
+
+    @Test func anOpenAIModelWithoutAReleaseDayPaysNoRegionSurcharge() {
+        let table = PriceTable.standard
+        let t = TokenCounts(input: Self.million)
+        for model in ["gpt-5", "gpt-5.1-codex-mini"] {
+            #expect(table.cost(t, model: model, mode: nil, inferenceGeo: "us", longPrompt: false)
+                    == table.cost(t, model: model, mode: nil, inferenceGeo: nil, longPrompt: false), "\(model)")
+        }
+    }
+
+    @Test func anAliasHasThePricesOfTheModelItRoutesTo() throws {
+        let table = PriceTable.standard
+        #expect(table.pricing(for: "gpt-5.6") == table.pricing(for: "gpt-5.6-sol"))
+        #expect(table.pricing(for: "gpt-5.6")?.price.cacheWrite1h == 12.5)
+        let t = TokenCounts(input: Self.million)
+        #expect(table.cost(t, model: "gpt-5.6", mode: "fast", inferenceGeo: nil, longPrompt: false) == 10.0)
+    }
+
+    /// The real download, against a server on this Mac: the only headers are
+    /// fixed ones, the same for everyone (no language, no cookie, no identifier).
+    @Test func theRealDownloadSendsNothingAboutThePerson() async throws {
+        let server = try LocalServer()
+        defer { server.stop() }
+        let data = try await PriceUpdater.download(URL(string: "http://127.0.0.1:\(try await server.port())/api.json")!)
+        #expect(String(decoding: data, as: UTF8.self) == "{}")
+        let request = try #require(await server.request())
+        let lines = request.split(separator: "\r\n").map(String.init)
+        #expect(lines.first == "GET /api.json HTTP/1.1")
+        var headers: [String: String] = [:]
+        for line in lines.dropFirst() {
+            guard let colon = line.firstIndex(of: ":") else { continue }
+            headers[line[..<colon].lowercased()] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+        }
+        #expect(headers["user-agent"] == "TokenMeter")
+        #expect(headers["accept-language"] == "en")
+        #expect(headers["cookie"] == nil && headers["authorization"] == nil)
+        let allowed: Set = ["host", "user-agent", "accept-language", "accept", "accept-encoding", "connection"]
+        #expect(Set(headers.keys).subtracting(allowed).isEmpty, "\(headers.keys.sorted())")
+        #expect(headers["accept-encoding"].map { Set($0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
+            .isSubset(of: ["gzip", "deflate", "br", "zstd"]) } ?? true)
     }
 }

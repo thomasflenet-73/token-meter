@@ -284,6 +284,16 @@ def main():
             text = fetch(OPENAI_MODEL % mid, args.pages)
         except Exception as error:   # no page: not confirmed at the source
             text = None
+        # An alias page (« The `gpt-5.6` alias routes requests to GPT-5.6 Sol »): the
+        # model it routes to, with its modes and cache writes, from the pricing page.
+        target = re.search(r"^Model ID: `([^`]+)`", text, re.M) if text else None
+        if target and target.group(1) != mid and target.group(1) in out["models"] \
+                and re.search(r"The `%s` alias routes requests to" % re.escape(mid), text):
+            entry = json.loads(json.dumps(out["models"][target.group(1)]))
+            entry["url"] = (OPENAI_MODEL % mid).removesuffix(".md")
+            entry["aliasOf"] = target.group(1)
+            out["models"][mid] = entry
+            continue
         entry = openai_model(mid, text, today) if text else None
         if entry:
             out["models"][mid] = entry

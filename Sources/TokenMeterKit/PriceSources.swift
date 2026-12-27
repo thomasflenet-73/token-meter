@@ -225,9 +225,10 @@ public enum PriceSources {
         return Bundle(built: day(built), modelsDev: md, liteLLM: ll, official: official)
     }
 
-    /// Noon UTC of a yyyy-MM-dd day: the same calendar day in every time zone people live in.
+    /// Noon UTC of a yyyy-MM-dd day: the same calendar day in every time zone
+    /// people live in. A full moment (`2026-12-27T10:12:00Z`) counts by its day too.
     static func day(_ text: String) -> Date {
-        ISO8601DateFormatter().date(from: text + "T12:00:00Z") ?? Date(timeIntervalSince1970: 0)
+        ISO8601DateFormatter().date(from: text.prefix(10) + "T12:00:00Z") ?? Date(timeIntervalSince1970: 0)
     }
 
     /// The table the app ships with: models.dev, then LiteLLM for what

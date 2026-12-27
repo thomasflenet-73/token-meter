@@ -152,7 +152,9 @@ public struct PriceRules: Sendable, Equatable {
     func hasRegionSurcharge(model: String, provider: String, released: String?) -> Bool {
         if let known = region[model] ?? region[Self.undated(model)] { return known }
         guard let since = regionSince[provider] else { return false }
-        return (released ?? "9999-99-99") >= since
+        // Without a release day, only a provider whose every model pays it (Anthropic).
+        guard let released else { return since == "0000-00-00" }
+        return released >= since
     }
 }
 
@@ -248,8 +250,9 @@ public struct PriceTable: Sendable {
     /// The price of a model at a moment: the hand correction first, else the
     /// table's price of that moment. nil when unknown.
     public func pricing(for model: String, at date: Date = Date()) -> Pricing? {
+        // A correction of `claude-haiku-4-5` holds for `claude-haiku-4-5-20251001` too.
+        if let correction = corrections[model] ?? corrections[PriceRules.undated(model)] { return correction.pricing }
         guard let id = resolve(model) else { return nil }
-        if let correction = corrections[id] { return correction.pricing }
         return models[id]?.point(at: date)?.pricing
     }
 

@@ -61,7 +61,18 @@ extension PriceTable {
     @discardableResult
     mutating func merge(_ snapshot: [String: SourceModel], source: String, day: Date) -> (changed: [String], added: [String]) {
         var changed: [String] = [], added: [String] = []
-        for (id, model) in snapshot {
+        for (id, model) in snapshot.sorted(by: { $0.key < $1.key }) {
+            let bare = PriceRules.undated(id)
+            var fromBase = false
+            if models[id] == nil, bare != id, var base = models[bare] {
+                // A dated id (`gpt-4o-2024-05-13`) new to the table, whose undated
+                // model has prices: it starts from that model's history, so its
+                // past days keep the price they were counted at.
+                base.seen = [:]
+                base.released = base.released ?? model.released
+                models[id] = base
+                fromBase = true
+            }
             guard var entry = models[id] else {
                 models[id] = ModelPrices(provider: model.provider, released: model.released,
                                          points: [PricePoint(since: nil, pricing: model.pricing, origin: source, checked: nil)],
@@ -70,8 +81,10 @@ extension PriceTable {
                 continue
             }
             if entry.released == nil { entry.released = model.released }
-            if let before = entry.seen[source], !before.same(as: model.pricing),
-               let current = entry.point(at: day), !current.pricing.same(as: model.pricing) {
+            // The table of a new version of the app is checked at the source: it
+            // counts from `day` even where it speaks of a model for the first time.
+            let moved = entry.seen[source].map { !$0.same(as: model.pricing) } ?? (source == "bundled" || fromBase)
+            if moved, let current = entry.point(at: day), !current.pricing.same(as: model.pricing) {
                 let point = PricePoint(since: day, pricing: model.pricing, origin: source, checked: nil)
                 entry.points.removeAll { ($0.since ?? .distantPast) >= day && $0.since != nil }
                 entry.points.append(point)
@@ -96,8 +109,12 @@ extension PriceTable {
         let before = models.values.filter { $0.seen[source] != nil }.count
         if before >= 20, snapshot.count * 2 < before { return .tooFewModels(count: snapshot.count, before: before) }
         for (id, model) in snapshot.sorted(by: { $0.key < $1.key }) {
-            guard let current = models[id]?.point(at: date)?.pricing.price else { continue }
-            for (old, new) in [(current.input, model.pricing.price.input), (current.output, model.pricing.price.output)] where old > 0 {
+            guard let current = models[id]?.point(at: date)?.pricing else { continue }
+            // Every price: input, cache writes and reads, output, and the long
+            // tier (a new long tier against the standard price).
+            var pairs = Array(zip(current.price.all, model.pricing.price.all))
+            if let long = model.pricing.long { pairs += Array(zip((current.long ?? current.price).all, long.all)) }
+            for (old, new) in pairs where old > 0 {
                 let factor = new / old
                 if factor > 10 || factor < 0.1 { return .priceJump(model: id, factor: factor) }
             }
@@ -297,6 +314,9 @@ public actor PriceUpdater {
 
     /// The real download: an ephemeral session, no cookie, no cache, no
     /// identifier, a generic program name. Only the status 200 is taken.
+    /// The only headers set by Token Meter on a price request.
+    static let headers = ["User-Agent": "TokenMeter", "Accept-Language": "en", "Accept": "application/json"]
+
     public static let download: Fetch = { url in
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
@@ -304,11 +324,14 @@ public actor PriceUpdater {
         configuration.urlCache = nil
         configuration.urlCredentialStorage = nil
         configuration.timeoutIntervalForRequest = 60
-        configuration.httpAdditionalHeaders = ["User-Agent": "TokenMeter"]
+        // Fixed values, the same on every Mac: without them, the system would
+        // add the person's languages (Accept-Language: fr-FR…).
+        configuration.httpAdditionalHeaders = PriceUpdater.headers
         let session = URLSession(configuration: configuration)
         defer { session.finishTasksAndInvalidate() }
         var request = URLRequest(url: url)
         request.httpShouldHandleCookies = false
+        for (name, value) in PriceUpdater.headers { request.setValue(value, forHTTPHeaderField: name) }
         let (data, response) = try await session.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw PriceSourceError(reason: "HTTP status") }
         return data

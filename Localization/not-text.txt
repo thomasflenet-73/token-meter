@@ -22,3 +22,4 @@ App.swift | Prices | the name of the prices folder next to the database, not a s
 PriceSources.swift | not JSON | an internal reason code of a refused price table, never shown as is
 PriceUpdater.swift | too big | an internal reason code of a refused price table, never shown as is
 PriceUpdater.swift | HTTP status | an internal reason code of a failed download, never shown as is
+PriceUpdater.swift | Accept | the name of an HTTP header of the price request, not a sentence
