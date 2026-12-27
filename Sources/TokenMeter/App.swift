@@ -22,6 +22,8 @@ struct TokenMeterApp: App {
     @ObservedObject private var measureMenu = MeasureMenuState.shared
     /// View > Période, the same way.
     @ObservedObject private var periodMenu = PeriodMenuState.shared
+    /// View > Mode discret, the same way.
+    @ObservedObject private var discreetMenu = DiscreetMenuState.shared
 
     init() {
         TestLanguage.apply()
@@ -69,6 +71,10 @@ struct TokenMeterApp: App {
                 // Ticket 03b: the project's detail also closes from the menu bar (Escape in the page).
                 Button("Close Project Detail") { model.usage.selectedProject = nil }
                     .disabled(model.usage.selectedProject == nil || model.sidebar != .projets)
+                Divider()
+                // P-027: project names replaced by numbers, to show the screen.
+                Toggle("Discreet Mode", isOn: Binding(get: { discreetMenu.on }, set: { model.discreet = $0 }))
+                    .keyboardShortcut("d", modifiers: [.command, .shift])
                 Divider()
                 // P-015: the banner of a replaced database also closes from the menu bar.
                 Button("Hide Repair Notice") { model.dismissRepairNotice() }
@@ -129,14 +135,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 ///   database: ~/Library/Application Support/Token Meter/TokenMeter.sqlite
 ///   logs:     every agent's folders (LogEngine.standard), read only, never written
 enum Store {
-    private static let env = ProcessInfo.processInfo.environment
+    nonisolated private static let env = ProcessInfo.processInfo.environment
 
     /// True when APP_STORE points somewhere else (tests, snapshots, self-test).
-    static var isOverridden: Bool {
+    nonisolated static var isOverridden: Bool {
         !(env["APP_STORE"] ?? "").isEmpty
     }
 
-    static var url: URL {
+    nonisolated static var url: URL {
         if let path = env["APP_STORE"], !path.isEmpty {
             return URL(fileURLWithPath: path)
         }
@@ -145,9 +151,32 @@ enum Store {
         return dir.appending(path: "TokenMeter.sqlite")
     }
 
-    /// The prices kept beside the database (P-014): `Prices/` next to it.
+    /// The prices kept beside the database (P-014): `Prices/` next to it. A
+    /// test store keeps its own (`<store>-prices/`): test stores share /tmp.
     static var pricesFolder: URL {
-        url.deletingLastPathComponent().appending(path: "Prices", directoryHint: .isDirectory)
+        if isOverridden { return URL(fileURLWithPath: url.path + "-prices", isDirectory: true) }
+        return url.deletingLastPathComponent().appending(path: "Prices", directoryHint: .isDirectory)
+    }
+
+    /// Compteur's database, when there is one on this Mac (Réglages >
+    /// Données shows its import only then). A test store uses APP_COMPTEUR.
+    static var compteurSource: URL? {
+        if isOverridden {
+            guard let path = env["APP_COMPTEUR"], !path.isEmpty else { return nil }
+            return URL(fileURLWithPath: path)
+        }
+        let source = CompteurImport.defaultSource
+        return FileManager.default.fileExists(atPath: source.path) ? source : nil
+    }
+
+    /// The folder the person chose for an agent in Réglages > Agents, nil for the folders found.
+    nonisolated static func chosenFolder(_ agent: AgentID) -> URL? {
+        Preferences.defaults.string(forKey: "agents.folder.\(agent.rawValue)").map { URL(fileURLWithPath: $0, isDirectory: true) }
+    }
+
+    static func setChosenFolder(_ agent: AgentID, _ folder: URL?) {
+        let key = "agents.folder.\(agent.rawValue)"
+        if let folder { Preferences.defaults.set(folder.path, forKey: key) } else { Preferences.defaults.removeObject(forKey: key) }
     }
 
     /// Claude Code's logs. APP_LOGS is honored only with a test store, so fake
@@ -157,26 +186,41 @@ enum Store {
     }
 
     /// APP_LOGS, with a test store only.
-    static var customLogs: URL? {
+    nonisolated static var customLogs: URL? {
         guard isOverridden, let path = env["APP_LOGS"], !path.isEmpty else { return nil }
         return URL(fileURLWithPath: path, isDirectory: true)
     }
 
     /// APP_CODEX_HOME, with a test store only: the fake Codex home the
     /// self-test and snapshots also read when it is set (not yet: ticket 08).
-    static var customCodexHome: URL? {
+    nonisolated static var customCodexHome: URL? {
         guard isOverridden, let path = env["APP_CODEX_HOME"], !path.isEmpty else { return nil }
         return URL(fileURLWithPath: path, isDirectory: true)
     }
 
+    /// Codex's home in a test run: APP_CODEX_HOME, else an empty folder
+    /// beside the store, so Codex is listed without changing any total.
+    nonisolated static var testCodexHome: URL {
+        customCodexHome ?? URL(fileURLWithPath: url.path + "-codex", isDirectory: true)
+    }
+
     /// The engine: Claude Code in APP_LOGS (and Codex in APP_CODEX_HOME) for
-    /// tests and snapshots, else every agent in its usual folders.
+    /// tests and snapshots, else every agent in its usual folders. A folder
+    /// chosen in Réglages > Agents comes before both.
     static func makeEngine() -> LogEngine {
+        let chosen: @Sendable (AgentID) -> URL? = { Store.chosenFolder($0) }
         if let logs = customLogs {
-            if let codex = customCodexHome { return LogEngine(logsFolder: logs, codexHome: codex, databaseURL: url) }
-            return LogEngine(logsFolder: logs, databaseURL: url)
+            return LogEngine.fixed(claudeLogs: logs, codexHome: testCodexHome, databaseURL: url, chosen: chosen)
         }
-        return LogEngine.standard(databaseURL: url)
+        return LogEngine.standard(databaseURL: url, chosen: chosen)
+    }
+
+    /// The folders an agent reads when nothing is chosen.
+    nonisolated static func foundFolders(_ agent: AgentID) -> [URL] {
+        if let logs = customLogs {
+            return agent == .claudeCode ? [logs] : [testCodexHome.appending(path: "sessions"), testCodexHome.appending(path: "archived_sessions")]
+        }
+        return LogEngine.foundFolders()[agent] ?? []
     }
 
     /// "Today" for the heatmap: APP_TODAY (yyyy-MM-dd, test store only), else now.

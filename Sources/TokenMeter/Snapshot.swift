@@ -38,6 +38,9 @@ enum Snapshot {
             try? await Task.sleep(for: .seconds(1))
             ActivityModel.MeasureStore.reset()
             model.activity.measure = .dollars
+            // A run stopped before its end leaves its choices: the pictures start from none.
+            if model.discreet { model.discreet = false }
+            for id in [AgentID.claudeCode, .codex] where Store.chosenFolder(id) != nil { Store.setChosenFolder(id, nil) }
             Preferences.PeriodChoice.reset()
             model.usage.period = .standard
             await model.usage.refreshNow()
@@ -61,8 +64,12 @@ enum Snapshot {
                 if only?.contains("modeles") ?? true { await modelExtras(model, dir: dir, mode: mode) }
                 if only?.contains("reparation") ?? true { await repairExtras(model, dir: dir, mode: mode) }
             }
+            if only == nil || only?.contains("discret") == true { await discreetShots(model, dir: dir) }
             if only == nil || only?.contains("settings") == true {
                 let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
+                // Réglages > Prix with a price set by hand, on the test run's own files (never the network).
+                try? await model.setCorrection(Pricing(price: Price(input: 2, cacheWrite5m: 2.5, cacheWrite1h: 4, cacheRead: 0.2, output: 8)),
+                                               for: "claude-sonnet-4-5")
                 openSettings()
                 try? await Task.sleep(for: .seconds(1))
                 for mode in ["light", "dark"] {
@@ -73,17 +80,86 @@ enum Snapshot {
                         let settings = NSApp.windows.first { $0.isVisible && $0 !== main && !$0.isSheet }
                         capture(to: "\(dir)/settings-\(tab.rawValue)-\(mode).png", window: settings)
                     }
+                    await settingsExtras(model, main: main, dir: dir, mode: mode)
                 }
+                try? await model.removeCorrection(for: "claude-sonnet-4-5")
+                model.discreet = false
             }
             if Features.widgetAndLogin, only == nil || only?.contains("widget") == true { widgetShots(model.widget, dir: dir) }
             ActivityModel.MeasureStore.reset()
             Preferences.PeriodChoice.reset()
             Preferences.Page.reset()
+            Preferences.defaults.removeObject(forKey: AppModel.discreetKey)
+            Preferences.defaults.removeObject(forKey: UsageModel.numbersKey)
             print("SNAPSHOT done \(dir)")
             // An open sheet refuses terminate, and the run would wait forever.
             for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
             NSApp.terminate(nil)
         }
+    }
+
+    /// Every page in discreet mode (P-027), with a project's detail and a day's detail.
+    private static func discreetShots(_ model: AppModel, dir: String) async {
+        func settle() async { try? await Task.sleep(for: .seconds(0.8)) }
+        model.discreet = true
+        for mode in ["light", "dark"] {
+            NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+            for page in SidebarItem.allCases {
+                model.sidebar = page
+                await settle()
+                capture(to: "\(dir)/\(page.rawValue)-discret-\(mode).png")
+            }
+            model.sidebar = .projets
+            model.usage.selectedProject = model.usage.projects.first?.id
+            await settle()
+            capture(to: "\(dir)/projets-detail-discret-\(mode).png")
+            model.usage.selectedProject = nil
+            model.sidebar = .activite
+            let layout = model.activity.data.layout
+            if let day = layout.days.last(where: { (model.activity.data.level(of: $0) ?? 0) >= 3 }) {
+                model.activity.toggleDetail(day)
+                await settle()
+                capture(to: "\(dir)/activite-jour-discret-\(mode).png")
+                model.activity.closeDetail()
+                await settle()
+            }
+        }
+        model.discreet = false
+        model.sidebar = .vueEnsemble
+        await settle()
+    }
+
+    /// Réglages' sheet and confirmation: setting a price (Prix), the
+    /// confirmation of « Tout effacer » (Données), and Agents in discreet mode.
+    private static func settingsExtras(_ model: AppModel, main: NSWindow?, dir: String, mode: String) async {
+        func settle() async { try? await Task.sleep(for: .seconds(0.8)) }
+        func settings() -> NSWindow? { NSApp.windows.first { $0.isVisible && $0 !== main && !$0.isSheet && $0.level == .normal } }
+        model.settingsTab = .prices
+        await settle()
+        model.priceSheetRequest = "claude-nova-1"
+        await settle()
+        if let sheet = settings()?.attachedSheet { capture(to: "\(dir)/settings-prices-sheet-\(mode).png", window: sheet) }
+        model.priceSheetRequest = nil
+        await settle()
+        model.settingsTab = .data
+        await settle()
+        if let window = settings() {
+            let preview = (try? await model.erasePreview()) ?? ErasePreview(lostDays: 0, lostResponses: 0, responses: 0, backups: 0)
+            // The fake logs are all on disk: show the case where days would be lost, as after an agent's cleanup.
+            let alert = DataSettings.eraseAlert(ErasePreview(lostDays: 12, lostResponses: 40, responses: preview.responses,
+                                                            backups: preview.backups))
+            alert.beginSheetModal(for: window) { _ in }
+            await settle()
+            capture(to: "\(dir)/settings-data-erase-\(mode).png", window: alert.window)
+            window.endSheet(alert.window)
+            await settle()
+        }
+        model.discreet = true
+        model.settingsTab = .agents
+        await settle()
+        capture(to: "\(dir)/settings-agents-discret-\(mode).png", window: settings())
+        model.discreet = false
+        await settle()
     }
 
     /// Projets with a project's detail open (S-013), over 30 days then 12 months.

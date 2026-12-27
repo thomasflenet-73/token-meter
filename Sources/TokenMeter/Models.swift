@@ -34,7 +34,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
 /// when the store is overridden, so test and snapshot runs never change what
 /// the person sees and the self-test can read its choices back.
 enum Preferences {
-    static var defaults: UserDefaults {
+    nonisolated static var defaults: UserDefaults {
         Store.isOverridden ? (UserDefaults(suiteName: "org.tokenmeter.app.tests") ?? .standard) : .standard
     }
 
@@ -70,9 +70,31 @@ final class AppModel {
     /// « Ouvrir Token Meter à la connexion » (S-026).
     let loginItem = LoginItem()
     /// The prices (P-014): the table kept beside the database, refreshed once a
-    /// day from models.dev (LiteLLM if it fails). nil for test and snapshot
-    /// runs, which use the bundled table and never go on the network.
+    /// day from models.dev (LiteLLM if it fails). Test and snapshot runs get
+    /// one whose download always fails, beside their store: they never go on
+    /// the network, and Réglages > Prix works on their own files.
     @ObservationIgnored let prices: PriceUpdater?
+    /// True for the test runs' updater, which never downloads anything.
+    @ObservationIgnored let pricesOffline: Bool
+
+    /// Mode discret (P-027): project names replaced by « Projet 1 »… on every
+    /// page. Kept for the next launch, so a screen shown again stays discreet.
+    var discreet: Bool {
+        didSet {
+            guard discreet != oldValue else { return }
+            Preferences.defaults.set(discreet, forKey: Self.discreetKey)
+            DiscreetMenuState.shared.update(discreet)
+            usage.setDiscreet(discreet)
+        }
+    }
+    static let discreetKey = "discreet.on"
+
+    /// The agents of Réglages > Agents, loaded when the tab opens or changes.
+    var agents: [AgentStatus] = []
+    /// The folders each agent would read with nothing chosen (asking the shell takes a moment).
+    var agentFoldersFound: [AgentID: [URL]] = [:]
+    /// Snapshots only: the model whose price sheet Réglages > Prix opens (nil closes it).
+    var priceSheetRequest: String?
 
     /// The database was damaged and replaced (P-015): said above every page until closed.
     var repairNotice: RepairNotice?
@@ -85,16 +107,24 @@ final class AppModel {
 
     /// Settings reopens on the last tab. Test and snapshot runs leave it alone.
     var settingsTab: SettingsTab = SettingsTab(rawValue: UserDefaults.standard.string(forKey: "settings.tab") ?? "")
-        .flatMap { SettingsTab.shown.contains($0) ? $0 : nil } ?? .appearance {
+        .flatMap { SettingsTab.shown.contains($0) ? $0 : nil } ?? .general {
         didSet { if !Store.isOverridden { UserDefaults.standard.set(settingsTab.rawValue, forKey: "settings.tab") } }
     }
 
     init() {
         let engine = Store.makeEngine()
         self.engine = engine
-        prices = Store.isOverridden ? nil : PriceUpdater(folder: Store.pricesFolder, isEnabled: {
-            UserDefaults.standard.object(forKey: PriceUpdater.enabledKey) as? Bool ?? true
-        })
+        pricesOffline = Store.isOverridden
+        if Store.isOverridden {
+            prices = PriceUpdater(folder: Store.pricesFolder, fetch: { _ in throw URLError(.notConnectedToInternet) }, isEnabled: {
+                Preferences.defaults.object(forKey: PriceUpdater.enabledKey) as? Bool ?? true
+            })
+        } else {
+            prices = PriceUpdater(folder: Store.pricesFolder, isEnabled: {
+                UserDefaults.standard.object(forKey: PriceUpdater.enabledKey) as? Bool ?? true
+            })
+        }
+        discreet = Preferences.defaults.bool(forKey: Self.discreetKey)
         activity = ActivityModel(engine: engine, today: Store.today)
         usage = UsageModel(engine: engine, activity: activity)
         sidebar = Preferences.Page.load()
@@ -113,7 +143,21 @@ final class AppModel {
         }
         // The engine starts here, not with the window: started at login, there is none (S-026).
         activity.start()
-        if let prices { keepPricesCurrent(prices, engine: engine) }
+        if discreet {
+            DiscreetMenuState.shared.update(true)
+            usage.setDiscreet(true)
+        }
+        if let prices {
+            if pricesOffline {
+                // Test runs: the kept table (corrections included), never a refresh.
+                Task.detached(priority: .utility) {
+                    let kept = await prices.table()
+                    if !kept.corrections.isEmpty { await engine.setPrices(kept) }
+                }
+            } else {
+                keepPricesCurrent(prices, engine: engine)
+            }
+        }
     }
 
     /// The kept table at launch, then a look every hour: the updater goes on

@@ -104,6 +104,21 @@ final class ActivityModel: HeatmapSource {
         }
     }
 
+    /// Starts the engine again (a folder changed, a restore, « Tout effacer »)
+    /// and follows the new run; the stream of the run before ends by itself.
+    /// The read that follows is shown like a first read when it is one.
+    func restart() {
+        guard started else { start(); return }
+        readFinishedAt = nil
+        sawReading = false
+        unreadable = []
+        let stream = engine.start()
+        Task {
+            for await event in stream { apply(event) }
+        }
+        requestRefresh()
+    }
+
     /// Recomputes "today" (Store.today, so snapshots and the self-test keep their fixed day) and the map.
     func dayChanged() {
         rebuild()

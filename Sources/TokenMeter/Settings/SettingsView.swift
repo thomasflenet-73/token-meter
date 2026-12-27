@@ -24,31 +24,43 @@ struct SettingsView: View {
             switch tab {
             case .general: GeneralSettings()
             case .appearance: AppearanceSettings()
+            case .agents: AgentsSettings()
+            case .prices: PricesSettings()
+            case .data: DataSettings()
             }
         }
         .formStyle(.grouped)
+        .task(id: tab) {
+            if tab == .agents { await model.loadAgentsTab() }
+        }
         .fitsContent()
         .frame(width: 520)
     }
 }
 
 /// The Settings tabs. Snapshot mode walks through every case.
+/// In the order of the cahier des charges: Général, Apparence, Agents, Prix,
+/// (Machines, ticket 21), Données. A tab whose function does not exist yet is not here.
 enum SettingsTab: String, CaseIterable, Identifiable {
     case general
     case appearance
+    case agents
+    case prices
+    case data
 
     var id: String { rawValue }
 
-    /// The tabs the app shows: Général holds only the login switch, left out
-    /// until ticket 13 (`Features`).
-    static var shown: [SettingsTab] {
-        allCases.filter { $0 != .general || Features.widgetAndLogin }
-    }
+    /// The tabs the app shows: every one. Général holds the price update;
+    /// the login switch joins it with ticket 13 (`Features`).
+    static var shown: [SettingsTab] { allCases }
 
     var title: String {
         switch self {
         case .general: String(localized: "General", comment: "Settings tab")
         case .appearance: String(localized: "Appearance", comment: "Settings tab")
+        case .agents: String(localized: "Agents", comment: "Settings tab")
+        case .prices: String(localized: "Prices", comment: "Settings tab")
+        case .data: String(localized: "Data", comment: "Settings tab")
         }
     }
 
@@ -56,6 +68,9 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .general: "gearshape"
         case .appearance: "paintpalette"
+        case .agents: "terminal"
+        case .prices: "dollarsign.circle"
+        case .data: "externaldrive"
         }
     }
 }

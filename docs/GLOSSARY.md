@@ -40,6 +40,10 @@ Les mots vivent dans le catalogue `Localization/Localizable.xcstrings` : la clé
 | Base | Database | Le fichier où Token Meter garde ses chiffres, dans `~/Library/Application Support/Token Meter/` | base de données, stockage / store, storage |
 | Sauvegarde | Backup | Une copie de la base faite chaque jour, les 7 dernières gardées | copie, archive / copy, snapshot |
 | Serveur | Server | La machine des réponses que Compteur avait reçues du serveur | VPS, distant / remote |
+| Mode discret | Discreet Mode | Les noms et chemins des projets remplacés par « Projet 1 », « Projet 2 »… sur chaque page, pour montrer l'écran (menu Présentation, ⇧⌘D). Le numéro suit l'ordre de première utilisation et ne change pas tant que le mode reste allumé | mode privé, masquer / private mode, hide, presenter mode |
+| Projet 1 | Project 1 | Le nom d'un projet en mode discret | anonyme, projet caché / anonymous |
+| Dossier choisi | Chosen Folder | Le dossier qu'on a donné à un agent dans Réglages > Agents ; il remplace les dossiers trouvés | dossier personnalisé / custom folder |
+| Prix corrigé | Price set by hand | Un prix donné à la main dans Réglages > Prix ; il vaut pour tous les jours du modèle | prix personnalisé, surcharge / custom price, override |
 
 ## Actions
 
@@ -52,6 +56,15 @@ Les mots vivent dans le catalogue `Localization/Localizable.xcstrings` : la clé
 | Afficher dans le Finder | Show in Finder | Montrer le dossier d'un projet dans le Finder (mot d'Apple) | ouvrir le dossier / reveal |
 | Copier le chemin | Copy Path | Mettre le chemin du projet dans le presse-papiers | copier l'adresse / copy address |
 | Réglages | Settings | La fenêtre des préférences (mot d'Apple, Commande-virgule) | Préférences, Options / Preferences |
+| Changer de dossier… | Choose Folder… | Donner à un agent le dossier où lire ses journaux (Réglages > Agents) | parcourir, modifier le chemin / browse, edit path |
+| Revenir aux dossiers d'origine | Use Original Folders | Rendre à un agent les dossiers trouvés sur le Mac | réinitialiser / reset |
+| Corriger le prix… | Set Price… | Donner à la main le prix d'un modèle (Réglages > Prix) | modifier, surcharger / edit, override |
+| Revenir au prix d'origine | Use Original Price | Retirer une correction : le prix de la table revient | réinitialiser, supprimer / reset, delete |
+| Mettre à jour maintenant | Update Now | Télécharger la table des prix tout de suite (Réglages > Prix) | rafraîchir, actualiser / refresh |
+| Sauvegarder maintenant | Back Up Now | Refaire tout de suite la sauvegarde du jour (Réglages > Données) | exporter, copier / export, copy |
+| Restaurer… | Restore… | Remettre une sauvegarde à la place de la base, après avoir gardé une copie de la base du moment (« Avant une restauration », avec la date et l'heure) | revenir en arrière, importer / roll back, import |
+| Importer l'historique de Compteur | Import Compteur History | Ajouter les jours que Compteur avait gardés et que les journaux n'ont plus (seulement si une base de Compteur existe) | migrer, fusionner / migrate, merge |
+| Tout effacer… | Erase All Data… | Effacer la base, ses sauvegardes et les prix corrigés, puis relire les journaux restés sur le Mac. Jamais un journal d'agent | réinitialiser, supprimer / reset, delete all |
 | Quitter Token Meter | Quit Token Meter | Fermer l'app complètement (mot d'Apple) | sortir, arrêter / exit |
 
 ## Formats

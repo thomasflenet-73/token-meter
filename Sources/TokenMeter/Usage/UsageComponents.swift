@@ -42,7 +42,11 @@ struct ProjectName: View {
     }
 
     private var help: String {
-        guard let path = project.path else { return String(localized: "Responses whose project is not known") }
+        guard project.path != nil else { return String(localized: "Responses whose project is not known") }
+        // Discreet mode: the path would give the name away (and the account's).
+        guard let path = project.shownPath else {
+            return String(localized: "Project names are hidden in Discreet Mode", comment: "Help of a project's number in discreet mode")
+        }
         return path
     }
 }

@@ -40,7 +40,7 @@ Une réponse qui n'est pas du JSON (une page d'erreur) ou qui pèse plus de 64 M
 
 ### Corrections à la main
 
-Une correction donne le prix d'un modèle **pour tous les jours** et passe avant tout le reste, ses ids datés compris (une correction de `claude-haiku-4-5` vaut pour `claude-haiku-4-5-20251001`) ; nos règles (mode rapide, région, recherches web) s'appliquent encore par-dessus. Retirer la correction rend le prix de la table. L'écran qui les fait vient avec la page des prix.
+Une correction donne le prix d'un modèle **pour tous les jours** et passe avant tout le reste, ses ids datés compris (une correction de `claude-haiku-4-5` vaut pour `claude-haiku-4-5-20251001`) ; nos règles (mode rapide, région, recherches web) s'appliquent encore par-dessus. Retirer la correction rend le prix de la table. Elles se font dans Réglages > Prix (« Corriger le prix… », « Revenir au prix d'origine ») et vivent dans `Prices/corrections.json` à côté de la base. Une correction donne les quatre prix (entrée, écriture du cache 5 minutes et 1 heure, lecture du cache, sortie) ; le tarif des longs prompts, quand le modèle en a un, reste celui de la table.
 
 ### Prix vérifiés à la source (lus le 2026-12-27)
 
@@ -131,6 +131,26 @@ En dollars par million de tokens. Claude : https://platform.claude.com/docs/en/a
 - Une seule ouverture ou réparation à la fois : les pages qui demandent des totaux pendant ce temps attendent qu'elle soit finie, puis lisent la nouvelle base. Après une réparation, la copie remise en place est complétée tout de suite et les pages se mettent à jour.
 - Une copie coupée par un arrêt brutal (`.partial`) est effacée à la copie suivante ou au lancement suivant, dès qu'elle a plus d'une minute.
 - Un bandeau, au-dessus de chaque page, dit ce qui s'est passé et le jour de la copie, jusqu'à ce qu'on clique sur OK.
+
+## Réglages > Données (P-026)
+
+- **Sauvegarder maintenant** refait la copie du jour avec ce que la base contient à l'instant, sous les mêmes règles (contrôlée, la règle des 90 % comprise).
+- **Restaurer** remet une sauvegarde à la place de la base. La base du moment est d'abord copiée dans `Backups/` (`TokenMeter-before-restore-<date>-<heure>.sqlite`, « Avant une restauration » suivi de la date et l'heure ; les trois dernières sont gardées, plus celle qui a le plus de réponses : essayer plusieurs sauvegardes de suite ne fait donc jamais perdre la base de départ) : la restaurer défait la restauration. Si cette copie ne peut pas se faire (disque plein, base d'un format plus récent…) alors que la base contient quelque chose, la restauration s'arrête et rien ne change. Seule une base illisible ou vide est mise de côté (`.damaged`), comme pour une réparation ; dans ce cas la copie du jour n'est pas refaite, elle peut être le dernier bon état de cette base. Le remplacement passe par le fichier `.restoring` : coupé en plein milieu, il se termine au lancement suivant. Puis les journaux sont relus depuis le jour restauré, et la copie du jour est refaite avec la base restaurée (sinon la règle des 90 % bloquerait les copies suivantes). Une sauvegarde illisible ou d'un format inconnu est refusée et la base ne change pas.
+- **Tout effacer** efface la base et ses fichiers (`-wal`, `-shm`, `.damaged`, `.format1`, `.restoring`, `.repair-notice`), ses sauvegardes et les prix gardés dans `Prices/` (table téléchargée et corrections). Rien d'autre : jamais un journal d'agent, jamais la base de Compteur ni un autre fichier du dossier. Les réglages restent (agents coupés, dossiers choisis, accent, mode discret). Avant, la confirmation dit combien de jours seront perdus pour de bon : les jours qui ont au moins une réponse qu'aucun journal présent sur le Mac ne redonne (journaux effacés par l'agent, ou réponses importées de Compteur). Annuler est le bouton par défaut (Retour), le bouton qui efface n'a pas de touche. Un marqueur `<base>.erasing` est écrit d'abord ; il n'est retiré que quand tous les fichiers ont disparu. Un arrêt au milieu, ou un fichier qui n'a pas pu être effacé, laisse le marqueur : le lancement suivant finit l'effacement avant d'écrire quoi que ce soit (et referme une lecture de l'ancienne base ouverte entre-temps), puis relit les journaux comme un premier lancement. Si Restaurer ou Tout effacer échoue, le moteur repart quand même avec ce qui est en place.
+- **Importer l'historique de Compteur** n'apparaît que si une base de Compteur existe à son emplacement habituel. L'onglet dit le dernier import fait.
+- **La garde** : un test, l'auto-test ou une série de captures ne peut ouvrir, sauvegarder, restaurer, effacer ni importer une base hors d'un dossier temporaire (`/tmp`, `/private/tmp`, le dossier temporaire du système). La vraie base n'est jamais touchée par un essai.
+
+## Réglages > Agents (P-026)
+
+- Chaque agent se coupe ou se remet (son historique reste). « Changer de dossier… » donne un dossier choisi qui **remplace** les dossiers trouvés pour cet agent (pas en plus) ; pour Claude Code, le dossier `projects` à l'intérieur est pris s'il existe (on peut choisir `~/.claude` ou `~/.claude/projects`), pour Codex `sessions` et `archived_sessions`. « Revenir aux dossiers d'origine » rend les dossiers trouvés. Changer de dossier ne compte rien deux fois (même clé de réponse) et ne perd rien (l'historique reste, même si le nouveau dossier est vide). Le choix est gardé dans les préférences (`agents.folder.<agent>`).
+- Sans aucun journal pour aucun agent (un dossier choisi vide, par exemple), le moteur le dit et ne surveille pas le dossier : remettre un dossier avec des journaux, ou relancer l'app, les fait lire.
+
+## Mode discret (P-027)
+
+- Menu Présentation > Mode discret (⇧⌘D), ou le signe « Mode discret » en bas de la barre latérale pour l'enlever. Gardé d'un lancement à l'autre.
+- Chaque projet devient « Projet n », n suivant l'ordre de première utilisation (puis le chemin) : le plus ancien est le 1. Un numéro ne change pas tant que le mode reste allumé, quelle que soit la période, le tri ou la page, et d'un lancement à l'autre (les numéros sont gardés dans les préférences, `discreet.numbers`, sous une empreinte SHA-256 du chemin et jamais sous le chemin : « Tout effacer » ne touche pas aux préférences, et un chemin donne le nom du projet) ; un projet apparu ensuite prend le numéro suivant. Éteindre le mode oublie les numéros ; le rallumer renumérote depuis le début.
+- En mode discret, le panneau « Changer de dossier… » s'ouvre sur le dossier personnel : le dossier d'un agent montrerait le chemin de chaque projet.
+- Aucun nom ni chemin de projet ne reste visible : pages, détail d'un projet et d'un jour, Mes habitudes, bulles d'aide, textes lus par VoiceOver, titres de fenêtre, onglet Agents (les dossiers lus y sont cachés). Le parent d'un nom partagé (« Clients ») disparaît aussi.
 
 ## Import de Compteur (P-016)
 

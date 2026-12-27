@@ -170,7 +170,7 @@ struct ProjectDetailView: View {
         VStack(alignment: .leading, spacing: Space.sm) {
             ProjectName(project: project)
                 .font(TextStyle.section)
-            if let path = project.path {
+            if let path = project.shownPath {
                 Text(path)
                     .font(.callout)
                     .foregroundStyle(.secondary)

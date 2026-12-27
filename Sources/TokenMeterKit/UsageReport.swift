@@ -129,13 +129,23 @@ public struct ProjectUsage: Sendable, Equatable, Identifiable {
     /// The project's first and last response, all periods together.
     public var firstUsed: Date?
     public var lastUsed: Date?
+    /// Mode discret (P-027): the number that replaces the name, nil when the
+    /// mode is off. The name is then « Projet 3 », and no path is shown.
+    public var number: Int? = nil
+
+    /// The path the page may show: none in discreet mode (it names the project and the account).
+    public var shownPath: String? { number == nil ? path : nil }
 
     // Sort keys for the table's columns.
     public var cost: Double { totals.cost }
     public var tokenTotal: Int { totals.tokens.total }
     public var responses: Int { totals.responses }
     public var lastUsedSort: Date { lastUsed ?? .distantPast }
-    public var sortName: String { name.lowercased() + "\u{0}" + (parent ?? "") }
+    /// By name; in discreet mode by number (« Projet 2 » before « Projet 10 »).
+    public var sortName: String {
+        if let number { return String(format: "%09d", number) }
+        return name.lowercased() + "\u{0}" + (parent ?? "")
+    }
 }
 
 /// One line of the Modèles page (S-014), or of a project's split by model (S-013).
@@ -223,9 +233,13 @@ public struct UsageReport: Sendable {
     private let weekStarts: [DayKey: DayKey]
     /// The words of the report (« Projet inconnu ») and the first day of the week.
     public let lang: Lang
+    /// Mode discret (P-027): every project is named by its number. nil: names shown.
+    public let numbers: ProjectNumbers?
 
-    public init(snapshot: UsageSnapshot, today: DayKey, home: String = NSHomeDirectory(), lang: Lang = .current) {
+    public init(snapshot: UsageSnapshot, today: DayKey, home: String = NSHomeDirectory(), lang: Lang = .current,
+                numbers: ProjectNumbers? = nil) {
         self.snapshot = snapshot
+        self.numbers = numbers
         self.today = today
         self.home = home
         self.lang = lang
@@ -327,8 +341,17 @@ public struct UsageReport: Sendable {
         }
         return totals.map { key, sums in
             let path = paths[key] ?? nil
-            let name = path.map(Self.name(of:)) ?? lang.text("Unknown project", comment: "Responses whose project folder is not known")
             let span = projectSpans[key]
+            if let numbers, let path {
+                // Discreet: a number, never the name, the parent or the path. A
+                // project the numbers do not know yet still hides its name.
+                let number = numbers.number(of: path) ?? 0
+                return ProjectUsage(
+                    path: path, name: lang.text("Project \(number)", comment: "Discreet mode: a project's name replaced by its number"),
+                    parent: nil, totals: sums, sessions: sessions[key] ?? 0,
+                    firstUsed: span?.first, lastUsed: span?.last, number: number)
+            }
+            let name = path.map(Self.name(of:)) ?? lang.text("Unknown project", comment: "Responses whose project folder is not known")
             return ProjectUsage(
                 path: path, name: name,
                 parent: path.flatMap { sharedNames.contains(Self.nameKey(of: $0)) ? parentText(of: $0) : nil },

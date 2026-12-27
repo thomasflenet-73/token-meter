@@ -19,7 +19,7 @@ enum SelfTest {
     /// The window comes back during the run (S-025) and asks again: one run only.
     private static var started = false
 
-    static func runIfRequested(model: AppModel) {
+    static func runIfRequested(model: AppModel, openSettings: OpenSettingsAction) {
         guard requested, !started else { return }
         started = true
         // Print each line at once, so a crash keeps the lines before it.
@@ -34,6 +34,13 @@ enum SelfTest {
             check("the test store is in /tmp", Store.url.path.hasPrefix("/tmp") || Store.url.path.hasPrefix("/private/tmp"))
             check("the logs are a copy of the fake logs in /tmp", Store.logsFolder.path.hasPrefix("/tmp") || Store.logsFolder.path.hasPrefix("/private/tmp"))
             languageChecks()
+            if !CommandLine.arguments.contains("--second-launch") {
+                // A run stopped before its end leaves its choices: start from none.
+                Preferences.defaults.removeObject(forKey: AppModel.discreetKey)
+                Preferences.defaults.removeObject(forKey: UsageModel.numbersKey)
+                if model.discreet { model.discreet = false }
+                for id in [AgentID.claudeCode, .codex] where Store.chosenFolder(id) != nil { Store.setChosenFolder(id, nil) }
+            }
 
             // tools/selftest-window.sh: only the window checks of ticket 03b, many rounds.
             if let rounds = ProcessInfo.processInfo.environment["APP_SELFTEST_WINDOW_ONLY"].flatMap(Int.init) {
@@ -42,6 +49,8 @@ enum SelfTest {
             } else if CommandLine.arguments.contains("--second-launch") {
                 await secondLaunchChecks(model.activity)
                 rememberedChoicesChecks(model)
+                await discreetSecondLaunchChecks(model, openSettings: openSettings)
+                await settingsLanguageChecks(model, openSettings: openSettings)
                 await projectDetailWindowChecks(model, rounds: 1)
             } else {
                 await engineChecks(model.activity, usage: model.usage)
@@ -51,7 +60,14 @@ enum SelfTest {
                 await historyChecks()
                 await codexChecks()
                 await priceChecks(model)
-                // Choices the second launch must find again (S-010, S-015).
+                // Ticket 07: Réglages and the discreet mode.
+                await guardChecks()
+                await dataChecks()
+                await folderChecks(model)
+                await correctionChecks(model)
+                await settingsLanguageChecks(model, openSettings: openSettings)
+                await discreetChecks(model, openSettings: openSettings)
+                // Choices the second launch must find again (S-010, S-015, P-027: the mode stays on).
                 model.sidebar = .modeles
                 model.usage.period = .months12
                 if Features.widgetAndLogin {
@@ -117,21 +133,23 @@ enum SelfTest {
         }
     }
 
-    private static func sums(_ usage: [DayKey: DayUsage]) -> (responses: Int, unknown: Int, tokens: Int, cost: Double) {
+    static func sums(_ usage: [DayKey: DayUsage]) -> (responses: Int, unknown: Int, tokens: Int, cost: Double) {
         usage.values.reduce((0, 0, 0, 0.0)) { ($0.0 + $1.responses, $0.1 + $1.unknownPriceResponses, $0.2 + $1.tokens, $0.3 + $1.cost) }
     }
 
     /// P-011: Claude Code is one agent among others, every response is its,
     /// and cutting it empties the totals without losing anything.
     private static func agentChecks(_ engine: LogEngine, activity: ActivityModel) async {
-        guard let ref = Reference.load(), let agents = try? await engine.agents(), let claude = agents.first else {
+        guard let ref = Reference.load(), let agents = try? await engine.agents(), let claude = agents.first(where: { $0.info.id == .claudeCode }) else {
             check("P-011 the engine lists its agents", false)
             return
         }
         // The checks before added an answer: compare with what the map shows now.
         let shown = sums(activity.usage).responses
-        check("P-011 Claude Code is the agent read, with every response",
-              agents.count == 1 && claude.info.id == .claudeCode && claude.enabled && claude.responses == shown && shown >= ref.responses,
+        let codex = agents.first { $0.info.id == .codex }
+        check("P-011 Claude Code is the agent read, with every response; Codex is listed, its test folder empty",
+              claude.info.id == .claudeCode && claude.enabled && claude.responses == shown && shown >= ref.responses
+              && codex?.responses == 0 && agents.count == 2,
               "\(agents.map(\.info.id)) \(claude.responses) vs \(shown)")
         check("P-011 its precision is Exact and its two broken lines with tokens are counted apart",
               claude.info.precision == .exact && claude.unrecognizedLines == 2, "\(claude.unrecognizedLines)")
@@ -338,7 +356,8 @@ enum SelfTest {
         check("P-010 the app holds no login agent", !FileManager.default.fileExists(atPath: Background.agentPlistURL.path))
         check("P-010 the app holds no widget", !FileManager.default.fileExists(
             atPath: Bundle.main.bundleURL.appending(path: "Contents/PlugIns").path))
-        check("P-010 Réglages shows no Général tab", !SettingsTab.shown.contains(.general))
+        check("P-010 Réglages shows the Général tab with the price update only (the login switch waits for ticket 13)",
+              SettingsTab.shown.first == .general)
         check("P-010 closing the last window quits", AppDelegate().applicationShouldTerminateAfterLastWindowClosed(NSApp))
     }
 
@@ -944,7 +963,9 @@ enum SelfTest {
     /// network), every model of the journals has a confirmed price, and an
     /// abnormal table is refused.
     private static func priceChecks(_ model: AppModel) async {
-        check("P-014 test runs keep no price updater: they never go on the network", model.prices == nil)
+        let offline = await model.refreshPrices()
+        check("P-014 test runs' price updater never goes on the network: a refresh fails at once",
+              model.pricesOffline && offline == .failed, "\(String(describing: offline))")
         let table = model.engine.priceTable
         check("P-014 the prices in use are the bundled table", table.source == "bundled",
               "\(table.source) \(table.date)")
@@ -953,7 +974,7 @@ enum SelfTest {
         let unconfirmed = models.filter { table.point(for: $0)?.checked == nil }
         check("P-014 Claude 4 to 5.6 and the GPT of Codex have a price confirmed on the publisher's page", unconfirmed.isEmpty,
               unconfirmed.joined(separator: ", "))
-        let folder = URL(fileURLWithPath: Store.url.path + "-prices", isDirectory: true)
+        let folder = URL(fileURLWithPath: Store.url.path + "-prices-check", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let updater = PriceUpdater(folder: folder, fetch: { _ in Data("{}".utf8) }, isEnabled: { true })
         let result = await updater.refresh()
@@ -963,7 +984,7 @@ enum SelfTest {
         check("P-014 an empty table is refused and the bundled one stays", refused && kept.models == PriceTable.standard.models, "\(result)")
     }
 
-    private static func check(_ name: String, _ ok: Bool, _ detail: String = "") {
+    static func check(_ name: String, _ ok: Bool, _ detail: String = "") {
         count += 1
         if !ok { failures += 1 }
         print(ok ? "PASS \(name)" : "FAIL \(name)\(detail.isEmpty ? "" : ": \(detail)")")

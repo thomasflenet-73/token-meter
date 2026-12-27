@@ -41,7 +41,7 @@ SCRATCH = os.path.join(DEV, "strings-build" + (f"-{LOT}" if LOT else ""))
 STRINGSDATA = os.path.join(DEV, "strings" + (f"-{LOT}" if LOT else ""))
 LANGS = ["en", "fr"]
 # Files whose literals are never shown in the app: printed test output, SQL.
-NEVER_SHOWN = {"SelfTest.swift", "Snapshot.swift", "Database.swift", "Backups.swift"}
+NEVER_SHOWN = {"SelfTest.swift", "SelfTest+Settings.swift", "Snapshot.swift", "Database.swift", "Backups.swift"}
 
 PLACEHOLDER = re.compile(r"%(?:(\d+)\$)?(?:#@\w+@|lld|ld|d|@|f|\.\d+f|u|llu)")
 DASHES = re.compile(r"[\u2014\u2013]|\s-\s")
@@ -360,6 +360,9 @@ def shown(directory):
         for text in sorted(fr_texts & en_texts):
             # Read back from the pictures: a few letters alone are marks of a chart read as text.
             if len(re.findall(r"[A-Za-zÀ-ÿ]", text)) < 4:
+                continue
+            # A whole path (Réglages > Agents shows the folders read) is data, never words.
+            if re.fullmatch(r"~?/\S.*", text) and " " not in text.split("/")[0]:
                 continue
             words = set(re.findall(r"[A-Za-zÀ-ÿ]{2,}", text))
             # A path cut in its middle ("/User...lients") leaves pieces of data words.

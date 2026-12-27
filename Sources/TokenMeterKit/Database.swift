@@ -1118,4 +1118,49 @@ extension Database {
         bind(s, 1, source)
         return sqlite3_step(s) == SQLITE_ROW && sqlite3_column_int(s, 0) != 0
     }
+
+    /// Every import recorded, the newest first (Réglages > Données).
+    func imports() throws -> [ImportRecord] {
+        let s = try statement("SELECT source, at, read, added FROM imports ORDER BY at DESC")
+        defer { sqlite3_reset(s) }
+        var out: [ImportRecord] = []
+        while sqlite3_step(s) == SQLITE_ROW {
+            out.append(ImportRecord(source: text(s, 0) ?? "", at: Date(timeIntervalSince1970: sqlite3_column_double(s, 1)),
+                                    read: Int(sqlite3_column_int64(s, 2)), added: Int(sqlite3_column_int64(s, 3))))
+        }
+        return out
+    }
+
+    /// For « Tout effacer » (ticket 07): every response with the journals it
+    /// was read from (none for an import). The engine decides which of
+    /// those journals are still on disk.
+    func responseSources() throws -> [(slot: Int, journals: [Int64])] {
+        let s = try statement("""
+        SELECT r.slot, (SELECT group_concat(l.journal_id) FROM lines l WHERE l.response_id = r.id) FROM responses r
+        """)
+        defer { sqlite3_reset(s) }
+        var out: [(slot: Int, journals: [Int64])] = []
+        while sqlite3_step(s) == SQLITE_ROW {
+            let ids = (text(s, 1) ?? "").split(separator: ",").compactMap { Int64($0) }
+            out.append((Int(sqlite3_column_int64(s, 0)), ids))
+        }
+        return out
+    }
+
+    /// Every journal that the last pass saw on disk: id and path.
+    func presentJournals() throws -> [(id: Int64, path: String)] {
+        let s = try statement("SELECT id, path FROM journals WHERE absent = 0")
+        defer { sqlite3_reset(s) }
+        var out: [(id: Int64, path: String)] = []
+        while sqlite3_step(s) == SQLITE_ROW { out.append((sqlite3_column_int64(s, 0), text(s, 1) ?? "")) }
+        return out
+    }
+}
+
+/// One import of another app's history, as the database recorded it.
+public struct ImportRecord: Sendable, Equatable {
+    public var source: String
+    public var at: Date
+    public var read: Int
+    public var added: Int
 }

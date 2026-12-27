@@ -32,6 +32,34 @@
         }
       }
     },
+    "%@ input, %@ output, per million tokens" : {
+      "comment" : "A model's price: input and output, in dollars per million tokens",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ input, %2$@ output, per million tokens"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ en entrée, %2$@ en sortie, par million de tokens"
+          }
+        }
+      }
+    },
+    "%@ is in place." : {
+      "comment" : "After a restore; the hole is a backup's name",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est en place."
+          }
+        }
+      }
+    },
     "%@ on %@" : {
       "localizations" : {
         "fr" : {
@@ -108,6 +136,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ tokens"
+          }
+        }
+      }
+    },
+    "%@, checked on the publishers’ pages" : {
+      "comment" : "Settings > Prices: the table shipped with the app",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, vérifiée sur les pages des éditeurs"
+          }
+        }
+      }
+    },
+    "%@, damaged" : {
+      "comment" : "A backup that cannot be used",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, abîmée"
+          }
+        }
+      }
+    },
+    "%@, from LiteLLM" : {
+      "comment" : "Settings > Prices: the table's date and source",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, de LiteLLM"
+          }
+        }
+      }
+    },
+    "%@, from models.dev" : {
+      "comment" : "Settings > Prices: the table's date and source",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, de models.dev"
           }
         }
       }
@@ -398,6 +470,47 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld jours"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld days will be lost for good: the agents have already deleted their logs." : {
+      "comment" : "Confirmation of Erase All Data",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day will be lost for good: the agents have already deleted its logs."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days will be lost for good: the agents have already deleted their logs."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jour sera perdu pour de bon : les agents ont déjà effacé ses journaux."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jours seront perdus pour de bon : les agents ont déjà effacé leurs journaux."
                 }
               }
             }
@@ -867,6 +980,28 @@
         }
       }
     },
+    "Add the days Compteur kept and the logs no longer have" : {
+      "comment" : "Help",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter les jours que Compteur a gardés et que les journaux n'ont plus"
+          }
+        }
+      }
+    },
+    "Agents" : {
+      "comment" : "Settings tab",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agents"
+          }
+        }
+      }
+    },
     "All" : {
       "localizations" : {
         "fr" : {
@@ -950,6 +1085,69 @@
         }
       }
     },
+    "Back Up Now" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegarder maintenant"
+          }
+        }
+      }
+    },
+    "Backup" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegarde"
+          }
+        }
+      }
+    },
+    "Backup made." : {
+      "comment" : "After Back Up Now",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegarde faite."
+          }
+        }
+      }
+    },
+    "Backups" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegardes"
+          }
+        }
+      }
+    },
+    "Before a restore, %@" : {
+      "comment" : "A backup made just before a restore",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avant une restauration, %@"
+          }
+        }
+      }
+    },
+    "Before format %lld" : {
+      "comment" : "A backup made before the database changed format",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avant le format %lld"
+          }
+        }
+      }
+    },
     "Blue" : {
       "comment" : "Accent color",
       "localizations" : {
@@ -1010,7 +1208,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cache lu"
+            "value" : "Lecture du cache"
           }
         }
       }
@@ -1025,12 +1223,75 @@
         }
       }
     },
+    "Cache Write, 1 Hour" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écriture du cache, 1 heure"
+          }
+        }
+      }
+    },
+    "Cache Write, 5 Minutes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écriture du cache, 5 minutes"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "comment" : "Button",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler"
+          }
+        }
+      }
+    },
+    "Choose" : {
+      "comment" : "Button of the folder panel",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir"
+          }
+        }
+      }
+    },
+    "Choose Folder…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer de dossier…"
+          }
+        }
+      }
+    },
     "Choose a project in the list." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisissez un projet dans la liste."
+          }
+        }
+      }
+    },
+    "Choose the folder of %@’s logs." : {
+      "comment" : "The hole is an agent's name",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez le dossier des journaux de %@."
           }
         }
       }
@@ -1051,6 +1312,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisir ce que comptent la carte de chaleur et les habitudes"
+          }
+        }
+      }
+    },
+    "Chosen Folder" : {
+      "comment" : "Settings > Agents: the folder the person chose",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossier choisi"
           }
         }
       }
@@ -1104,6 +1376,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fermer le détail du projet (Échap)"
+          }
+        }
+      }
+    },
+    "Compteur" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compteur"
+          }
+        }
+      }
+    },
+    "Compteur’s database is only read. A response already counted is never counted twice." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La base de Compteur est seulement lue. Une réponse déjà comptée ne l'est jamais deux fois."
           }
         }
       }
@@ -1220,6 +1512,27 @@
         }
       }
     },
+    "Data" : {
+      "comment" : "Settings tab",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Données"
+          }
+        }
+      }
+    },
+    "Database" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Base"
+          }
+        }
+      }
+    },
     "Day" : {
       "localizations" : {
         "fr" : {
@@ -1250,6 +1563,26 @@
         }
       }
     },
+    "Discreet Mode" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode discret"
+          }
+        }
+      }
+    },
+    "Discreet Mode is on" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mode discret est actif"
+          }
+        }
+      }
+    },
     "Dollars" : {
       "comment" : "Measure of the heatmap",
       "localizations" : {
@@ -1261,6 +1594,121 @@
         }
       }
     },
+    "Dollars per million tokens. The price of long prompts, if the model has one, stays the table’s." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En dollars par million de tokens. Le prix des longs prompts, si le modèle en a un, reste celui de la table."
+          }
+        }
+      }
+    },
+    "Download the price table of models.dev now" : {
+      "comment" : "Help",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télécharger maintenant la table des prix de models.dev"
+          }
+        }
+      }
+    },
+    "Edit…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier…"
+          }
+        }
+      }
+    },
+    "Erase All Data" : {
+      "comment" : "Button of the erase confirmation",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout effacer"
+          }
+        }
+      }
+    },
+    "Erase All Data…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout effacer…"
+          }
+        }
+      }
+    },
+    "Erase All of Token Meter’s Data?" : {
+      "comment" : "Confirmation of Erase All Data",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer toutes les données de Token Meter ?"
+          }
+        }
+      }
+    },
+    "Erase the database, its backups and the prices set by hand" : {
+      "comment" : "Help",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer la base, ses sauvegardes et les prix corrigés"
+          }
+        }
+      }
+    },
+    "Erases what Token Meter keeps, then reads the logs left on this Mac again. The agents’ logs are never touched." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Efface ce que garde Token Meter, puis relit les journaux qui restent sur ce Mac. Les journaux des agents ne sont jamais touchés."
+          }
+        }
+      }
+    },
+    "Every model of this Mac has a price." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque modèle de ce Mac a un prix."
+          }
+        }
+      }
+    },
+    "Every response is counted at the price of its own day. A price set by hand comes before the table, for every day." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque réponse compte au prix de son jour. Un prix corrigé passe avant la table, pour tous les jours."
+          }
+        }
+      }
+    },
+    "Everything was erased. Token Meter is reading the logs of this Mac." : {
+      "comment" : "After Erase All Data",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout a été effacé. Token Meter relit les journaux de ce Mac."
+          }
+        }
+      }
+    },
     "First used on %@" : {
       "comment" : "The hole is a long date",
       "localizations" : {
@@ -1268,6 +1716,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Première utilisation le %@"
+          }
+        }
+      }
+    },
+    "Folders Found" : {
+      "comment" : "Settings > Agents: the folders found on the Mac",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossiers trouvés"
           }
         }
       }
@@ -1314,12 +1773,73 @@
         }
       }
     },
+    "Hidden in Discreet Mode" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cachés en mode discret"
+          }
+        }
+      }
+    },
     "Hide Repair Notice" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Masquer l’avis de réparation"
+          }
+        }
+      }
+    },
+    "Import Compteur History" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer l'historique de Compteur"
+          }
+        }
+      }
+    },
+    "Imported on %@: %lld responses added." : {
+      "comment" : "Settings > Data: the last import of Compteur",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Imported on %1$@: %2$lld response added."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Imported on %1$@: %2$lld responses added."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Importé le %1$@ : %2$lld réponse ajoutée."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Importé le %1$@ : %2$lld réponses ajoutées."
+                }
+              }
+            }
           }
         }
       }
@@ -1400,6 +1920,16 @@
         }
       }
     },
+    "Last Update" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernière mise à jour"
+          }
+        }
+      }
+    },
     "Last Used" : {
       "localizations" : {
         "fr" : {
@@ -1431,6 +1961,16 @@
         }
       }
     },
+    "Location" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emplacement"
+          }
+        }
+      }
+    },
     "Longest Streak" : {
       "comment" : "Tile above the heatmap",
       "localizations" : {
@@ -1448,6 +1988,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Plus longue série : %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Make today’s backup again with the figures of now" : {
+      "comment" : "Help",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refaire la sauvegarde du jour avec les chiffres du moment"
           }
         }
       }
@@ -1490,6 +2041,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modèles"
+          }
+        }
+      }
+    },
+    "Models Without a Price" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèles sans prix"
           }
         }
       }
@@ -1598,6 +2159,27 @@
         }
       }
     },
+    "No backup yet: Token Meter makes one each day." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore de sauvegarde : Token Meter en fait une chaque jour."
+          }
+        }
+      }
+    },
+    "No copy: the database holds far fewer responses than the last backup, which is kept." : {
+      "comment" : "After Back Up Now",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de copie : la base a bien moins de réponses que la dernière sauvegarde, qui est gardée."
+          }
+        }
+      }
+    },
     "No known cost" : {
       "localizations" : {
         "fr" : {
@@ -1698,6 +2280,16 @@
         }
       }
     },
+    "No price set by hand." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun prix corrigé."
+          }
+        }
+      }
+    },
     "No responses" : {
       "localizations" : {
         "fr" : {
@@ -1789,12 +2381,128 @@
         }
       }
     },
+    "None on This Mac" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun sur ce Mac"
+          }
+        }
+      }
+    },
+    "Nothing will be lost for good: every response is still in the agents’ logs." : {
+      "comment" : "Confirmation of Erase All Data",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien ne sera perdu pour de bon : chaque réponse est encore dans les journaux des agents."
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
+          }
+        }
+      }
+    },
+    "On %@, the table of %@ was refused: a price of %@ changed more than tenfold. The prices before stay." : {
+      "comment" : "Settings > Prices",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "On %1$@, the table of %2$@ was refused: a price of %3$@ changed more than tenfold. The prices before stay."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le %1$@, la table de %2$@ a été refusée : un prix de %3$@ changeait de plus de dix fois. Les prix d'avant restent."
+          }
+        }
+      }
+    },
+    "On %@, the table of %@ was refused: a price of %@ was not valid. The prices before stay." : {
+      "comment" : "Settings > Prices",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "On %1$@, the table of %2$@ was refused: a price of %3$@ was not valid. The prices before stay."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le %1$@, la table de %2$@ a été refusée : un prix de %3$@ n'était pas valable. Les prix d'avant restent."
+          }
+        }
+      }
+    },
+    "On %@, the table of %@ was refused: it could not be read. The prices before stay." : {
+      "comment" : "Settings > Prices",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "On %1$@, the table of %2$@ was refused: it could not be read. The prices before stay."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le %1$@, la table de %2$@ a été refusée : elle était illisible. Les prix d'avant restent."
+          }
+        }
+      }
+    },
+    "On %@, the table of %@ was refused: it had %lld models instead of %lld. The prices before stay." : {
+      "comment" : "Settings > Prices",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "On %1$@, the table of %2$@ was refused: it had %3$lld models instead of %4$lld. The prices before stay."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le %1$@, la table de %2$@ a été refusée : elle avait %3$lld modèles au lieu de %4$lld. Les prix d'avant restent."
+          }
+        }
+      }
+    },
+    "On %@, the table of %@ was refused: it had no price for %@. The prices before stay." : {
+      "comment" : "Settings > Prices; the last hole is a company",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "On %1$@, the table of %2$@ was refused: it had no price for %3$@. The prices before stay."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le %1$@, la table de %2$@ a été refusée : elle n'avait aucun prix pour %3$@. Les prix d'avant restent."
+          }
+        }
+      }
+    },
+    "Once a day, Token Meter downloads the public price table of models.dev (or LiteLLM if it fails). Nothing about you or your usage is sent." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois par jour, Token Meter télécharge la table publique des prix de models.dev (ou de LiteLLM en cas d'échec). Rien sur vous ni sur votre usage n'est envoyé."
           }
         }
       }
@@ -1901,12 +2609,74 @@
         }
       }
     },
+    "Price Table" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Table des prix"
+          }
+        }
+      }
+    },
+    "Prices" : {
+      "comment" : "Settings tab",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prix"
+          }
+        }
+      }
+    },
+    "Prices Set by Hand" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prix corrigés"
+          }
+        }
+      }
+    },
     "Project" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Projet"
+          }
+        }
+      }
+    },
+    "Project %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projet %lld"
+          }
+        }
+      }
+    },
+    "Project names are hidden in Discreet Mode" : {
+      "comment" : "Help of a project's number in discreet mode",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les noms de projets sont cachés en mode discret"
+          }
+        }
+      }
+    },
+    "Project names are replaced by numbers. Click, or press Shift-Command-D, to show them again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les noms de projets sont remplacés par des numéros. Cliquez, ou appuyez sur Maj-Commande-D, pour les revoir."
           }
         }
       }
@@ -1929,6 +2699,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Violet"
+          }
+        }
+      }
+    },
+    "Put the chosen backup in place of the database" : {
+      "comment" : "Help",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remettre la sauvegarde choisie à la place de la base"
+          }
+        }
+      }
+    },
+    "Read this agent in another folder, instead of the folders found on this Mac" : {
+      "comment" : "Help",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire cet agent dans un autre dossier, à la place des dossiers trouvés sur ce Mac"
+          }
+        }
+      }
+    },
+    "Read this agent in the folders found on this Mac again" : {
+      "comment" : "Help",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire de nouveau cet agent dans les dossiers trouvés sur ce Mac"
           }
         }
       }
@@ -2004,6 +2807,16 @@
         }
       }
     },
+    "Reading the logs of the new folder…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture des journaux du nouveau dossier…"
+          }
+        }
+      }
+    },
     "Red" : {
       "comment" : "Accent color",
       "localizations" : {
@@ -2046,12 +2859,95 @@
         }
       }
     },
+    "Restore" : {
+      "comment" : "Button of the restore confirmation",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurer"
+          }
+        }
+      }
+    },
+    "Restore the backup “%@”?" : {
+      "comment" : "Confirmation of a restore",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurer la sauvegarde « %@ » ?"
+          }
+        }
+      }
+    },
+    "Restore…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurer…"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer"
+          }
+        }
+      }
+    },
     "Sessions" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sessions"
+          }
+        }
+      }
+    },
+    "Set Price" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corriger le prix"
+          }
+        }
+      }
+    },
+    "Set Price…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corriger le prix…"
+          }
+        }
+      }
+    },
+    "Set a Price…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corriger un prix…"
+          }
+        }
+      }
+    },
+    "Set the price of a model by hand" : {
+      "comment" : "Help",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corriger à la main le prix d'un modèle"
           }
         }
       }
@@ -2072,6 +2968,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Afficher le détail du jour"
+          }
+        }
+      }
+    },
+    "Show in Finder" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher dans le Finder"
+          }
+        }
+      }
+    },
+    "Show the database’s folder in the Finder" : {
+      "comment" : "Help",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher le dossier de la base dans le Finder"
+          }
+        }
+      }
+    },
+    "Shows the project names again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche de nouveau les noms de projets"
+          }
+        }
+      }
+    },
+    "Size" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taille"
           }
         }
       }
@@ -2108,6 +3045,47 @@
         }
       }
     },
+    "The database, its %lld backups and the prices set by hand are erased, then Token Meter reads the logs left on this Mac again. The agents’ logs are never touched." : {
+      "comment" : "Confirmation of Erase All Data",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The database, its %lld backup and the prices set by hand are erased, then Token Meter reads the logs left on this Mac again. The agents’ logs are never touched."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The database, its %lld backups and the prices set by hand are erased, then Token Meter reads the logs left on this Mac again. The agents’ logs are never touched."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "La base, sa sauvegarde (%lld) et les prix corrigés sont effacés, puis Token Meter relit les journaux qui restent sur ce Mac. Les journaux des agents ne sont jamais touchés."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "La base, ses %lld sauvegardes et les prix corrigés sont effacés, puis Token Meter relit les journaux qui restent sur ce Mac. Les journaux des agents ne sont jamais touchés."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "The heatmap keeps Claude orange, whatever the accent color." : {
       "localizations" : {
         "fr" : {
@@ -2128,12 +3106,66 @@
         }
       }
     },
+    "The prices are up to date." : {
+      "comment" : "After Update Now",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les prix sont à jour."
+          }
+        }
+      }
+    },
+    "The table received was refused: the prices before stay." : {
+      "comment" : "After Update Now",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La table reçue a été refusée : les prix d'avant restent."
+          }
+        }
+      }
+    },
+    "The update of the prices is off in General" : {
+      "comment" : "Help of a disabled button",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La mise à jour des prix est coupée dans Général"
+          }
+        }
+      }
+    },
+    "The update of the prices is off in General." : {
+      "comment" : "After Update Now",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La mise à jour des prix est coupée dans Général."
+          }
+        }
+      }
+    },
     "The widget fills in as soon as Token Meter has read the logs. Open Token Meter once." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le widget se remplit dès que Token Meter a lu les journaux. Ouvrez Token Meter une fois."
+          }
+        }
+      }
+    },
+    "Their responses count in tokens, not in the cost, until they have a price." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leurs réponses comptent dans les tokens, pas dans le coût, tant qu'ils n'ont pas de prix."
           }
         }
       }
@@ -2164,6 +3196,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Token Meter"
+          }
+        }
+      }
+    },
+    "Token Meter first keeps a copy of the database as it is now, named “Before a restore” with the date and time: restoring it brings it back. Then it reads the logs again, so the days they still hold come back too." : {
+      "comment" : "Confirmation of a restore",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token Meter garde d'abord une copie de la base telle qu'elle est, nommée « Avant une restauration » avec la date et l'heure : la restaurer la fait revenir. Puis il relit les journaux, et les jours qu'ils contiennent encore reviennent aussi."
+          }
+        }
+      }
+    },
+    "Token Meter keeps a copy of the database each day, the last seven. Restoring keeps a copy of the database as it was, to undo it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token Meter garde une copie de la base chaque jour, les sept dernières. Restaurer garde une copie de la base d'avant, pour pouvoir revenir en arrière."
           }
         }
       }
@@ -2225,6 +3278,93 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tokens par heure, %@"
+          }
+        }
+      }
+    },
+    "Turn back on to read this agent again and count it in every total." : {
+      "comment" : "Help of a cut agent's switch",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remettre pour lire de nouveau cet agent et le compter dans tous les totaux."
+          }
+        }
+      }
+    },
+    "Turn off to stop reading this agent and leave it out of every total. Its history stays." : {
+      "comment" : "Help of an agent's switch",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couper pour ne plus lire cet agent et le retirer de tous les totaux. Son historique reste."
+          }
+        }
+      }
+    },
+    "Turned off: Token Meter no longer reads its logs and leaves it out of every total. Its history stays." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coupé : Token Meter ne lit plus ses journaux et le retire de tous les totaux. Son historique reste."
+          }
+        }
+      }
+    },
+    "Unable to erase everything. Quit Token Meter and open it again: it finishes the erase." : {
+      "comment" : "After a failed erase",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de tout effacer. Quittez Token Meter et rouvrez-le : il finira d'effacer."
+          }
+        }
+      }
+    },
+    "Unable to make the backup." : {
+      "comment" : "After Back Up Now",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de faire la sauvegarde."
+          }
+        }
+      }
+    },
+    "Unable to reach models.dev or LiteLLM. The prices before stay." : {
+      "comment" : "After Update Now",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de joindre models.dev ou LiteLLM. Les prix d'avant restent."
+          }
+        }
+      }
+    },
+    "Unable to read Compteur’s database. Nothing was added." : {
+      "comment" : "After a failed import",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire la base de Compteur. Rien n'a été ajouté."
+          }
+        }
+      }
+    },
+    "Unable to restore this backup. The database stays as it was." : {
+      "comment" : "After a failed restore",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de restaurer cette sauvegarde. La base reste comme elle était."
           }
         }
       }
@@ -2355,6 +3495,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "À jour le %@"
+          }
+        }
+      }
+    },
+    "Update Now" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour maintenant"
+          }
+        }
+      }
+    },
+    "Update Prices Every Day" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour les prix chaque jour"
+          }
+        }
+      }
+    },
+    "Updating…" : {
+      "comment" : "While the price table downloads",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour…"
+          }
+        }
+      }
+    },
+    "Use Original Folders" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenir aux dossiers d'origine"
+          }
+        }
+      }
+    },
+    "Use Original Price" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenir au prix d'origine"
           }
         }
       }

@@ -31,9 +31,12 @@ for locale in $locales; do
   rm -f $store $store-shm $store-wal
   # Its backups and repair files too: with a healthy backup, a missing store is restored, not new.
   rm -f $store.damaged*(N) $store.restoring $store.repair-notice /tmp/Backups/${store:t:r}-*(N)
+# Ticket 07: its prices, its empty Codex home, an erase cut in the middle, the data checks.
+rm -rf $store.erasing $store-prices $store-codex $store-data $store-empty-folder
   # Deleting it is not always enough: tools/skip-reopen.sh answers the alert if it shows.
   APP_LANGUAGE=${locale%%_*} APP_REGION=$locale APP_SNAPSHOT_PAGES=$only \
-    APP_STORE=$store APP_SEED=1 APP_SNAPSHOT=$shots/$locale $app "$@" &
+    APP_STORE=$store APP_SEED=1 APP_SNAPSHOT=$shots/$locale \
+    APP_COMPTEUR="$repo/Fixtures/compteur/Compteur.sqlite" $app "$@" &
   pid=$!
   "$repo/tools/skip-reopen.sh" $pid &
   ( sleep 1500 >/dev/null 2>&1; kill $pid 2>/dev/null && echo "stopped: no answer after 1500 s" ) &

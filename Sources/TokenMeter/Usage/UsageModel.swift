@@ -50,6 +50,39 @@ final class UsageModel {
         }
     }
 
+    /// Mode discret (P-027): project names replaced by numbers. The numbers
+    /// are given when the mode turns on and kept while it stays on, the next
+    /// launches included (`discreet.numbers`); turned off, they are forgotten.
+    private(set) var discreet = false
+    @ObservationIgnored private var numbers = ProjectNumbers()
+    static let numbersKey = "discreet.numbers"
+
+    /// Turns discreet mode on or off, and builds the pages again at once.
+    func setDiscreet(_ on: Bool) {
+        guard on != discreet else { return }
+        discreet = on
+        if on {
+            let kept = Preferences.defaults.dictionary(forKey: Self.numbersKey) as? [String: Int] ?? [:]
+            numbers = ProjectNumbers(numbers: kept)
+            extendNumbers(with: report.snapshot)
+        } else {
+            numbers = ProjectNumbers()
+            Preferences.defaults.removeObject(forKey: Self.numbersKey)
+        }
+        report = UsageReport(snapshot: report.snapshot, today: report.today, numbers: on ? numbers : nil)
+        rebuild()
+        if loaded { onLoaded?() }
+    }
+
+    /// Numbers for the projects that have none yet, kept for the next launch.
+    private func extendNumbers(with snapshot: UsageSnapshot) {
+        let before = numbers
+        numbers.extend(with: snapshot)
+        if numbers != before || Preferences.defaults.object(forKey: Self.numbersKey) == nil {
+            Preferences.defaults.set(numbers.numbers, forKey: Self.numbersKey)
+        }
+    }
+
     /// The project whose detail is open (S-013), by path.
     var selectedProject: ProjectUsage.ID?
     var projectOrder = [KeyPathComparator(\ProjectUsage.cost, order: .reverse)]
@@ -86,7 +119,8 @@ final class UsageModel {
         let last48h = (try? await engine.totals(since: now.addingTimeInterval(-48 * 3600))) ?? last24h
         previous24h = Totals(responses: max(0, last48h.responses - last24h.responses), cost: max(0, last48h.cost - last24h.cost))
         loadedAt = now
-        report = UsageReport(snapshot: snapshot, today: DayKey(now))
+        if discreet { extendNumbers(with: snapshot) }
+        report = UsageReport(snapshot: snapshot, today: DayKey(now), numbers: discreet ? numbers : nil)
         loaded = true
         rebuild()
         onLoaded?()

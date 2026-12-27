@@ -310,7 +310,8 @@ public enum EngineEvent: Sendable, Equatable {
 /// database, keeps watching them, and answers questions about usage.
 public protocol UsageEngine: Sendable {
     /// Starts the first read, or the catch-up read on a later launch, then
-    /// watches the logs folder. Call once.
+    /// watches the logs folder. Calling it again starts a new run (a folder
+    /// changed, a restore): the stream of the run before ends.
     func start() -> AsyncStream<EngineEvent>
     /// Totals per day, every day that has at least one response. Costs come
     /// from PriceTable at call time, never from the database.

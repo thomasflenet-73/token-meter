@@ -353,6 +353,23 @@ public actor PriceUpdater {
         try saveCorrections()
     }
 
+    /// The files this updater keeps (« Tout effacer » deletes them).
+    public nonisolated var files: [URL] {
+        [folder.appending(path: "prices.json"), folder.appending(path: "corrections.json"),
+         folder.appending(path: "prices.json.damaged")]
+    }
+
+    /// « Tout effacer »: deletes the files and forgets what was read from
+    /// them, so nothing is written back. The bundled table comes again.
+    public func forget() {
+        for url in files { try? FileManager.default.removeItem(at: url) }
+        if (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.isEmpty == true {
+            try? FileManager.default.removeItem(at: folder)
+        }
+        file = nil
+        corrections = [:]
+    }
+
     private func saveCorrections() throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try JSONEncoder.prices.encode(corrections).write(to: correctionsURL, options: .atomic)

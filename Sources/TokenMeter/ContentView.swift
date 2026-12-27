@@ -28,7 +28,7 @@ struct ContentView: View {
         }
         .task {
             model.activity.start()
-            SelfTest.runIfRequested(model: model)
+            SelfTest.runIfRequested(model: model, openSettings: openSettings)
             Snapshot.runIfRequested(model: model, openSettings: openSettings)
         }
     }
@@ -40,6 +40,22 @@ struct ContentView: View {
                 .tag(page)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+            // P-027: a quiet sign that the names are hidden, so nobody thinks the projects are lost.
+            if model.discreet {
+                Button { model.discreet = false } label: {
+                    Label("Discreet Mode", systemImage: "eye.slash")
+                }
+                .buttonStyle(.borderless)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Space.lg)
+                .padding(.top, Space.md)
+                .help("Project names are replaced by numbers. Click, or press Shift-Command-D, to show them again.")
+                .accessibilityLabel("Discreet Mode is on")
+                .accessibilityHint("Shows the project names again")
+            }
             if let loadedAt = model.usage.loadedAt {
                 // When the figures were last read, so a number never passes for fresher than it is.
                 Label("Up to date at \(Formats.clock(loadedAt))", systemImage: "checkmark.circle")
@@ -49,6 +65,7 @@ struct ContentView: View {
                     .padding(.horizontal, Space.lg)
                     .padding(.vertical, Space.md)
                     .help("Token Meter reads the agents’ logs again as soon as they change")
+            }
             }
         }
         .navigationSplitViewColumnWidth(min: 180, ideal: 212)

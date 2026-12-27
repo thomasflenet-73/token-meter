@@ -132,6 +132,22 @@ public enum Formats {
     // MARK: Helpers
 
     /// 12,345 -> "12.3K", 1,234,567 -> "1.2M" (French "12,3 k", "1,2 M").
+    /// A file size: "46.2 MB", "46,2 Mo".
+    public static func bytes(_ count: Int64, lang: Lang = .current) -> String {
+        count.formatted(.byteCount(style: .file).locale(lang.locale))
+    }
+
+    /// A price per million tokens, to the cent or finer when it needs it:
+    /// "$15.00", "$0.075" ("15,00 $", "0,075 $").
+    public static func pricePerMillion(_ value: Double, lang: Lang = .current) -> String {
+        value.formatted(.currency(code: "USD").presentation(.narrow).precision(.fractionLength(2...4)).locale(lang.locale))
+    }
+
+    /// A date and its time: "27 déc. 2026 à 09:05", "Dec 27, 2026 at 9:05 AM".
+    public static func dateAndTime(_ date: Date, lang: Lang = .current) -> String {
+        date.formatted(style(lang).year().month(.abbreviated).day().hour().minute())
+    }
+
     private static func compact(_ n: Int, lang: Lang) -> String {
         n.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)).locale(lang.locale))
     }

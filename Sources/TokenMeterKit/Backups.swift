@@ -105,6 +105,9 @@ public struct BackupFile: Sendable, Equatable {
         case daily(DayKey)
         /// Made just before the database changes format: `TokenMeter-before-format3.sqlite`.
         case beforeFormat(Int)
+        /// The database as it was just before a restore (ticket 07), the three last ones kept:
+        /// `TokenMeter-before-restore-20261227-214500.sqlite`.
+        case beforeRestore
     }
     public var url: URL
     public var kind: Kind
@@ -122,15 +125,19 @@ struct Backups: Sendable {
     func dailyURL(_ day: DayKey) -> URL { folder.appendingPathComponent("\(stem)-\(day).sqlite") }
     func beforeFormatURL(_ version: Int32) -> URL { folder.appendingPathComponent("\(stem)-before-format\(version).sqlite") }
 
-    /// Every copy, daily ones newest first, then the ones made before a change of format, newest format first.
+    /// Every copy, daily ones newest first, then the ones made before a change
+    /// of format, newest format first, then the ones made before a restore, newest first.
     func all() -> [BackupFile] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         var daily: [BackupFile] = []
         var formats: [BackupFile] = []
+        var restore: [BackupFile] = []
         for name in names where name.hasPrefix(stem + "-") && name.hasSuffix(".sqlite") {
             let middle = String(name.dropFirst(stem.count + 1).dropLast(7))
             let url = folder.appendingPathComponent(name)
-            if middle.hasPrefix("before-format"), let n = Int(middle.dropFirst(13)) {
+            if middle.hasPrefix("before-restore-") {
+                restore.append(BackupFile(url: url, kind: .beforeRestore))
+            } else if middle.hasPrefix("before-format"), let n = Int(middle.dropFirst(13)) {
                 formats.append(BackupFile(url: url, kind: .beforeFormat(n)))
             } else if let day = Self.day(middle) {
                 daily.append(BackupFile(url: url, kind: .daily(day)))
@@ -139,6 +146,7 @@ struct Backups: Sendable {
         func dayOf(_ b: BackupFile) -> DayKey { if case .daily(let d) = b.kind { d } else { DayKey(year: 0, month: 1, day: 1) } }
         func formatOf(_ b: BackupFile) -> Int { if case .beforeFormat(let n) = b.kind { n } else { 0 } }
         return daily.sorted { dayOf($0) > dayOf($1) } + formats.sorted { formatOf($0) > formatOf($1) }
+            + restore.sorted { $0.url.lastPathComponent > $1.url.lastPathComponent }
     }
 
     static func day(_ text: String) -> DayKey? {
@@ -297,7 +305,7 @@ enum Repair {
             try fm.copyItem(at: copy.url, to: restoring)
             switch copy.kind {
             case .daily(let day): notice.backupDay = day.description
-            case .beforeFormat:
+            case .beforeFormat, .beforeRestore:
                 let attributes = try? fm.attributesOfItem(atPath: copy.url.path)
                 let date = (attributes?[.modificationDate] as? Date) ?? now
                 notice.backupDay = DayKey(date).description

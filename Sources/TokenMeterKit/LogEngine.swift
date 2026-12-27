@@ -34,7 +34,10 @@ public final class LogEngine: UsageEngine, Sendable {
     /// A second, read-only connection, so totals never wait for a write.
     let readerDB: Database
     private let control = Mutex(Control())
-    private let pending = Pending()
+    /// The wake-ups of the run under way: a new one for every run, so a
+    /// restart never inherits a stream the run before has used up.
+    private let pendingBox = Mutex(Pending())
+    private var pending: Pending { pendingBox.withLock { $0 } }
     /// What time it is: the day of a backup, the date of a repair. Tests set it.
     private let clock = Mutex<@Sendable () -> Date>({ Date() })
     /// The day of the last daily backup this engine made, found, or refused.
@@ -48,6 +51,9 @@ public final class LogEngine: UsageEngine, Sendable {
     struct Control {
         var task: Task<Void, Never>?
         var running = false
+        /// Which run `running` speaks of: a run that ends after a newer one
+        /// started never marks the engine stopped.
+        var generation = 0
     }
 
     /// Claude Code's journals in one folder (tests, snapshots, the self-test).
@@ -59,16 +65,49 @@ public final class LogEngine: UsageEngine, Sendable {
     /// Every agent Token Meter knows, in its usual folders and those the
     /// person's environment names (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`). The
     /// folders are looked up when the engine starts.
+    /// `chosen` gives the folder the person chose for an agent in Réglages >
+    /// Agents (nil: the folders found); it is asked at every start, so a
+    /// restart (`start()` again) reads the new folder.
     public static func standard(databaseURL: URL, prices: PriceTable = .standard,
-                                timeZone: TimeZone = .autoupdatingCurrent) -> LogEngine {
+                                timeZone: TimeZone = .autoupdatingCurrent,
+                                chosen: @escaping @Sendable (AgentID) -> URL? = { _ in nil }) -> LogEngine {
         let home = URL.homeDirectory
         let first = home.appending(path: ".claude/projects", directoryHint: .isDirectory)
         return LogEngine(makeReaders: {
             let environment = ShellEnvironment.completed(ProcessInfo.processInfo.environment,
                                                          names: ["CLAUDE_CONFIG_DIR", "CODEX_HOME"])
-            return [ClaudeCodeReader(roots: ClaudeCodeReader.folders(environment: environment, home: home)),
-                    CodexReader(roots: CodexReader.folders(environment: environment, home: home))]
+            return [ClaudeCodeReader(roots: chosen(.claudeCode).map { AgentFolders.roots(for: .claudeCode, chosen: $0) }
+                                     ?? ClaudeCodeReader.folders(environment: environment, home: home)),
+                    CodexReader(roots: chosen(.codex).map { AgentFolders.roots(for: .codex, chosen: $0) }
+                                ?? CodexReader.folders(environment: environment, home: home))]
         }, firstFolder: first, databaseURL: databaseURL, prices: prices, timeZone: timeZone)
+    }
+
+    /// The folders found on this Mac for each agent, without any chosen
+    /// folder (Réglages > Agents shows them, and goes back to them).
+    public static func foundFolders(home: URL = URL.homeDirectory) -> [AgentID: [URL]] {
+        let environment = ShellEnvironment.completed(ProcessInfo.processInfo.environment, names: ["CLAUDE_CONFIG_DIR", "CODEX_HOME"])
+        return [.claudeCode: ClaudeCodeReader.folders(environment: environment, home: home),
+                .codex: CodexReader.folders(environment: environment, home: home)]
+    }
+
+    /// Claude Code and Codex in given folders, each replaced by the folder
+    /// the person chose (the app's test runs: fake logs, a fake Codex home).
+    public static func fixed(claudeLogs: URL, codexHome: URL, databaseURL: URL, prices: PriceTable = .standard,
+                             timeZone: TimeZone = .autoupdatingCurrent,
+                             chosen: @escaping @Sendable (AgentID) -> URL? = { _ in nil }) -> LogEngine {
+        LogEngine(makeReaders: {
+            [ClaudeCodeReader(roots: chosen(.claudeCode).map { AgentFolders.roots(for: .claudeCode, chosen: $0) } ?? [claudeLogs]),
+             CodexReader(roots: chosen(.codex).map { AgentFolders.roots(for: .codex, chosen: $0) }
+                         ?? CodexReader.folders(environment: ["CODEX_HOME": codexHome.path], home: codexHome))]
+        }, firstFolder: claudeLogs, databaseURL: databaseURL, prices: prices, timeZone: timeZone)
+    }
+
+    /// Tests: readers made again at every start, from a closure.
+    convenience init(databaseURL: URL, timeZone: TimeZone = .autoupdatingCurrent,
+                     makeReaders: @escaping @Sendable () -> [any AgentReader]) {
+        self.init(makeReaders: makeReaders, firstFolder: URL(fileURLWithPath: "/"), databaseURL: databaseURL,
+                  prices: .standard, timeZone: timeZone)
     }
 
     /// Claude Code's journals in one folder and Codex's in one home (its
@@ -169,13 +208,24 @@ public final class LogEngine: UsageEngine, Sendable {
     /// after `.noLogs`); the previous stream ends.
     public func start() -> AsyncStream<EngineEvent> {
         let (stream, events) = AsyncStream.makeStream(of: EngineEvent.self)
-        let previous = control.withLock { $0.task }
+        let (previous, generation) = control.withLock { c -> (Task<Void, Never>?, Int) in
+            c.generation += 1
+            return (c.task, c.generation)
+        }
         let task = Task { [self] in
             previous?.cancel()
             await previous?.value
-            await run(events)
-            control.withLock { $0.running = false }
-            pending.finishWaiters()
+            // Fresh wake-ups for this run; a request made to the old one meanwhile is answered.
+            let wakes = Pending()
+            let old = pendingBox.withLock { box -> Pending in
+                let old = box
+                box = wakes
+                return old
+            }
+            old.close()
+            await run(events, pending: wakes)
+            control.withLock { if $0.generation == generation { $0.running = false } }
+            wakes.close()
             events.finish()
         }
         control.withLock { $0.task = task; $0.running = true }
@@ -186,6 +236,16 @@ public final class LogEngine: UsageEngine, Sendable {
     /// Stops watching and reading.
     public func stop() {
         control.withLock { $0.task }?.cancel()
+    }
+
+    /// Stops watching and reading, and waits for the run to end.
+    private func stopRun() async {
+        let task = control.withLock { c -> Task<Void, Never>? in
+            c.running = false
+            return c.task
+        }
+        task?.cancel()
+        await task?.value
     }
 
     /// Stops, waits for the run to end, and closes both connections: the
@@ -348,6 +408,12 @@ public final class LogEngine: UsageEngine, Sendable {
     /// The copies in the `Backups` folder next to the database, daily ones newest first.
     public func backups() -> [BackupFile] { Backups(database: databaseURL).all() }
 
+    /// The copies with the responses each holds, nil for one that cannot be
+    /// used (damaged, unknown format). Opens every copy: call it off the main thread.
+    public func backupDetails() -> [(file: BackupFile, responses: Int?)] {
+        backups().map { ($0, Backups.healthyResponses($0.url).map(Int.init)) }
+    }
+
     /// Today's backup, made now unless it exists; the seven newest daily
     /// copies are kept. The copy is made through its own read-only
     /// connection: reading and writing go on meanwhile.
@@ -403,6 +469,7 @@ public final class LogEngine: UsageEngine, Sendable {
     /// imported days. The engine, when it runs, says `.updated`.
     @discardableResult
     public func importCompteur(from source: URL = CompteurImport.defaultSource) async throws -> CompteurImportResult {
+        try TestSafety.check(databaseURL)
         try await openWriter()
         let result = try await importCopy(of: source)
         if result.added > 0 { _ = try? await backUp(again: true) }
@@ -420,6 +487,131 @@ public final class LogEngine: UsageEngine, Sendable {
         defer { for suffix in ["", "-journal", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: copy.path + suffix) } }
         try CompteurImport.copySource(source, to: copy)
         return try await writer.importCompteur(copy: copy, source: source.path, at: now)
+    }
+
+    /// Every import recorded in the database, the newest first.
+    public func imports() async throws -> [ImportRecord] {
+        try await openWriter()
+        return try await writer.imports()
+    }
+
+    // MARK: Réglages > Données (ticket 07)
+
+    /// « Sauvegarder maintenant »: today's copy made again with what the
+    /// database holds now. nil when the database holds far fewer responses
+    /// than the newest copy (the copies are kept, nothing is replaced).
+    @discardableResult
+    public func backUpNow() async throws -> URL? {
+        try TestSafety.check(databaseURL)
+        return try await backUp(again: true)
+    }
+
+    /// Puts a backup in place of the database. The database of the moment
+    /// is copied first (`…-before-restore.sqlite`, in the backups): restoring
+    /// that copy undoes the restore. The engine stops; `start()` reads the
+    /// logs again from the restored day on. Today's copy is made again from
+    /// the restored database. A cut at any moment leaves a whole database.
+    @discardableResult
+    public func restore(from backup: URL) async throws -> URL {
+        try TestSafety.check(databaseURL)
+        guard Backups.healthyResponses(backup) != nil else { throw DataControlError.unusableBackup }
+        await stopRun()
+        let backups = Backups(database: databaseURL)
+        let keep = backups.beforeRestoreURL(at: now)
+        let database = databaseURL
+        let day = DayKey(now, calendar: { var c = Calendar(identifier: .gregorian); c.timeZone = timeZone; return c }())
+        try await exclusive { [self] in
+            ready.withLock { $0 = false }
+            let fm = FileManager.default
+            let restoring = Repair.restoringURL(database)
+            try? fm.removeItem(at: restoring)
+            // The chosen copy first: it may be the one about to be replaced (undoing a restore).
+            try fm.copyItem(at: backup, to: restoring)
+            var keptAside = false
+            do {
+                if fm.fileExists(atPath: database.path) { try backups.copy(to: keep) }
+            } catch {
+                // A database that could not be copied but holds something (a full
+                // disk, a newer format…): nothing changes, the restore stops. Only a
+                // database SQLite cannot read, or one with nothing in it, is kept
+                // aside as it is, like a repair.
+                func stop() -> DataControlError {
+                    try? fm.removeItem(at: restoring)
+                    ready.withLock { $0 = true }
+                    return .cannotKeepCurrent
+                }
+                guard Backups.isUnreadableOrEmpty(database) else { throw stop() }
+                let aside = database.path + ".damaged"
+                do {
+                    for suffix in ["", "-wal", "-shm"] { try? fm.removeItem(atPath: aside + suffix) }
+                    for suffix in ["", "-wal", "-shm"] where fm.fileExists(atPath: database.path + suffix) {
+                        try fm.moveItem(atPath: database.path + suffix, toPath: aside + suffix)
+                    }
+                } catch {
+                    throw stop()
+                }
+                keptAside = true
+            }
+            await writer.close()
+            await readerDB.close()
+            // Closed: the log is in the file. What is left of it belongs to the database being replaced.
+            for suffix in ["-wal", "-shm", "-journal"] { try? fm.removeItem(atPath: database.path + suffix) }
+            try Backups.moveInPlace(restoring.path, database.path)
+            // A question asked meanwhile may have opened the old file again.
+            await readerDB.close()
+            // Today's copy is the restored database: the copies of tomorrow compare with it.
+            // Not when the old database was unreadable: today's copy may be its last good state.
+            if !keptAside { _ = try? backups.copy(to: backups.dailyURL(day)) }
+            backups.pruneBeforeRestore(keeping: keep)
+        }
+        lastBackupDay.withLock { $0 = day }
+        return keep
+    }
+
+    /// What « Tout effacer » would lose for good: the responses no journal
+    /// on this Mac gives any more (the agents deleted them, or they came
+    /// from an import), and their days.
+    public func erasePreview() async throws -> ErasePreview {
+        try await openWriter()
+        let present = try await writer.presentJournals()
+        let fm = FileManager.default
+        let onDisk = Set(present.filter { fm.fileExists(atPath: $0.path) }.map(\.id))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        var lostDays = Set<DayKey>()
+        var lost = 0, total = 0
+        var dayOfSlot: [Int: DayKey] = [:]
+        for source in try await writer.responseSources() {
+            total += 1
+            guard !source.journals.contains(where: onDisk.contains) else { continue }
+            lost += 1
+            let day = dayOfSlot[source.slot] ?? DayKey(Date(timeIntervalSince1970: Double(source.slot) * Database.slotSeconds), calendar: calendar)
+            dayOfSlot[source.slot] = day
+            lostDays.insert(day)
+        }
+        return ErasePreview(lostDays: lostDays.count, lostResponses: lost, responses: total, backups: backups().count)
+    }
+
+    /// « Tout effacer »: deletes the database, its backups, its repair files
+    /// and `alsoFiles` (the prices), and nothing else: no agent's log is
+    /// ever touched. The engine stops; `start()` then reads the logs left on
+    /// the Mac like a first launch. A crash in the middle is finished at the
+    /// next opening (`Erase`).
+    public func eraseEverything(alsoFiles extra: [URL] = []) async throws {
+        try TestSafety.check(databaseURL)
+        await stopRun()
+        let database = databaseURL
+        try await exclusive { [self] in
+            ready.withLock { $0 = false }
+            await writer.close()
+            await readerDB.close()
+            try Erase.begin(database, alsoFiles: extra)
+            let left = Erase.finishInterrupted(database) ?? []
+            // A question asked meanwhile may have opened the old file again.
+            await readerDB.close()
+            if !left.isEmpty { throw DataControlError.eraseIncomplete(left) }
+        }
+        lastBackupDay.withLock { $0 = nil }
     }
 
     private static func isDamage(_ error: Error) -> Bool {
@@ -480,7 +672,7 @@ public final class LogEngine: UsageEngine, Sendable {
 
     private static let initialReadKey = "initial_read_complete"
 
-    private func run(_ events: AsyncStream<EngineEvent>.Continuation) async {
+    private func run(_ events: AsyncStream<EngineEvent>.Continuation, pending: Pending) async {
         let readers = makeReaders()
         currentReaders.withLock { $0 = readers }
         let everything = readers.flatMap { $0.discover() }
@@ -554,7 +746,8 @@ public final class LogEngine: UsageEngine, Sendable {
                     if !initialFlagSet { try await writer.setMeta(Self.initialReadKey, "1"); initialFlagSet = true }
                     changed = outcome.changed
                 } catch {
-                    if Task.isCancelled { break }
+                    // Stopped in the middle (a restart, a restore, an erase): who waits is answered.
+                    if Task.isCancelled { batch.resume(); break }
                     if Self.isDamage(error) {
                         try? await repairNow()
                         if !wokeAfterRepair {
@@ -595,6 +788,14 @@ public final class LogEngine: UsageEngine, Sendable {
     }
 
     private func openWriterNow() async throws {
+        // A test never opens a database outside a temporary folder (the person's real one above all).
+        try TestSafety.check(databaseURL)
+        // « Tout effacer » cut by a crash is finished before anything is written;
+        // a question asked before may have opened the old file to read it.
+        if let left = Erase.finishInterrupted(databaseURL) {
+            await readerDB.close()
+            if !left.isEmpty { throw DataControlError.eraseIncomplete(left) }
+        }
         Repair.finishInterrupted(databaseURL)
         Backups(database: databaseURL).sweepPartials()
         // Emptied, gone, or with a header no format writes, while a healthy
@@ -742,6 +943,8 @@ private final class Pending: Sendable {
         /// Send `.updated` after this read even if it found nothing new (an agent was cut or brought back).
         var announce = false
         var waiters: [CheckedContinuation<Void, Never>] = []
+        /// Closed with its run: a request is answered at once.
+        var closed = false
     }
 
     /// What `take()` hands out: resume the waiters when the read is over.
@@ -759,19 +962,30 @@ private final class Pending: Sendable {
     func wake() { continuation.yield() }
 
     func request(_ waiter: CheckedContinuation<Void, Never>, announce: Bool = false) {
-        state.withLock { $0.everything = true; $0.announce = $0.announce || announce; $0.waiters.append(waiter) }
-        continuation.yield()
+        let closed = state.withLock { s -> Bool in
+            if s.closed { return true }
+            s.everything = true; s.announce = s.announce || announce; s.waiters.append(waiter)
+            return false
+        }
+        if closed { waiter.resume() } else { continuation.yield() }
     }
 
     func take() -> Batch {
         state.withLock { s in
-            defer { s = State() }
+            defer { let closed = s.closed; s = State(); s.closed = closed }
             return Batch(everything: s.everything, announce: s.announce, waiters: s.waiters)
         }
     }
 
-    func finishWaiters() {
-        take().resume()
+    /// The run is over: every waiter is answered, and so is every request made from now on.
+    func close() {
+        let waiters = state.withLock { s -> Batch in
+            s.closed = true
+            defer { s.waiters = []; s.everything = false; s.announce = false }
+            return Batch(everything: s.everything, announce: s.announce, waiters: s.waiters)
+        }
+        waiters.resume()
+        continuation.finish()
     }
 }
 
