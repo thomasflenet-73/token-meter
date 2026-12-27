@@ -37,6 +37,8 @@ watchdog=$!
 wait $pid
 result=$?
 kill $watchdog 2>/dev/null
+# Stopped from outside (a force quit, a kill): its lines still in its buffer are lost, so say it.
+(( result > 128 )) && echo "the app was stopped by signal $(( result - 128 )), not by the self-test"
 (( result == 0 )) || exit 1
 echo "second launch, same database, in English with a French region"
 rm -rf ~/Library/Saved\ Application\ State/org.tokenmeter.app.savedState
@@ -48,4 +50,5 @@ watchdog=$!
 wait $pid
 result=$?
 kill $watchdog 2>/dev/null
+(( result > 128 )) && echo "the app was stopped by signal $(( result - 128 )), not by the self-test"
 exit $result
