@@ -9,15 +9,21 @@ struct ContentView: View {
         NavigationSplitView {
             sidebar
         } detail: {
-            switch model.sidebar ?? .vueEnsemble {
-            case .vueEnsemble:
-                OverviewView()
-            case .activite:
-                ActivityView()
-            case .projets:
-                ProjectsView()
-            case .modeles:
-                ModelsView()
+            // Above the page, in its column: the page moves down, nothing is covered.
+            VStack(spacing: 0) {
+                if let notice = model.repairNotice {
+                    RepairBanner(notice: notice) { model.dismissRepairNotice() }
+                }
+                switch model.sidebar ?? .vueEnsemble {
+                case .vueEnsemble:
+                    OverviewView()
+                case .activite:
+                    ActivityView()
+                case .projets:
+                    ProjectsView()
+                case .modeles:
+                    ModelsView()
+                }
             }
         }
         .task {

@@ -466,8 +466,10 @@ struct MultiAgentTests {
         let log = EventLog(engine.start())
         #expect(await log.waitForFinished())
         #expect(FileManager.default.fileExists(atPath: ws.database.path + ".format1"))
-        #expect(try await engine.writer.userVersionValue() == 2)
+        #expect(try await engine.writer.userVersionValue() == Database.schemaVersion)
+        // A first-format file that cannot be imported (this one is cut short) never stops the reading.
         #expect(try await engine.rawTotals().responses == (try Reference()).int("responses"))
+        #expect(try await engine.writer.wasImported(source: ws.database.path + ".format1") == false)
         engine.stop()
     }
 

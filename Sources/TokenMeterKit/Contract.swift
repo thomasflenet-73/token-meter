@@ -98,6 +98,11 @@ public struct AgentStatus: Sendable, Equatable {
 /// and servers come with tickets 04 and 21.
 public enum Machine {
     public static let local = "local"
+    /// The server whose logs Compteur copied: its history comes with the
+    /// import of Compteur's database (ticket 04), under this machine.
+    public static let compteurServer = "serveur"
+    /// Its name, as Compteur showed it. A proper name, the same in every language.
+    public static let compteurServerName = "Serveur"
 }
 
 /// One answer from a model, counted once even when the log writes it on

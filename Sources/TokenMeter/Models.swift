@@ -70,6 +70,11 @@ final class AppModel {
     /// « Ouvrir Token Meter à la connexion » (S-026).
     let loginItem = LoginItem()
 
+    /// The database was damaged and replaced (P-015): said above every page until closed.
+    var repairNotice: RepairNotice?
+    /// Snapshots set the banner by hand: the store's own notice must not replace it.
+    var holdsRepairNotice = false
+
     var sidebar: SidebarItem? {
         didSet { if let sidebar, sidebar != oldValue { Preferences.Page.save(sidebar) } }
     }
@@ -94,7 +99,25 @@ final class AppModel {
                 widget.publish(.make(usage: activity.usage, today: DayKey(Store.today), overview: usage.overview, now: .now))
             }
         }
+        // After every load, the banner of a replaced database (P-015) follows too.
+        activity.onRefresh = { [usage, weak self] in
+            usage.requestRefresh()
+            self?.loadRepairNotice()
+        }
         // The engine starts here, not with the window: started at login, there is none (S-026).
         activity.start()
+    }
+
+    /// Asks the engine whether the database was replaced since the person last closed the banner.
+    func loadRepairNotice() {
+        Task {
+            let notice = await engine.repairNotice()
+            if !holdsRepairNotice, notice != repairNotice { repairNotice = notice }
+        }
+    }
+
+    func dismissRepairNotice() {
+        repairNotice = nil
+        Task { await engine.dismissRepairNotice() }
     }
 }

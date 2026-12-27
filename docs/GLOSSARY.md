@@ -37,6 +37,9 @@ Les mots vivent dans le catalogue `Localization/Localizable.xcstrings` : la clé
 | Mes habitudes | My Habits | Les heures et les jours où l'on consomme le plus, sur la page Activité | statistiques / stats |
 | Équivalent API | API equivalent | Ce que coûteraient les réponses au prix public de l'API, sans tenir compte d'un abonnement | facture / bill |
 | Machine | Machine | Ce Mac : les chiffres ne viennent que de lui | ordinateur / computer, device |
+| Base | Database | Le fichier où Token Meter garde ses chiffres, dans `~/Library/Application Support/Token Meter/` | base de données, stockage / store, storage |
+| Sauvegarde | Backup | Une copie de la base faite chaque jour, les 7 dernières gardées | copie, archive / copy, snapshot |
+| Serveur | Server | La machine des réponses que Compteur avait reçues du serveur | VPS, distant / remote |
 
 ## Actions
 

@@ -33,6 +33,10 @@ public final class LogEngine: UsageEngine, Sendable {
     let readerDB: Database
     private let control = Mutex(Control())
     private let pending = Pending()
+    /// What time it is: the day of a backup, the date of a repair. Tests set it.
+    private let clock = Mutex<@Sendable () -> Date>({ Date() })
+    /// The day of the last daily backup this engine made or found.
+    private let lastBackupDay = Mutex<DayKey?>(nil)
 
     struct Control {
         var task: Task<Void, Never>?
@@ -141,6 +145,16 @@ public final class LogEngine: UsageEngine, Sendable {
     /// Stops watching and reading.
     public func stop() {
         control.withLock { $0.task }?.cancel()
+    }
+
+    /// Stops, waits for the run to end, and closes both connections: the
+    /// database is then whole in its one file (a restore, a test).
+    public func close() async {
+        let task = control.withLock { $0.task }
+        task?.cancel()
+        await task?.value
+        await writer.close()
+        await readerDB.close()
     }
 
     /// Runs a catch-up read of every journal now and returns when it is over.
@@ -277,6 +291,103 @@ public final class LogEngine: UsageEngine, Sendable {
         return result
     }
 
+    // MARK: Keeping the history (P-015, P-016)
+
+    /// Tests: another clock.
+    func setClock(_ now: @escaping @Sendable () -> Date) { clock.withLock { $0 = now } }
+    private var now: Date { clock.withLock { $0 }() }
+
+    /// The copies in the `Backups` folder next to the database, daily ones newest first.
+    public func backups() -> [BackupFile] { Backups(database: databaseURL).all() }
+
+    /// Today's backup, made now unless it exists; the seven newest daily
+    /// copies are kept. The copy is made through its own read-only
+    /// connection: reading and writing go on meanwhile.
+    @discardableResult
+    public func backUpToday() async throws -> URL? {
+        try await backUp(again: false)
+    }
+
+    private func backUp(again: Bool) async throws -> URL? {
+        try await openWriter()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let day = DayKey(now, calendar: calendar)
+        let outcome = try Backups(database: databaseURL).makeDaily(day: day, again: again)
+        switch outcome {
+        case .made(let url):
+            lastBackupDay.withLock { $0 = day }
+            return url
+        case .already:
+            lastBackupDay.withLock { $0 = day }
+            return Backups(database: databaseURL).dailyURL(day)
+        case .skippedSmaller:
+            return nil
+        }
+    }
+
+    /// Once a day, after a pass: never stops the reading when it fails.
+    private func backUpIfDue() async {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let day = DayKey(now, calendar: calendar)
+        guard lastBackupDay.withLock({ $0 }) != day else { return }
+        _ = try? await backUpToday()
+    }
+
+    /// What the app should tell the person after a damaged database was
+    /// replaced, until `dismissRepairNotice`.
+    public func repairNotice() async -> RepairNotice? {
+        guard (try? await openWriter()) != nil else { return nil }
+        return RepairNotice.from(json: try? await writer.meta(RepairNotice.metaKey))
+    }
+
+    public func dismissRepairNotice() async {
+        guard (try? await openWriter()) != nil else { return }
+        try? await writer.setMeta(RepairNotice.metaKey, nil)
+    }
+
+    /// Imports Compteur's history (P-016): its database is opened read-only
+    /// and copied, and the copy's responses are added, each once. Importing
+    /// again adds nothing. Today's backup is made again, so it holds the
+    /// imported days. The engine, when it runs, says `.updated`.
+    @discardableResult
+    public func importCompteur(from source: URL = CompteurImport.defaultSource) async throws -> CompteurImportResult {
+        try await openWriter()
+        let result = try await importCopy(of: source)
+        if result.added > 0 { _ = try? await backUp(again: true) }
+        if control.withLock({ $0.running }) {
+            await withCheckedContinuation { (waiter: CheckedContinuation<Void, Never>) in
+                pending.request(waiter, announce: true)
+            }
+        }
+        return result
+    }
+
+    private func importCopy(of source: URL) async throws -> CompteurImportResult {
+        let copy = FileManager.default.temporaryDirectory
+            .appendingPathComponent("tokenmeter-import-\(UUID().uuidString).sqlite")
+        defer { for suffix in ["", "-journal", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: copy.path + suffix) } }
+        try CompteurImport.copySource(source, to: copy)
+        return try await writer.importCompteur(copy: copy, source: source.path, at: now)
+    }
+
+    private static func isDamage(_ error: Error) -> Bool {
+        guard let e = error as? DatabaseError else { return false }
+        return e.code == 11 || e.code == 26 // SQLITE_CORRUPT, SQLITE_NOTADB
+    }
+
+    /// Replaces the damaged database by the newest healthy backup (or a new
+    /// one when there is none) and opens it; the next pass completes it
+    /// from the logs.
+    private func repair() async throws {
+        await writer.close()
+        await readerDB.close()
+        let notice = try Repair.replace(databaseURL, now: now)
+        try await writer.open()
+        if notice.backupDay == nil { try await writer.setMeta(RepairNotice.metaKey, notice.json) }
+    }
+
     // MARK: The run
 
     private static let initialReadKey = "initial_read_complete"
@@ -326,9 +437,11 @@ public final class LogEngine: UsageEngine, Sendable {
             if !initialFlagSet { try await writer.setMeta(Self.initialReadKey, "1"); initialFlagSet = true }
         } catch {
             if Task.isCancelled { return }
+            if Self.isDamage(error) { try? await repair() }
             needsRetry = true
         }
         events.yield(.finished(sessions: sessions, unreadable: unreadable))
+        await backUpIfDue()
         // Watching: the stream of wake-ups ends when the task is cancelled.
         for await _ in pending.stream {
             if Task.isCancelled { break }
@@ -344,8 +457,10 @@ public final class LogEngine: UsageEngine, Sendable {
                     changed = outcome.changed
                 } catch {
                     if Task.isCancelled { break }
+                    if Self.isDamage(error) { try? await repair() }
                     needsRetry = true
                 }
+                await backUpIfDue()
             }
             if changed || batch.announce { events.yield(.updated) }
             batch.resume()
@@ -361,18 +476,35 @@ public final class LogEngine: UsageEngine, Sendable {
     /// The files of one session are read and written together.
     private static func group(_ file: SourceFile) -> String { file.agent.rawValue + "\u{1F}" + file.session }
 
-    /// Opens the database; a file that is not a database is set aside and
-    /// started again (the journals are the source of truth).
+    /// Opens the database, once. A replacement cut in the middle is
+    /// finished first. A damaged database (SQLite cannot open it, or its own
+    /// check finds a fault) is replaced by the newest healthy backup, which
+    /// the next pass completes from the logs, and the app says so
+    /// (`repairNotice`). A database of the first format is imported.
     private func openWriter() async throws {
+        if await writer.isOpen { return }
+        Repair.finishInterrupted(databaseURL)
+        var damaged = false
         do {
             try await writer.open()
-        } catch let error as DatabaseError where error.code == 26 || error.code == 11 { // NOTADB, CORRUPT
-            let aside = databaseURL.deletingLastPathComponent()
-                .appendingPathComponent(databaseURL.lastPathComponent + ".corrupt-\(Int(Date().timeIntervalSince1970))")
-            try? FileManager.default.moveItem(at: databaseURL, to: aside)
-            for suffix in ["-wal", "-shm"] { try? FileManager.default.removeItem(atPath: databaseURL.path + suffix) }
-            try await writer.open()
+            damaged = try !(await writer.quickCheck())
+        } catch {
+            guard Self.isDamage(error) else { throw error }
+            damaged = true
         }
+        if damaged { try await repair() }
+        // Never in the way of the reading: a first-format file that cannot be
+        // imported stays where it is, and is tried again at the next launch.
+        if let aside = await writer.setAsideFirstFormatURL ?? existingFirstFormat(),
+           (try? await writer.wasImported(source: aside.path)) == false {
+            _ = try? await importCopy(of: aside)
+        }
+    }
+
+    /// A first-format database set aside by an earlier launch that stopped before importing it.
+    private func existingFirstFormat() -> URL? {
+        let aside = URL(fileURLWithPath: databaseURL.path + ".format1")
+        return FileManager.default.fileExists(atPath: aside.path) ? aside : nil
     }
 
     // MARK: One pass

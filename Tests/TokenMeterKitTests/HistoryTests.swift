@@ -1,0 +1,625 @@
+import CryptoKit
+import Foundation
+import SQLite3
+import Testing
+@testable import TokenMeterKit
+
+// P-015 Garder l'historique pour toujours, P-016 Reprendre l'historique de Compteur.
+
+private let paris = TimeZone(identifier: "Europe/Paris")!
+
+/// Noon in Paris on a day of December 2026.
+private func december(_ day: Int) -> Date {
+    var c = Calendar(identifier: .gregorian)
+    c.timeZone = paris
+    return c.date(from: DateComponents(year: 2026, month: 12, day: day, hour: 12))!
+}
+
+/// Waits until a file exists; false on timeout.
+private func waitForFile(_ url: URL, seconds: Double = 20) async -> Bool {
+    let deadline = ContinuousClock.now + .seconds(seconds)
+    while ContinuousClock.now < deadline {
+        if FileManager.default.fileExists(atPath: url.path) { return true }
+        try? await Task.sleep(for: .milliseconds(20))
+    }
+    return FileManager.default.fileExists(atPath: url.path)
+}
+
+/// Daily totals equal to a reference's `days`, every day of both.
+private func sameDays(_ days: [DayKey: DayUsage], _ reference: [String: [String: Any]], _ label: String) {
+    #expect(Set(days.keys.map(\.description)) == Set(reference.keys), "\(label): the same days")
+    for (day, usage) in days {
+        guard let r = reference[day.description] else { continue }
+        #expect(usage.responses == (r["responses"] as? NSNumber)?.intValue, "\(label) responses \(day)")
+        #expect(usage.tokens == (r["tokens"] as? NSNumber)?.intValue, "\(label) tokens \(day)")
+        #expect(usage.unknownPriceResponses == (r["unknownPriceResponses"] as? NSNumber)?.intValue, "\(label) unknown \(day)")
+        #expect(abs(usage.cost - ((r["cost"] as? NSNumber)?.doubleValue ?? -1)) < 1e-6, "\(label) cost \(day)")
+    }
+}
+
+private func sha256(_ url: URL) throws -> String {
+    SHA256.hash(data: try Data(contentsOf: url)).map { String(format: "%02x", $0) }.joined()
+}
+
+/// Writes `count` bytes of 0x55 at `offset` in a file (a damaged disk, a cut write).
+private func scribble(_ url: URL, at offset: Int, count: Int) throws {
+    let handle = try FileHandle(forWritingTo: url)
+    defer { try? handle.close() }
+    try handle.seek(toOffset: UInt64(offset))
+    try handle.write(contentsOf: Data(repeating: 0x55, count: count))
+}
+
+extension Workspace {
+    /// A copy of the fake Compteur database, in this workspace.
+    func compteurCopy(name: String = "Compteur.sqlite") throws -> URL {
+        let folder = root.appendingPathComponent("compteur", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent(name)
+        try FileManager.default.copyItem(at: Self.fixtures.appendingPathComponent("compteur/Compteur.sqlite"), to: url)
+        return url
+    }
+
+    var backups: URL { database.deletingLastPathComponent().appendingPathComponent("Backups") }
+
+    func engineAt(_ day: Int) -> LogEngine {
+        let engine = engine()
+        engine.setClock { december(day) }
+        return engine
+    }
+}
+
+/// Closes both connections of a stopped engine: everything is in the main file.
+private func closeAll(_ engine: LogEngine) async {
+    await engine.close()
+}
+
+@Suite(.serialized)
+struct HistoryTests {
+
+    // MARK: P-015 [unit] Une réponse dont le journal a disparu reste dans les totaux.
+    // Also: LogEngineTests.deletedJournalsKeepTheirResponses (40 journals, and after a restart).
+
+    @Test func aResponseWhoseJournalIsGoneStaysThroughABackupAndARepair() async throws {
+        let ws = try Workspace(copyFixtures: false)
+        try ws.write("proj/old.jsonl", [answerLine("old1", timestamp: "2026-11-02T10:00:00.000Z"),
+                                        answerLine("old2", timestamp: "2026-11-02T10:05:00.000Z")])
+        try ws.write("proj/new.jsonl", [answerLine("new1", timestamp: "2026-11-03T10:00:00.000Z")])
+        let engine = ws.engineAt(20)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        try FileManager.default.removeItem(at: ws.logs.appendingPathComponent("proj/old.jsonl"))
+        await engine.refresh()
+        #expect(try await engine.rawTotals().responses == 3)
+        // The backup of the next day keeps them too; a damaged database is replaced by it.
+        engine.setClock { december(21) }
+        #expect(try await engine.backUpToday() != nil)
+        await closeAll(engine)
+        try scribble(ws.database, at: 0, count: 100)
+        let again = ws.engineAt(22)
+        let log2 = EventLog(again.start())
+        #expect(await log2.waitForFinished())
+        #expect(try await again.rawTotals().responses == 3)
+        #expect(await again.repairNotice()?.backupDay == "2026-12-21")
+        again.stop()
+    }
+
+    // MARK: P-015 [unit] Une sauvegarde de la base se fait chaque jour ; les sept dernières sont gardées.
+
+    @Test func aBackupIsMadeEveryDayAndTheSevenLastAreKept() async throws {
+        let ws = try Workspace()
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        // The engine makes the day's copy by itself after its read.
+        let first = ws.backups.appendingPathComponent("TokenMeter-2026-12-01.sqlite")
+        #expect(await waitForFile(first))
+        let responses = try await engine.rawTotals().responses
+        #expect(Backups.healthyResponses(first) == Int64(responses))
+
+        // One copy a day, made once: asking again the same day changes nothing.
+        let made = try FileManager.default.attributesOfItem(atPath: first.path)[.modificationDate] as? Date
+        #expect(try await engine.backUpToday() == first)
+        #expect(try FileManager.default.attributesOfItem(atPath: first.path)[.modificationDate] as? Date == made)
+
+        // Ten more days of reading: the engine copies once a day, the seven newest stay.
+        for day in 2...11 {
+            engine.setClock { december(day) }
+            try ws.write("proj/day\(day).jsonl", [answerLine("d\(day)", timestamp: "2026-12-\(String(format: "%02d", day))T09:00:00.000Z")])
+            await engine.refresh()
+            #expect(await waitForFile(ws.backups.appendingPathComponent("TokenMeter-2026-12-\(String(format: "%02d", day)).sqlite")))
+        }
+        let names = try FileManager.default.contentsOfDirectory(atPath: ws.backups.path).filter { $0.hasSuffix(".sqlite") }.sorted()
+        #expect(names == (5...11).map { "TokenMeter-2026-12-\(String(format: "%02d", $0)).sqlite" })
+        // Each copy is whole and holds what the database held that day.
+        for (i, day) in (5...11).enumerated() {
+            let url = ws.backups.appendingPathComponent(names[i])
+            #expect(Backups.healthyResponses(url) == Int64(responses + day - 1), "copy of day \(day)")
+        }
+        // Nothing else in the folder: no copy left half made, no file of SQLite beside a copy.
+        #expect(try FileManager.default.contentsOfDirectory(atPath: ws.backups.path).sorted() == names)
+        engine.stop()
+    }
+
+    @Test func aBackupDoesNotStopReadingOrWriting() async throws {
+        let ws = try Workspace()
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        let before = try await engine.rawTotals().responses
+        // A read transaction held on another connection, as long as a copy takes:
+        // the engine still writes new answers, and totals are still read.
+        let holder = try SQLiteFile(path: ws.database.path, readOnly: true)
+        try holder.exec("BEGIN")
+        _ = try holder.int("SELECT COUNT(*) FROM responses")
+        try ws.write("proj/during.jsonl", [answerLine("during")])
+        await engine.refresh()
+        #expect(try await engine.rawTotals().responses == before + 1)
+        #expect(try await engine.dailyUsage().values.reduce(0) { $0 + $1.responses } == before + 1)
+        try holder.exec("COMMIT")
+        holder.close()
+        // A real copy while answers keep coming.
+        engine.setClock { december(2) }
+        async let copy = engine.backUpToday()
+        for i in 0..<5 {
+            try ws.write("proj/while\(i).jsonl", [answerLine("while\(i)")])
+            await engine.refresh()
+        }
+        let url = try #require(try await copy)
+        let kept = try #require(Backups.healthyResponses(url))
+        #expect(kept >= Int64(before + 1) && kept <= Int64(before + 6))
+        #expect(try await engine.rawTotals().responses == before + 6)
+        engine.stop()
+    }
+
+    @Test func aDatabaseFarSmallerThanItsLastBackupDoesNotPushTheCopiesOut() async throws {
+        let ws = try Workspace()
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        #expect(await waitForFile(ws.backups.appendingPathComponent("TokenMeter-2026-12-01.sqlite")))
+        // Most responses vanish (a bug, a wrong file): no copy, none removed.
+        _ = try await engine.writer.scalar("DELETE FROM responses WHERE id % 4 <> 0")
+        engine.setClock { december(2) }
+        #expect(try await engine.backUpToday() == nil)
+        #expect(!FileManager.default.fileExists(atPath: ws.backups.appendingPathComponent("TokenMeter-2026-12-02.sqlite").path))
+        engine.stop()
+    }
+
+    // MARK: P-015 [unit] Une base abîmée est remplacée par la dernière sauvegarde, puis complétée par les journaux, et l'app le dit.
+
+    @Test(arguments: ["header", "pages"])
+    func aDamagedDatabaseIsReplacedByTheLastBackupThenCompleted(damage: String) async throws {
+        let ws = try Workspace()
+        let reference = try Reference()
+        // Day 1: a read, and its copy.
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        #expect(await waitForFile(ws.backups.appendingPathComponent("TokenMeter-2026-12-01.sqlite")))
+        // After the copy: a journal Claude Code deleted (its answers are only in the copy)…
+        let victim = try #require(ClaudeCodeReader(roots: [ws.logs]).discover().first { !$0.isSubagent && $0.size > 0 })
+        try FileManager.default.removeItem(atPath: victim.path)
+        await engine.refresh()
+        // …and new answers, written after the copy.
+        try ws.write("-Users-demo-Projets-api/after-backup.jsonl",
+                     [answerLine("after1", timestamp: "2026-12-01T15:00:00.000Z"), answerLine("after2", timestamp: "2026-12-01T15:01:00.000Z")])
+        await engine.refresh()
+        let expected = try await engine.dailyUsage()
+        await closeAll(engine)
+
+        // The disk damages the database.
+        let size = try #require(try FileManager.default.attributesOfItem(atPath: ws.database.path)[.size] as? Int)
+        if damage == "header" {
+            try scribble(ws.database, at: 0, count: 100)              // SQLite no longer knows it
+        } else {
+            try scribble(ws.database, at: size / 2, count: 64 * 1024)  // its pages no longer hold together
+        }
+
+        // Next launch: the copy takes its place, the logs complete it, the app says so.
+        let again = ws.engineAt(2)
+        let log2 = EventLog(again.start())
+        #expect(await log2.waitForFinished())
+        let days = try await again.dailyUsage()
+        #expect(days == expected)
+        sameDays(days.filter { $0.key.description != "2026-12-01" }, reference.days.filter { $0.key != "2026-12-01" }, damage)
+        #expect(try await again.writer.quickCheck())
+        let notice = try #require(await again.repairNotice())
+        #expect(notice.backupDay == "2026-12-01")
+        #expect(notice.message(lang: Langs.fr) == "La base de Token Meter était abîmée. Elle a été remplacée par la sauvegarde du 1 décembre 2026, puis complétée avec les journaux des agents.")
+        #expect(notice.message(lang: Langs.enUS) == "Token Meter’s database was damaged. It was replaced with the backup of December 1, 2026, then completed from the agents’ logs.")
+        // The damaged file is kept aside, not deleted.
+        #expect(FileManager.default.fileExists(atPath: ws.database.path + ".damaged"))
+        // Said once: after the person closes it, it is gone, also after a restart.
+        await again.dismissRepairNotice()
+        #expect(await again.repairNotice() == nil)
+        again.stop()
+        let third = ws.engineAt(3)
+        let log3 = EventLog(third.start())
+        #expect(await log3.waitForFinished())
+        #expect(await third.repairNotice() == nil)
+        #expect(try await third.dailyUsage() == expected)
+        third.stop()
+    }
+
+    @Test func aDamagedBackupIsSkippedForTheOneBefore() async throws {
+        let ws = try Workspace()
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        #expect(await waitForFile(ws.backups.appendingPathComponent("TokenMeter-2026-12-01.sqlite")))
+        engine.setClock { december(2) }
+        let newest = try #require(try await engine.backUpToday())
+        let expected = try await engine.dailyUsage()
+        await closeAll(engine)
+        try scribble(newest, at: 0, count: 100)
+        try scribble(ws.database, at: 0, count: 100)
+        let again = ws.engineAt(3)
+        let log2 = EventLog(again.start())
+        #expect(await log2.waitForFinished())
+        #expect(await again.repairNotice()?.backupDay == "2026-12-01")
+        #expect(try await again.dailyUsage() == expected)
+        again.stop()
+    }
+
+    @Test func withoutABackupTheLogsRebuildItAndTheAppSaysWhatIsMissing() async throws {
+        let ws = try Workspace()
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        let expected = try await engine.dailyUsage()
+        await closeAll(engine)
+        try FileManager.default.removeItem(at: ws.backups)
+        try scribble(ws.database, at: 0, count: 100)
+        let again = ws.engineAt(2)
+        let log2 = EventLog(again.start())
+        #expect(await log2.waitForFinished())
+        #expect(try await again.dailyUsage() == expected)
+        let notice = try #require(await again.repairNotice())
+        #expect(notice.backupDay == nil)
+        #expect(notice.message(lang: Langs.fr) == "La base de Token Meter était abîmée et aucune sauvegarde n’a pu servir. Elle a été refaite avec les journaux des agents : les jours qu’ils avaient déjà effacés manquent.")
+        #expect(notice.message(lang: Langs.enUS) == "Token Meter’s database was damaged and no backup could be used. It was rebuilt from the agents’ logs: days they had already deleted are missing.")
+        again.stop()
+    }
+
+    @Test func aReplacementCutBetweenItsTwoMovesIsFinished() async throws {
+        let ws = try Workspace()
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        let expected = try await engine.dailyUsage()
+        await closeAll(engine)
+        // Cut after the damaged file went aside, before the copy took its place.
+        let restoring = Repair.restoringURL(ws.database)
+        try FileManager.default.moveItem(at: ws.database, to: restoring)
+        let again = ws.engineAt(1)
+        let log2 = EventLog(again.start())
+        #expect(await log2.waitForFinished())
+        #expect(log2.readingCount == 0)          // the copy was put back, nothing read again
+        #expect(try await again.dailyUsage() == expected)
+        #expect(!FileManager.default.fileExists(atPath: restoring.path))
+        await closeAll(again)
+        // Cut before the damaged file went aside: the stale copy is dropped.
+        try FileManager.default.copyItem(at: ws.database, to: restoring)
+        let third = ws.engineAt(1)
+        let log3 = EventLog(third.start())
+        #expect(await log3.waitForFinished())
+        #expect(!FileManager.default.fileExists(atPath: restoring.path))
+        #expect(try await third.dailyUsage() == expected)
+        third.stop()
+    }
+
+    @Test func aWriteCutInTheMiddleLeavesTheDatabaseWhole() async throws {
+        let ws = try Workspace()
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        let before = try await engine.dailyUsage()
+        // A write that stops before its end, then a launch: the half-write is not there.
+        await engine.writer.failWrites(1)
+        try ws.write("proj/cut.jsonl", [answerLine("cut1"), answerLine("cut2")])
+        await engine.refresh()
+        #expect(try await engine.writer.scalar("SELECT COUNT(*) FROM responses WHERE key LIKE 'msg_cut%'") == 0)
+        #expect(try await engine.dailyUsage() == before)
+        #expect(try await engine.writer.quickCheck())
+        engine.stop()
+    }
+
+    // MARK: P-015 [unit] Passer d'un format de base au suivant garde tous les totaux.
+
+    /// A database of format 2 holding what `source` (format 3) holds.
+    private func formatTwoCopy(of source: URL, at url: URL) async throws {
+        let old = Database(url: url, readOnly: false, upTo: 2)
+        try await old.open()
+        #expect(try await old.userVersionValue() == 2)
+        await old.close()
+        let file = try SQLiteFile(path: url.path, readOnly: false)
+        defer { file.close() }
+        try file.exec("ATTACH DATABASE '\(source.path)' AS new")
+        for table in ["agents", "journals", "sessions", "responses", "lines", "unrecognized", "meta"] {
+            let columns = try file.rows("SELECT name FROM pragma_table_info('\(table)')").compactMap { $0.first ?? nil }
+            let list = columns.joined(separator: ",")
+            try file.exec("INSERT INTO main.\(table)(\(list)) SELECT \(list) FROM new.\(table)")
+        }
+        try file.exec("DETACH DATABASE new")
+        #expect(try file.int("PRAGMA user_version") == 2)
+        #expect(try file.int("SELECT COUNT(*) FROM pragma_table_info('responses') WHERE name = 'import_id'") == 0)
+    }
+
+    @Test func movingFromFormatTwoToThreeKeepsEveryTotal() async throws {
+        let ws = try Workspace()
+        let reference = try Reference()
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        let expected = try await engine.dailyUsage()
+        let snapshot = try await engine.usageSnapshot()
+        let raw = try await engine.rawTotals()
+        let keys = Set(try await engine.writer.allResponses().map(\.key))
+        await closeAll(engine)
+        let formatTwo = ws.root.appendingPathComponent("format2/TokenMeter.sqlite")
+        try await formatTwoCopy(of: ws.database, at: formatTwo)
+
+        let migrated = LogEngine(logsFolder: ws.logs, databaseURL: formatTwo, timeZone: paris)
+        migrated.setClock { december(1) }
+        let log2 = EventLog(migrated.start())
+        #expect(await log2.waitForFinished())
+        #expect(log2.readingCount == 0)                       // the journals' places came along: nothing read again
+        #expect(try await migrated.writer.userVersionValue() == 3)
+        #expect(try await migrated.dailyUsage() == expected)
+        sameDays(try await migrated.dailyUsage(), reference.days, "format 3")
+        // The same rows, sessions and hours (SQL gives no order: compared as sets).
+        let snap2 = try await migrated.usageSnapshot()
+        #expect(Set(snap2.rows.map { "\($0)" }) == Set(snapshot.rows.map { "\($0)" }) && snap2.rows.count == snapshot.rows.count)
+        #expect(Set(snap2.sessions.map { "\($0)" }) == Set(snapshot.sessions.map { "\($0)" }) && snap2.sessions.count == snapshot.sessions.count)
+        #expect(Set(snap2.hours.map { "\($0)" }) == Set(snapshot.hours.map { "\($0)" }) && snap2.hours.count == snapshot.hours.count)
+        let after = try await migrated.rawTotals()
+        #expect(after.responses == raw.responses && after.tokens == raw.tokens)
+        #expect(Set(try await migrated.writer.allResponses().map(\.key)) == keys)
+        // The copy made before the change is a whole database of format 2.
+        let before = formatTwo.deletingLastPathComponent().appendingPathComponent("Backups/TokenMeter-before-format3.sqlite")
+        let file = try SQLiteFile(path: before.path, readOnly: true)
+        #expect(try file.int("PRAGMA user_version") == 2)
+        #expect(try file.int("SELECT COUNT(*) FROM responses") == Int64(raw.responses))
+        file.close()
+        migrated.stop()
+    }
+
+    @Test func aChangeOfFormatCutInTheMiddleChangesNothing() async throws {
+        let ws = try Workspace()
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        let expected = try await engine.dailyUsage()
+        await closeAll(engine)
+        let formatTwo = ws.root.appendingPathComponent("format2/TokenMeter.sqlite")
+        try await formatTwoCopy(of: ws.database, at: formatTwo)
+
+        let cut = Database(url: formatTwo, readOnly: false)
+        await cut.failMigrations(1)
+        await #expect(throws: DatabaseError.self) { try await cut.open() }
+        await cut.close()
+        let file = try SQLiteFile(path: formatTwo.path, readOnly: true)
+        #expect(try file.int("PRAGMA user_version") == 2)
+        #expect(try file.int("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('imports','machines')") == 0)
+        file.close()
+        // The next launch makes the change, whole.
+        let again = LogEngine(logsFolder: ws.logs, databaseURL: formatTwo, timeZone: paris)
+        let log2 = EventLog(again.start())
+        #expect(await log2.waitForFinished())
+        #expect(try await again.writer.userVersionValue() == 3)
+        #expect(try await again.dailyUsage() == expected)
+        again.stop()
+    }
+
+    @Test func aDatabaseOfTheFirstFormatKeepsItsHistory() async throws {
+        // The first format is Compteur's: one put where Token Meter keeps its
+        // database is set aside and imported, its deleted days included.
+        let ws = try Workspace()
+        try FileManager.default.createDirectory(at: ws.database.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: Workspace.fixtures.appendingPathComponent("compteur/Compteur.sqlite"), to: ws.database)
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        sameDays(try await engine.dailyUsage(), try Reference(agent: "compteur").days, "first format")
+        #expect(FileManager.default.fileExists(atPath: ws.database.path + ".format1"))
+        #expect(try await engine.writer.wasImported(source: ws.database.path + ".format1"))
+        engine.stop()
+    }
+
+    // MARK: P-015 [unit] Un journal réécrit qui partage des réponses avec un autre n'en perd aucune.
+    // MultiAgentTests.aRewrittenJournalKeepsTheResponsesAnotherJournalGives, and for imported ones:
+
+    @Test func aRewrittenJournalNeverTakesAwayAnImportedResponse() async throws {
+        let ws = try Workspace()
+        let engine = ws.engineAt(1)
+        try await engine.importCompteur(from: try ws.compteurCopy())
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        let before = try await engine.dailyUsage()
+        // A journal Compteur also had is rewritten without its answers.
+        let journal = try #require(ClaudeCodeReader(roots: [ws.logs]).discover().first { !$0.isSubagent && $0.size > 2000 })
+        try ws.write(String(journal.path.dropFirst(ws.logs.path.count + 1)), [answerLine("rewritten", timestamp: "2026-12-01T16:00:00.000Z")])
+        await engine.refresh()
+        let after = try await engine.dailyUsage()
+        #expect(after.values.reduce(0) { $0 + $1.responses } == before.values.reduce(0) { $0 + $1.responses } + 1)
+        engine.stop()
+    }
+
+    // MARK: P-016 [self] La base de Compteur s'importe en lecture seule, y compris les jours que Claude Code a déjà effacés, et les totaux par jour sont les mêmes.
+
+    @Test func compteursDatabaseIsImportedReadOnlyWithItsDeletedDays() async throws {
+        let ws = try Workspace()
+        let reference = try Reference(agent: "compteur")
+        let source = try ws.compteurCopy()
+        // Read only, down to the file system: the file and its folder refuse writes.
+        chmod(source.path, 0o444)
+        chmod(source.deletingLastPathComponent().path, 0o555)
+        let fingerprint = try sha256(source)
+        let modified = try FileManager.default.attributesOfItem(atPath: source.path)[.modificationDate] as? Date
+
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        let result = try await engine.importCompteur(from: source)
+        #expect(result.read == reference.int("responses"))
+        #expect(result.added == reference.int("onlyHere"))
+        #expect(result.alreadyThere == reference.int("fromLogs"))
+        #expect(result.server == reference.int("serverResponses"))
+        #expect(try sha256(source) == fingerprint)
+        #expect(try FileManager.default.attributesOfItem(atPath: source.path)[.modificationDate] as? Date == modified)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: source.deletingLastPathComponent().path) == ["Compteur.sqlite"])
+
+        // Every day is Compteur's, the days only Compteur has included.
+        let days = try await engine.dailyUsage()
+        sameDays(days, reference.days, "after import")
+        let onlyHere = try #require(reference.json["daysOnlyHere"] as? [String])
+        #expect(!onlyHere.isEmpty)
+        for day in onlyHere { #expect(days.keys.contains { $0.description == day }, "deleted day \(day)") }
+
+        // The server: its own machine, named « Serveur », its projects with `serveur:` and the -2 grouped.
+        #expect(try await engine.writer.scalar("SELECT COUNT(*) FROM responses WHERE machine = 'serveur'") == Int64(result.server))
+        #expect(try await engine.writer.scalar("SELECT COUNT(*) FROM machines WHERE id = 'serveur' AND name = 'Serveur'") == 1)
+        let expectedProjects = try #require(reference.json["serverProjects"] as? [String: Int])
+        let snapshot = try await engine.usageSnapshot()
+        var serverProjects: [String: Int] = [:]
+        for row in snapshot.rows where row.project?.hasPrefix("serveur:") == true { serverProjects[row.project!, default: 0] += row.responses }
+        #expect(serverProjects == expectedProjects)
+        #expect(try await engine.writer.scalar("SELECT COUNT(*) FROM sessions WHERE machine = 'serveur' AND project NOT LIKE 'serveur:%'") == 0)
+        // What the app says, in both languages.
+        #expect(result.sentences(lang: Langs.fr) == ["\(Formats.integer(result.added, lang: Langs.fr)) réponses ajoutées depuis Compteur.",
+                                                    "\(Formats.integer(result.alreadyThere, lang: Langs.fr)) réponses étaient déjà comptées."])
+        #expect(result.sentences(lang: Langs.enUS) == ["\(Formats.integer(result.added, lang: Langs.enUS)) responses added from Compteur.",
+                                                      "\(Formats.integer(result.alreadyThere, lang: Langs.enUS)) responses were already counted."])
+        #expect(CompteurImportResult(read: 1, added: 1, server: 0).sentences(lang: Langs.fr)
+                == ["1 réponse ajoutée depuis Compteur.", "0 réponse était déjà comptée."])
+        engine.stop()
+    }
+
+    @Test func todaysBackupHoldsAnImportMadeAfterIt() async throws {
+        // A database damaged the day of an import keeps the imported days.
+        let ws = try Workspace()
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        let today = ws.backups.appendingPathComponent("TokenMeter-2026-12-01.sqlite")
+        #expect(await waitForFile(today))
+        let result = try await engine.importCompteur(from: try ws.compteurCopy())
+        #expect(Backups.healthyResponses(today) == Int64(result.read))
+        await closeAll(engine)
+        try scribble(ws.database, at: 0, count: 100)
+        let again = ws.engineAt(1)
+        let log2 = EventLog(again.start())
+        #expect(await log2.waitForFinished())
+        sameDays(try await again.dailyUsage(), try Reference(agent: "compteur").days, "after the repair")
+        again.stop()
+    }
+
+    @Test func importingBeforeReadingTheLogsGivesTheSameDays() async throws {
+        // The keys of answers without ids (`line:` + journal + place) are the same on both sides.
+        let ws = try Workspace()
+        let engine = ws.engineAt(1)
+        let result = try await engine.importCompteur(from: try ws.compteurCopy())
+        #expect(result.added == result.read)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        sameDays(try await engine.dailyUsage(), try Reference(agent: "compteur").days, "import first")
+        #expect(try await engine.writer.scalar("SELECT COUNT(*) FROM responses WHERE key LIKE 'line:%' AND machine = 'local'")
+                == Int64(30 + 4))    // the 30 of the fake logs, and the 4 of the deleted journals
+        engine.stop()
+    }
+
+    // MARK: P-016 [unit] Importer deux fois ne compte rien en double.
+
+    @Test func importingTwiceCountsNothingTwice() async throws {
+        let ws = try Workspace()
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        let source = try ws.compteurCopy()
+        let first = try await engine.importCompteur(from: source)
+        let days = try await engine.dailyUsage()
+        let rows = try await engine.writer.scalar("SELECT COUNT(*) FROM responses")
+        let sessions = try await engine.writer.scalar("SELECT COUNT(*) FROM sessions")
+        let second = try await engine.importCompteur(from: source)
+        #expect(second.read == first.read)
+        #expect(second.added == 0)
+        #expect(try await engine.dailyUsage() == days)
+        #expect(try await engine.writer.scalar("SELECT COUNT(*) FROM responses") == rows)
+        #expect(try await engine.writer.scalar("SELECT COUNT(*) FROM sessions") == sessions)
+        #expect(try await engine.writer.scalar("SELECT COUNT(*) FROM imports") == 2)
+        // And once more after a restart.
+        engine.stop()
+        let again = ws.engineAt(2)
+        let log2 = EventLog(again.start())
+        #expect(await log2.waitForFinished())
+        #expect(try await again.importCompteur(from: source).added == 0)
+        #expect(try await again.dailyUsage() == days)
+        again.stop()
+    }
+
+    @Test func anImportCutInTheMiddleAddsNothing() async throws {
+        let ws = try Workspace()
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        let days = try await engine.dailyUsage()
+        await engine.writer.failWrites(1)
+        await #expect(throws: DatabaseError.self) { try await engine.importCompteur(from: try ws.compteurCopy()) }
+        #expect(try await engine.dailyUsage() == days)
+        #expect(try await engine.writer.scalar("SELECT COUNT(*) FROM imports") == 0)
+        #expect(try await engine.writer.scalar("SELECT COUNT(*) FROM machines") == 0)
+        // Tried again, it goes through whole.
+        sameDays(try await { try await engine.importCompteur(from: try ws.compteurCopy(name: "again.sqlite")); return try await engine.dailyUsage() }(),
+                 try Reference(agent: "compteur").days, "after the retry")
+        engine.stop()
+    }
+
+    @Test func compteurClosedInWALModeIsImportedFromACopyOfItsFiles() async throws {
+        // A database in WAL mode whose app is closed cannot be opened read-only:
+        // its files are copied, the -wal with them, and nothing is written to them.
+        let ws = try Workspace()
+        let source = try ws.compteurCopy()
+        let file = try SQLiteFile(path: source.path, readOnly: false)
+        try file.exec("PRAGMA journal_mode=WAL")
+        try file.exec("UPDATE meta SET value = '1'")
+        file.close()
+        let names = try FileManager.default.contentsOfDirectory(atPath: source.deletingLastPathComponent().path).sorted()
+        let fingerprints = try names.map { try sha256(source.deletingLastPathComponent().appendingPathComponent($0)) }
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        let result = try await engine.importCompteur(from: source)
+        #expect(result.read == (try Reference(agent: "compteur")).int("responses"))
+        sameDays(try await engine.dailyUsage(), try Reference(agent: "compteur").days, "closed WAL")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: source.deletingLastPathComponent().path).sorted() == names)
+        #expect(try names.map { try sha256(source.deletingLastPathComponent().appendingPathComponent($0)) } == fingerprints)
+        engine.stop()
+    }
+
+    @Test func aFileThatIsNotCompteursIsRefused() async throws {
+        let ws = try Workspace()
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        let own = ws.backups.appendingPathComponent("TokenMeter-2026-12-01.sqlite")
+        #expect(await waitForFile(own))
+        await closeAll(engine)
+        // Token Meter's own database is not Compteur's.
+        let again = ws.engineAt(1)
+        await #expect(throws: CompteurImportError.notCompteur) { try await again.importCompteur(from: own) }
+        let text = ws.root.appendingPathComponent("notes.sqlite")
+        try Data("not a database".utf8).write(to: text)
+        await #expect(throws: (any Error).self) { try await again.importCompteur(from: text) }
+        #expect(try await again.writer.scalar("SELECT COUNT(*) FROM imports") == 0)
+    }
+
+    @Test func aServerProjectIsNamedAsCompteurNamesIt() {
+        #expect(CompteurImport.serverProject("serveur:/home/demo/projets/agenda-2") == "serveur:/home/demo/projets/agenda")
+        #expect(CompteurImport.serverProject("serveur:/home/demo/projets/agenda-12") == "serveur:/home/demo/projets/agenda")
+        #expect(CompteurImport.serverProject("serveur:/home/demo/projets/agenda-1") == "serveur:/home/demo/projets/agenda-1")
+        #expect(CompteurImport.serverProject("serveur:/home/demo/projets/agenda-123") == "serveur:/home/demo/projets/agenda-123")
+        #expect(CompteurImport.serverProject("serveur:/home/demo/projets/agenda-v2") == "serveur:/home/demo/projets/agenda-v2")
+        #expect(CompteurImport.serverProject("/home/demo/projets/meteo-3") == "serveur:/home/demo/projets/meteo")
+        #expect(CompteurImport.serverProject("serveur:/home/demo/projets/-2") == "serveur:/home/demo/projets/-2")
+    }
+}

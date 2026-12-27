@@ -1,0 +1,1415 @@
+{
+  "days": {
+    "2025-10-06": {
+      "cost": 2.298874,
+      "responses": 31,
+      "tokens": 2108087,
+      "unknownPriceResponses": 0
+    },
+    "2025-11-03": {
+      "cost": 0.146673,
+      "responses": 3,
+      "tokens": 316948,
+      "unknownPriceResponses": 0
+    },
+    "2025-11-04": {
+      "cost": 2.420999,
+      "responses": 29,
+      "tokens": 1699891,
+      "unknownPriceResponses": 0
+    },
+    "2025-11-30": {
+      "cost": 0.528846,
+      "responses": 1,
+      "tokens": 143865,
+      "unknownPriceResponses": 0
+    },
+    "2025-12-01": {
+      "cost": 2.668678,
+      "responses": 12,
+      "tokens": 770735,
+      "unknownPriceResponses": 0
+    },
+    "2025-12-02": {
+      "cost": 0.397686,
+      "responses": 12,
+      "tokens": 728879,
+      "unknownPriceResponses": 0
+    },
+    "2025-12-04": {
+      "cost": 0.305299,
+      "responses": 6,
+      "tokens": 395921,
+      "unknownPriceResponses": 0
+    },
+    "2025-12-05": {
+      "cost": 7.240684,
+      "responses": 209,
+      "tokens": 16931259,
+      "unknownPriceResponses": 0
+    },
+    "2025-12-06": {
+      "cost": 0.413052,
+      "responses": 12,
+      "tokens": 667382,
+      "unknownPriceResponses": 0
+    },
+    "2025-12-07": {
+      "cost": 0.511619,
+      "responses": 4,
+      "tokens": 175428,
+      "unknownPriceResponses": 0
+    },
+    "2025-12-14": {
+      "cost": 0.553735,
+      "responses": 3,
+      "tokens": 141893,
+      "unknownPriceResponses": 0
+    },
+    "2025-12-15": {
+      "cost": 0.771122,
+      "responses": 13,
+      "tokens": 928207,
+      "unknownPriceResponses": 0
+    },
+    "2025-12-16": {
+      "cost": 0.388594,
+      "responses": 7,
+      "tokens": 312618,
+      "unknownPriceResponses": 0
+    },
+    "2025-12-19": {
+      "cost": 0.626638,
+      "responses": 3,
+      "tokens": 143463,
+      "unknownPriceResponses": 0
+    },
+    "2025-12-20": {
+      "cost": 0.590207,
+      "responses": 13,
+      "tokens": 558318,
+      "unknownPriceResponses": 0
+    },
+    "2025-12-21": {
+      "cost": 0.362679,
+      "responses": 4,
+      "tokens": 201810,
+      "unknownPriceResponses": 0
+    },
+    "2025-12-22": {
+      "cost": 0.295466,
+      "responses": 27,
+      "tokens": 1221086,
+      "unknownPriceResponses": 0
+    },
+    "2025-12-23": {
+      "cost": 0.012274,
+      "responses": 8,
+      "tokens": 302722,
+      "unknownPriceResponses": 0
+    },
+    "2026-01-05": {
+      "cost": 0.561428,
+      "responses": 8,
+      "tokens": 356930,
+      "unknownPriceResponses": 0
+    },
+    "2026-01-06": {
+      "cost": 0.29436,
+      "responses": 4,
+      "tokens": 187158,
+      "unknownPriceResponses": 0
+    },
+    "2026-01-07": {
+      "cost": 0.573183,
+      "responses": 17,
+      "tokens": 1514763,
+      "unknownPriceResponses": 0
+    },
+    "2026-01-08": {
+      "cost": 1.334675,
+      "responses": 28,
+      "tokens": 1669532,
+      "unknownPriceResponses": 0
+    },
+    "2026-01-09": {
+      "cost": 0.714894,
+      "responses": 8,
+      "tokens": 568171,
+      "unknownPriceResponses": 0
+    },
+    "2026-01-10": {
+      "cost": 0.102637,
+      "responses": 4,
+      "tokens": 94133,
+      "unknownPriceResponses": 0
+    },
+    "2026-01-12": {
+      "cost": 0.014771,
+      "responses": 7,
+      "tokens": 360672,
+      "unknownPriceResponses": 0
+    },
+    "2026-01-14": {
+      "cost": 2.151425,
+      "responses": 22,
+      "tokens": 1630672,
+      "unknownPriceResponses": 0
+    },
+    "2026-01-15": {
+      "cost": 0.257009,
+      "responses": 7,
+      "tokens": 420981,
+      "unknownPriceResponses": 0
+    },
+    "2026-01-16": {
+      "cost": 0.007431,
+      "responses": 5,
+      "tokens": 172600,
+      "unknownPriceResponses": 0
+    },
+    "2026-01-19": {
+      "cost": 0.738556,
+      "responses": 11,
+      "tokens": 410968,
+      "unknownPriceResponses": 0
+    },
+    "2026-01-20": {
+      "cost": 0.691002,
+      "responses": 26,
+      "tokens": 1654720,
+      "unknownPriceResponses": 0
+    },
+    "2026-01-21": {
+      "cost": 0.46758,
+      "responses": 8,
+      "tokens": 278677,
+      "unknownPriceResponses": 0
+    },
+    "2026-01-22": {
+      "cost": 4.948486,
+      "responses": 81,
+      "tokens": 7713737,
+      "unknownPriceResponses": 0
+    },
+    "2026-01-23": {
+      "cost": 0.673211,
+      "responses": 11,
+      "tokens": 604943,
+      "unknownPriceResponses": 0
+    },
+    "2026-01-26": {
+      "cost": 1.627102,
+      "responses": 48,
+      "tokens": 3378824,
+      "unknownPriceResponses": 0
+    },
+    "2026-01-27": {
+      "cost": 0.953539,
+      "responses": 10,
+      "tokens": 383690,
+      "unknownPriceResponses": 0
+    },
+    "2026-01-28": {
+      "cost": 1.628228,
+      "responses": 32,
+      "tokens": 2861651,
+      "unknownPriceResponses": 0
+    },
+    "2026-01-29": {
+      "cost": 0.180168,
+      "responses": 7,
+      "tokens": 221355,
+      "unknownPriceResponses": 0
+    },
+    "2026-01-30": {
+      "cost": 0.58973,
+      "responses": 17,
+      "tokens": 1413916,
+      "unknownPriceResponses": 0
+    },
+    "2026-02-01": {
+      "cost": 0.776677,
+      "responses": 19,
+      "tokens": 2086624,
+      "unknownPriceResponses": 0
+    },
+    "2026-02-03": {
+      "cost": 0.620779,
+      "responses": 21,
+      "tokens": 1583009,
+      "unknownPriceResponses": 0
+    },
+    "2026-02-04": {
+      "cost": 1.303695,
+      "responses": 40,
+      "tokens": 2166693,
+      "unknownPriceResponses": 0
+    },
+    "2026-02-09": {
+      "cost": 1.697109,
+      "responses": 18,
+      "tokens": 1944403,
+      "unknownPriceResponses": 0
+    },
+    "2026-02-10": {
+      "cost": 1.838463,
+      "responses": 56,
+      "tokens": 4115905,
+      "unknownPriceResponses": 0
+    },
+    "2026-02-13": {
+      "cost": 0.194493,
+      "responses": 6,
+      "tokens": 343450,
+      "unknownPriceResponses": 0
+    },
+    "2026-02-23": {
+      "cost": 0.005481,
+      "responses": 4,
+      "tokens": 63116,
+      "unknownPriceResponses": 0
+    },
+    "2026-02-24": {
+      "cost": 2.870282,
+      "responses": 34,
+      "tokens": 2083686,
+      "unknownPriceResponses": 0
+    },
+    "2026-02-25": {
+      "cost": 0.400443,
+      "responses": 12,
+      "tokens": 709742,
+      "unknownPriceResponses": 0
+    },
+    "2026-02-26": {
+      "cost": 0.137931,
+      "responses": 6,
+      "tokens": 193860,
+      "unknownPriceResponses": 0
+    },
+    "2026-02-27": {
+      "cost": 0.379979,
+      "responses": 7,
+      "tokens": 261756,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-02": {
+      "cost": 0.732843,
+      "responses": 6,
+      "tokens": 306068,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-03": {
+      "cost": 0.569568,
+      "responses": 7,
+      "tokens": 500427,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-04": {
+      "cost": 0.235844,
+      "responses": 6,
+      "tokens": 355881,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-05": {
+      "cost": 0.297442,
+      "responses": 11,
+      "tokens": 476599,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-06": {
+      "cost": 0.346253,
+      "responses": 5,
+      "tokens": 165307,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-07": {
+      "cost": 1.197549,
+      "responses": 9,
+      "tokens": 609360,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-09": {
+      "cost": 1.900616,
+      "responses": 63,
+      "tokens": 4230228,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-10": {
+      "cost": 0.261684,
+      "responses": 8,
+      "tokens": 394105,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-13": {
+      "cost": 4.601075,
+      "responses": 90,
+      "tokens": 8604553,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-15": {
+      "cost": 0.97716,
+      "responses": 7,
+      "tokens": 403176,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-16": {
+      "cost": 0.413415,
+      "responses": 7,
+      "tokens": 289577,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-17": {
+      "cost": 1.086181,
+      "responses": 17,
+      "tokens": 1233344,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-18": {
+      "cost": 8.096512,
+      "responses": 249,
+      "tokens": 21736663,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-19": {
+      "cost": 0.374286,
+      "responses": 4,
+      "tokens": 197846,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-20": {
+      "cost": 6.668316,
+      "responses": 168,
+      "tokens": 16426895,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-21": {
+      "cost": 0.435964,
+      "responses": 13,
+      "tokens": 808659,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-23": {
+      "cost": 0.318541,
+      "responses": 4,
+      "tokens": 101920,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-24": {
+      "cost": 0.757155,
+      "responses": 12,
+      "tokens": 818941,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-27": {
+      "cost": 0.223462,
+      "responses": 9,
+      "tokens": 488485,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-28": {
+      "cost": 0.437075,
+      "responses": 41,
+      "tokens": 2332832,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-29": {
+      "cost": 0.321553,
+      "responses": 12,
+      "tokens": 675126,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-30": {
+      "cost": 0.296497,
+      "responses": 11,
+      "tokens": 610887,
+      "unknownPriceResponses": 0
+    },
+    "2026-03-31": {
+      "cost": 0.303675,
+      "responses": 8,
+      "tokens": 395991,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-01": {
+      "cost": 1.329826,
+      "responses": 18,
+      "tokens": 1654010,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-02": {
+      "cost": 1.179545,
+      "responses": 37,
+      "tokens": 2694355,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-04": {
+      "cost": 0.008067,
+      "responses": 6,
+      "tokens": 190215,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-06": {
+      "cost": 0.352453,
+      "responses": 4,
+      "tokens": 181707,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-07": {
+      "cost": 0.221988,
+      "responses": 9,
+      "tokens": 388989,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-08": {
+      "cost": 2.828252,
+      "responses": 61,
+      "tokens": 4529957,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-09": {
+      "cost": 0.586871,
+      "responses": 9,
+      "tokens": 534135,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-10": {
+      "cost": 0.943773,
+      "responses": 13,
+      "tokens": 971749,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-11": {
+      "cost": 1.317702,
+      "responses": 18,
+      "tokens": 1654623,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-12": {
+      "cost": 0.102809,
+      "responses": 3,
+      "tokens": 49790,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-13": {
+      "cost": 0.357909,
+      "responses": 5,
+      "tokens": 197657,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-14": {
+      "cost": 2.513654,
+      "responses": 38,
+      "tokens": 2780987,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-15": {
+      "cost": 2.099368,
+      "responses": 29,
+      "tokens": 1789341,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-16": {
+      "cost": 0.439986,
+      "responses": 5,
+      "tokens": 252789,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-17": {
+      "cost": 1.071705,
+      "responses": 29,
+      "tokens": 2072387,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-20": {
+      "cost": 0.175402,
+      "responses": 5,
+      "tokens": 233339,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-21": {
+      "cost": 22.501865,
+      "responses": 310,
+      "tokens": 29242342,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-22": {
+      "cost": 0.25083,
+      "responses": 3,
+      "tokens": 168016,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-23": {
+      "cost": 3.054955,
+      "responses": 59,
+      "tokens": 4605032,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-25": {
+      "cost": 0.192356,
+      "responses": 3,
+      "tokens": 97601,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-27": {
+      "cost": 1.742445,
+      "responses": 39,
+      "tokens": 2688319,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-28": {
+      "cost": 0.129257,
+      "responses": 3,
+      "tokens": 95144,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-29": {
+      "cost": 0.260509,
+      "responses": 3,
+      "tokens": 117785,
+      "unknownPriceResponses": 0
+    },
+    "2026-04-30": {
+      "cost": 1.154073,
+      "responses": 9,
+      "tokens": 552715,
+      "unknownPriceResponses": 0
+    },
+    "2026-05-04": {
+      "cost": 16.180403,
+      "responses": 199,
+      "tokens": 18967434,
+      "unknownPriceResponses": 0
+    },
+    "2026-05-05": {
+      "cost": 0.009384,
+      "responses": 8,
+      "tokens": 189167,
+      "unknownPriceResponses": 0
+    },
+    "2026-05-06": {
+      "cost": 0.59146,
+      "responses": 18,
+      "tokens": 1581576,
+      "unknownPriceResponses": 0
+    },
+    "2026-05-07": {
+      "cost": 2.228069,
+      "responses": 63,
+      "tokens": 4298285,
+      "unknownPriceResponses": 0
+    },
+    "2026-05-08": {
+      "cost": 0.373814,
+      "responses": 7,
+      "tokens": 243951,
+      "unknownPriceResponses": 0
+    },
+    "2026-05-11": {
+      "cost": 1.089009,
+      "responses": 10,
+      "tokens": 441731,
+      "unknownPriceResponses": 0
+    },
+    "2026-05-12": {
+      "cost": 2.122598,
+      "responses": 44,
+      "tokens": 1687902,
+      "unknownPriceResponses": 0
+    },
+    "2026-05-14": {
+      "cost": 0.892436,
+      "responses": 15,
+      "tokens": 951761,
+      "unknownPriceResponses": 0
+    },
+    "2026-05-15": {
+      "cost": 0.486216,
+      "responses": 7,
+      "tokens": 268666,
+      "unknownPriceResponses": 0
+    },
+    "2026-05-18": {
+      "cost": 0.641804,
+      "responses": 9,
+      "tokens": 598495,
+      "unknownPriceResponses": 0
+    },
+    "2026-05-19": {
+      "cost": 0.490769,
+      "responses": 4,
+      "tokens": 106754,
+      "unknownPriceResponses": 0
+    },
+    "2026-05-20": {
+      "cost": 1.134914,
+      "responses": 26,
+      "tokens": 1621909,
+      "unknownPriceResponses": 0
+    },
+    "2026-05-21": {
+      "cost": 0.374392,
+      "responses": 15,
+      "tokens": 764145,
+      "unknownPriceResponses": 0
+    },
+    "2026-05-25": {
+      "cost": 0.367411,
+      "responses": 13,
+      "tokens": 850548,
+      "unknownPriceResponses": 0
+    },
+    "2026-05-26": {
+      "cost": 13.4947,
+      "responses": 257,
+      "tokens": 24146253,
+      "unknownPriceResponses": 0
+    },
+    "2026-05-27": {
+      "cost": 0.131452,
+      "responses": 5,
+      "tokens": 128402,
+      "unknownPriceResponses": 0
+    },
+    "2026-05-28": {
+      "cost": 2.180421,
+      "responses": 49,
+      "tokens": 2339642,
+      "unknownPriceResponses": 0
+    },
+    "2026-05-29": {
+      "cost": 1.685504,
+      "responses": 12,
+      "tokens": 1046545,
+      "unknownPriceResponses": 0
+    },
+    "2026-05-30": {
+      "cost": 0.314803,
+      "responses": 10,
+      "tokens": 578208,
+      "unknownPriceResponses": 0
+    },
+    "2026-06-01": {
+      "cost": 0.457439,
+      "responses": 6,
+      "tokens": 285112,
+      "unknownPriceResponses": 0
+    },
+    "2026-06-02": {
+      "cost": 2.545046,
+      "responses": 38,
+      "tokens": 2912291,
+      "unknownPriceResponses": 0
+    },
+    "2026-06-03": {
+      "cost": 0.66485,
+      "responses": 6,
+      "tokens": 199019,
+      "unknownPriceResponses": 0
+    },
+    "2026-06-04": {
+      "cost": 0.810119,
+      "responses": 15,
+      "tokens": 839316,
+      "unknownPriceResponses": 0
+    },
+    "2026-06-05": {
+      "cost": 0.719349,
+      "responses": 22,
+      "tokens": 2089775,
+      "unknownPriceResponses": 0
+    },
+    "2026-06-06": {
+      "cost": 0.536535,
+      "responses": 3,
+      "tokens": 156938,
+      "unknownPriceResponses": 0
+    },
+    "2026-06-08": {
+      "cost": 3.224089,
+      "responses": 90,
+      "tokens": 9670039,
+      "unknownPriceResponses": 0
+    },
+    "2026-06-10": {
+      "cost": 0.032273,
+      "responses": 20,
+      "tokens": 1033156,
+      "unknownPriceResponses": 0
+    },
+    "2026-06-11": {
+      "cost": 0.546773,
+      "responses": 9,
+      "tokens": 516837,
+      "unknownPriceResponses": 0
+    },
+    "2026-06-14": {
+      "cost": 0.29885,
+      "responses": 3,
+      "tokens": 113250,
+      "unknownPriceResponses": 0
+    },
+    "2026-06-15": {
+      "cost": 0.800944,
+      "responses": 13,
+      "tokens": 865341,
+      "unknownPriceResponses": 0
+    },
+    "2026-06-17": {
+      "cost": 0.124254,
+      "responses": 3,
+      "tokens": 97359,
+      "unknownPriceResponses": 0
+    },
+    "2026-06-18": {
+      "cost": 0.163157,
+      "responses": 3,
+      "tokens": 151431,
+      "unknownPriceResponses": 0
+    },
+    "2026-06-19": {
+      "cost": 0.005727,
+      "responses": 3,
+      "tokens": 84914,
+      "unknownPriceResponses": 0
+    },
+    "2026-06-22": {
+      "cost": 1.312729,
+      "responses": 26,
+      "tokens": 1365269,
+      "unknownPriceResponses": 0
+    },
+    "2026-06-23": {
+      "cost": 12.995906,
+      "responses": 244,
+      "tokens": 23473649,
+      "unknownPriceResponses": 0
+    },
+    "2026-06-24": {
+      "cost": 0.835225,
+      "responses": 47,
+      "tokens": 2684235,
+      "unknownPriceResponses": 0
+    },
+    "2026-06-27": {
+      "cost": 0.140421,
+      "responses": 3,
+      "tokens": 129651,
+      "unknownPriceResponses": 0
+    },
+    "2026-06-28": {
+      "cost": 0.455707,
+      "responses": 13,
+      "tokens": 1064450,
+      "unknownPriceResponses": 0
+    },
+    "2026-06-29": {
+      "cost": 0.80019,
+      "responses": 6,
+      "tokens": 281284,
+      "unknownPriceResponses": 0
+    },
+    "2026-07-01": {
+      "cost": 5.074202,
+      "responses": 80,
+      "tokens": 7723394,
+      "unknownPriceResponses": 0
+    },
+    "2026-07-02": {
+      "cost": 3.249749,
+      "responses": 55,
+      "tokens": 3047935,
+      "unknownPriceResponses": 0
+    },
+    "2026-07-03": {
+      "cost": 0.565167,
+      "responses": 12,
+      "tokens": 551388,
+      "unknownPriceResponses": 0
+    },
+    "2026-07-04": {
+      "cost": 0.1203,
+      "responses": 3,
+      "tokens": 108930,
+      "unknownPriceResponses": 0
+    },
+    "2026-07-06": {
+      "cost": 1.934817,
+      "responses": 32,
+      "tokens": 2014585,
+      "unknownPriceResponses": 0
+    },
+    "2026-07-07": {
+      "cost": 1.826336,
+      "responses": 16,
+      "tokens": 1151918,
+      "unknownPriceResponses": 0
+    },
+    "2026-07-08": {
+      "cost": 0.757579,
+      "responses": 20,
+      "tokens": 1734767,
+      "unknownPriceResponses": 0
+    },
+    "2026-07-09": {
+      "cost": 4.832103,
+      "responses": 95,
+      "tokens": 8806427,
+      "unknownPriceResponses": 0
+    },
+    "2026-07-10": {
+      "cost": 1.265134,
+      "responses": 18,
+      "tokens": 1692210,
+      "unknownPriceResponses": 0
+    },
+    "2026-07-13": {
+      "cost": 4.16549,
+      "responses": 150,
+      "tokens": 12541151,
+      "unknownPriceResponses": 0
+    },
+    "2026-07-14": {
+      "cost": 0.20463,
+      "responses": 7,
+      "tokens": 273264,
+      "unknownPriceResponses": 0
+    },
+    "2026-07-15": {
+      "cost": 1.32785,
+      "responses": 25,
+      "tokens": 1395395,
+      "unknownPriceResponses": 0
+    },
+    "2026-07-16": {
+      "cost": 0.321104,
+      "responses": 6,
+      "tokens": 186230,
+      "unknownPriceResponses": 0
+    },
+    "2026-07-17": {
+      "cost": 2.634902,
+      "responses": 30,
+      "tokens": 2374102,
+      "unknownPriceResponses": 0
+    },
+    "2026-07-20": {
+      "cost": 0.347715,
+      "responses": 10,
+      "tokens": 701426,
+      "unknownPriceResponses": 0
+    },
+    "2026-07-22": {
+      "cost": 0.72827,
+      "responses": 10,
+      "tokens": 616814,
+      "unknownPriceResponses": 0
+    },
+    "2026-07-30": {
+      "cost": 0.530168,
+      "responses": 9,
+      "tokens": 483232,
+      "unknownPriceResponses": 0
+    },
+    "2026-07-31": {
+      "cost": 0.383506,
+      "responses": 6,
+      "tokens": 306817,
+      "unknownPriceResponses": 0
+    },
+    "2026-08-17": {
+      "cost": 2.087992,
+      "responses": 29,
+      "tokens": 2160646,
+      "unknownPriceResponses": 0
+    },
+    "2026-08-18": {
+      "cost": 0.295455,
+      "responses": 10,
+      "tokens": 452124,
+      "unknownPriceResponses": 0
+    },
+    "2026-08-19": {
+      "cost": 1.668502,
+      "responses": 15,
+      "tokens": 913275,
+      "unknownPriceResponses": 0
+    },
+    "2026-08-20": {
+      "cost": 1.136359,
+      "responses": 19,
+      "tokens": 1311150,
+      "unknownPriceResponses": 0
+    },
+    "2026-08-21": {
+      "cost": 0.27716,
+      "responses": 15,
+      "tokens": 671136,
+      "unknownPriceResponses": 0
+    },
+    "2026-08-22": {
+      "cost": 0.016383,
+      "responses": 9,
+      "tokens": 440109,
+      "unknownPriceResponses": 0
+    },
+    "2026-08-24": {
+      "cost": 0.419182,
+      "responses": 4,
+      "tokens": 230421,
+      "unknownPriceResponses": 0
+    },
+    "2026-08-25": {
+      "cost": 1.754263,
+      "responses": 45,
+      "tokens": 2585114,
+      "unknownPriceResponses": 0
+    },
+    "2026-08-26": {
+      "cost": 1.741548,
+      "responses": 44,
+      "tokens": 2915598,
+      "unknownPriceResponses": 2
+    },
+    "2026-08-27": {
+      "cost": 2.255459,
+      "responses": 22,
+      "tokens": 1552303,
+      "unknownPriceResponses": 0
+    },
+    "2026-08-28": {
+      "cost": 0.768986,
+      "responses": 16,
+      "tokens": 844563,
+      "unknownPriceResponses": 0
+    },
+    "2026-08-29": {
+      "cost": 0.454443,
+      "responses": 5,
+      "tokens": 146231,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-01": {
+      "cost": 0.868429,
+      "responses": 23,
+      "tokens": 2652883,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-02": {
+      "cost": 2.819611,
+      "responses": 43,
+      "tokens": 3826508,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-03": {
+      "cost": 1.51205,
+      "responses": 39,
+      "tokens": 2730461,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-04": {
+      "cost": 0.403994,
+      "responses": 7,
+      "tokens": 380626,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-06": {
+      "cost": 0.610214,
+      "responses": 34,
+      "tokens": 1978329,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-08": {
+      "cost": 0.694644,
+      "responses": 10,
+      "tokens": 623270,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-10": {
+      "cost": 0.910535,
+      "responses": 19,
+      "tokens": 1381829,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-11": {
+      "cost": 0.47556,
+      "responses": 7,
+      "tokens": 321742,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-12": {
+      "cost": 0.637134,
+      "responses": 10,
+      "tokens": 678906,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-13": {
+      "cost": 0.415652,
+      "responses": 10,
+      "tokens": 785765,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-14": {
+      "cost": 2.832984,
+      "responses": 71,
+      "tokens": 4488670,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-15": {
+      "cost": 0.939574,
+      "responses": 28,
+      "tokens": 2396840,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-16": {
+      "cost": 0.516392,
+      "responses": 6,
+      "tokens": 409889,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-18": {
+      "cost": 0.400275,
+      "responses": 6,
+      "tokens": 302365,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-19": {
+      "cost": 0.160707,
+      "responses": 3,
+      "tokens": 134327,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-20": {
+      "cost": 0.861221,
+      "responses": 8,
+      "tokens": 350799,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-21": {
+      "cost": 1.154841,
+      "responses": 51,
+      "tokens": 3195369,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-22": {
+      "cost": 0.804278,
+      "responses": 19,
+      "tokens": 1017924,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-28": {
+      "cost": 0.341316,
+      "responses": 10,
+      "tokens": 693917,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-29": {
+      "cost": 0.465898,
+      "responses": 6,
+      "tokens": 318322,
+      "unknownPriceResponses": 0
+    },
+    "2026-09-30": {
+      "cost": 0.180826,
+      "responses": 8,
+      "tokens": 324648,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-01": {
+      "cost": 1.698174,
+      "responses": 64,
+      "tokens": 5070248,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-02": {
+      "cost": 0.630955,
+      "responses": 9,
+      "tokens": 585250,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-04": {
+      "cost": 0.116673,
+      "responses": 4,
+      "tokens": 157922,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-05": {
+      "cost": 3.016479,
+      "responses": 28,
+      "tokens": 2276179,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-06": {
+      "cost": 2.393443,
+      "responses": 41,
+      "tokens": 3713676,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-07": {
+      "cost": 4.946448,
+      "responses": 88,
+      "tokens": 7149359,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-09": {
+      "cost": 1.734733,
+      "responses": 24,
+      "tokens": 2635348,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-12": {
+      "cost": 0.437809,
+      "responses": 3,
+      "tokens": 144077,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-13": {
+      "cost": 1.692607,
+      "responses": 13,
+      "tokens": 857750,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-15": {
+      "cost": 1.54857,
+      "responses": 41,
+      "tokens": 2730277,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-17": {
+      "cost": 0.179364,
+      "responses": 3,
+      "tokens": 101359,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-18": {
+      "cost": 0.362317,
+      "responses": 4,
+      "tokens": 182848,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-19": {
+      "cost": 4.937065,
+      "responses": 48,
+      "tokens": 5204983,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-20": {
+      "cost": 2.411318,
+      "responses": 26,
+      "tokens": 1910422,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-21": {
+      "cost": 2.458139,
+      "responses": 18,
+      "tokens": 1203795,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-23": {
+      "cost": 0.904498,
+      "responses": 15,
+      "tokens": 1245823,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-24": {
+      "cost": 0.886862,
+      "responses": 11,
+      "tokens": 835777,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-25": {
+      "cost": 0.238748,
+      "responses": 5,
+      "tokens": 158219,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-26": {
+      "cost": 0.476603,
+      "responses": 23,
+      "tokens": 1473700,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-27": {
+      "cost": 0.311759,
+      "responses": 8,
+      "tokens": 544297,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-28": {
+      "cost": 0.26901,
+      "responses": 3,
+      "tokens": 88588,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-29": {
+      "cost": 0.732254,
+      "responses": 7,
+      "tokens": 269513,
+      "unknownPriceResponses": 0
+    },
+    "2026-10-30": {
+      "cost": 1.558496,
+      "responses": 22,
+      "tokens": 1955173,
+      "unknownPriceResponses": 0
+    },
+    "2026-11-02": {
+      "cost": 0.416876,
+      "responses": 6,
+      "tokens": 383326,
+      "unknownPriceResponses": 0
+    },
+    "2026-11-03": {
+      "cost": 0.705417,
+      "responses": 23,
+      "tokens": 1567220,
+      "unknownPriceResponses": 0
+    },
+    "2026-11-05": {
+      "cost": 0.44258,
+      "responses": 15,
+      "tokens": 909775,
+      "unknownPriceResponses": 0
+    },
+    "2026-11-06": {
+      "cost": 0.302227,
+      "responses": 9,
+      "tokens": 562345,
+      "unknownPriceResponses": 0
+    },
+    "2026-11-08": {
+      "cost": 0.455186,
+      "responses": 8,
+      "tokens": 282901,
+      "unknownPriceResponses": 0
+    },
+    "2026-11-09": {
+      "cost": 0.435481,
+      "responses": 16,
+      "tokens": 763544,
+      "unknownPriceResponses": 10
+    },
+    "2026-11-10": {
+      "cost": 0.45978,
+      "responses": 26,
+      "tokens": 1566769,
+      "unknownPriceResponses": 11
+    },
+    "2026-11-11": {
+      "cost": 0.442381,
+      "responses": 30,
+      "tokens": 1965122,
+      "unknownPriceResponses": 15
+    },
+    "2026-11-12": {
+      "cost": 1.135285,
+      "responses": 44,
+      "tokens": 2106600,
+      "unknownPriceResponses": 13
+    },
+    "2026-11-13": {
+      "cost": 0.488279,
+      "responses": 29,
+      "tokens": 2095413,
+      "unknownPriceResponses": 14
+    },
+    "2026-11-16": {
+      "cost": 0.444103,
+      "responses": 4,
+      "tokens": 144393,
+      "unknownPriceResponses": 0
+    },
+    "2026-11-17": {
+      "cost": 0.689908,
+      "responses": 10,
+      "tokens": 758083,
+      "unknownPriceResponses": 0
+    },
+    "2026-11-18": {
+      "cost": 0.973316,
+      "responses": 14,
+      "tokens": 1196239,
+      "unknownPriceResponses": 0
+    },
+    "2026-11-19": {
+      "cost": 0.306034,
+      "responses": 3,
+      "tokens": 66054,
+      "unknownPriceResponses": 0
+    },
+    "2026-11-20": {
+      "cost": 7.249153,
+      "responses": 64,
+      "tokens": 4363281,
+      "unknownPriceResponses": 0
+    },
+    "2026-11-21": {
+      "cost": 4.587035,
+      "responses": 37,
+      "tokens": 2632646,
+      "unknownPriceResponses": 0
+    },
+    "2026-11-22": {
+      "cost": 0.300384,
+      "responses": 8,
+      "tokens": 550194,
+      "unknownPriceResponses": 0
+    },
+    "2026-11-24": {
+      "cost": 0.437976,
+      "responses": 25,
+      "tokens": 1281586,
+      "unknownPriceResponses": 0
+    },
+    "2026-11-25": {
+      "cost": 1.41725,
+      "responses": 24,
+      "tokens": 1504215,
+      "unknownPriceResponses": 0
+    },
+    "2026-11-27": {
+      "cost": 0.843785,
+      "responses": 13,
+      "tokens": 978042,
+      "unknownPriceResponses": 0
+    },
+    "2026-11-28": {
+      "cost": 1.446921,
+      "responses": 66,
+      "tokens": 3652545,
+      "unknownPriceResponses": 0
+    },
+    "2026-11-30": {
+      "cost": 2.171948,
+      "responses": 22,
+      "tokens": 1651776,
+      "unknownPriceResponses": 0
+    },
+    "2026-12-01": {
+      "cost": 2.699484,
+      "responses": 28,
+      "tokens": 1998931,
+      "unknownPriceResponses": 0
+    }
+  },
+  "daysOnlyHere": [
+    "2025-10-06",
+    "2025-11-03",
+    "2025-11-04",
+    "2025-11-30",
+    "2025-12-01",
+    "2026-11-21"
+  ],
+  "deletedJournals": 87,
+  "fromLogs": 5863,
+  "onlyHere": 214,
+  "responses": 6077,
+  "serverProjects": {
+    "serveur:/home/demo/projets/agenda": 97,
+    "serveur:/home/demo/projets/meteo": 23,
+    "serveur:/home/demo/projets/meteo-1": 8
+  },
+  "serverResponses": 127,
+  "sessions": 318
+}

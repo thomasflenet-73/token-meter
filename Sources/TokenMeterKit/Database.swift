@@ -95,8 +95,10 @@ struct DatabaseError: Error, CustomStringConvertible {
 /// The engine makes a writer instance and a read-only instance, so reading
 /// totals never waits for a write.
 ///
-/// Format 2, decided once for every agent (ticket 02). Schema version in
-/// `PRAGMA user_version`. Only numbers, dates, model ids, project paths and
+/// Format 3 (ticket 04): format 2, decided once for every agent (ticket 02),
+/// plus `imports`, `machines` and `responses.import_id`. Schema version in
+/// `PRAGMA user_version`; `migrations` takes a database from one format to
+/// the next, after a copy in `Backups/` (`<name>-before-format<n>.sqlite`). Only numbers, dates, model ids, project paths and
 /// identifiers go in, never a word of a conversation.
 /// - `responses`: one row per response, raw tokens, never a cost. Agent,
 ///   machine, provider, model, mode, geo, reasoning (shown, never added),
@@ -113,8 +115,14 @@ struct DatabaseError: Error, CustomStringConvertible {
 /// - `unrecognized`: lines with tokens the reader did not understand.
 /// - `agents`: which agents are cut (not read, not counted, history kept).
 /// - `meta`: key and value.
+/// - `imports` (format 3): every import of another app's history (Compteur),
+///   with what it read and added. An imported response points to it
+///   (`responses.import_id`); it has no line, and a rewritten journal that
+///   also gave it never takes it away.
+/// - `machines` (format 3): the name of every machine other than this Mac
+///   (`serveur`, « Serveur », for the server Compteur copied). Ticket 21 adds the rest.
 actor Database {
-    static let schemaVersion: Int32 = 2
+    static let schemaVersion: Int32 = 3
     /// A slot is 15 minutes: every real time zone offset is a multiple of it,
     /// so a slot never straddles midnight.
     static let slotSeconds = 900.0
@@ -131,13 +139,24 @@ actor Database {
     private var groupsCache: (version: Int, groups: [UsageGroup])?
     private var projectGroupsCache: (version: Int, groups: [ProjectGroup], spans: [(project: String?, first: Double, last: Double)])?
 
-    init(url: URL, readOnly: Bool, longPrompt: @escaping @Sendable (String, Int) -> Bool = { model, length in
+    /// The format `open` brings the database to: `schemaVersion`, except in
+    /// tests that make a database of an older format.
+    private let target: Int32
+    /// A database of the first format set aside by `open` (`<name>.format1`):
+    /// the engine imports it.
+    private(set) var setAsideFirstFormatURL: URL?
+
+    init(url: URL, readOnly: Bool, upTo target: Int32 = Database.schemaVersion,
+         longPrompt: @escaping @Sendable (String, Int) -> Bool = { model, length in
         PriceTable.standard.isLongPrompt(model: model, promptLength: length)
     }) {
         self.url = url
         self.readOnly = readOnly
+        self.target = target
         self.longPrompt = longPrompt
     }
+
+    var isOpen: Bool { db != nil }
 
     isolated deinit {
         for s in cache.values { sqlite3_finalize(s) }
@@ -199,10 +218,11 @@ actor Database {
         })
     }
 
-    /// A database of the first format (before ticket 02, a few hours old at
-    /// most, and only ever made from journals that are still there) is kept
-    /// aside as `<name>.format1`, and a new one starts. Returns true when it
-    /// did, and the connection is closed.
+    /// A database of the first format (Compteur's tables, before ticket 02)
+    /// is kept aside as `<name>.format1`, and a new one starts; the engine
+    /// then imports it like Compteur's (`importCompteur`), so its history
+    /// stays, the days its journals lost included. Returns true when it did,
+    /// and the connection is closed.
     private func setAsideFirstFormat() throws -> Bool {
         guard try userVersion() == 1 else { return false }
         close()
@@ -212,6 +232,7 @@ actor Database {
         for suffix in ["", "-wal", "-shm"] where fm.fileExists(atPath: url.path + suffix) {
             try fm.moveItem(atPath: url.path + suffix, toPath: aside.path + suffix)
         }
+        setAsideFirstFormatURL = aside
         return true
     }
 
@@ -225,92 +246,152 @@ actor Database {
         db = nil
     }
 
+    /// Every format, in order: the SQL that takes a database from the format
+    /// before to this one, in one transaction. A new file runs them all.
+    /// Never change a step that shipped: add the next one.
+    static let migrations: [(version: Int32, sql: String)] = [
+        (2, """
+        CREATE TABLE IF NOT EXISTS agents(
+            id TEXT PRIMARY KEY,
+            enabled INTEGER NOT NULL DEFAULT 1);
+        CREATE TABLE IF NOT EXISTS journals(
+            id INTEGER PRIMARY KEY,
+            agent TEXT NOT NULL,
+            path TEXT NOT NULL UNIQUE,
+            session TEXT NOT NULL,
+            is_subagent INTEGER NOT NULL,
+            size INTEGER NOT NULL,
+            position INTEGER NOT NULL,
+            mtime REAL NOT NULL,
+            head_hash BLOB NOT NULL,
+            tail_hash BLOB NOT NULL,
+            cursor TEXT,
+            reader_version INTEGER NOT NULL,
+            absent INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS sessions(
+            agent TEXT NOT NULL,
+            id TEXT NOT NULL,
+            machine TEXT NOT NULL,
+            project TEXT,
+            folder TEXT,
+            first_ts REAL,
+            last_ts REAL,
+            PRIMARY KEY(agent, id));
+        CREATE TABLE IF NOT EXISTS responses(
+            id INTEGER PRIMARY KEY,
+            key TEXT NOT NULL UNIQUE,
+            agent TEXT NOT NULL,
+            machine TEXT NOT NULL,
+            provider TEXT,
+            model TEXT NOT NULL,
+            ts REAL NOT NULL,
+            slot INTEGER NOT NULL,
+            session TEXT NOT NULL,
+            is_subagent INTEGER NOT NULL,
+            input INTEGER NOT NULL,
+            output INTEGER NOT NULL,
+            cache_write_5m INTEGER NOT NULL,
+            cache_write_1h INTEGER NOT NULL,
+            cache_read INTEGER NOT NULL,
+            web_searches INTEGER NOT NULL,
+            reasoning INTEGER NOT NULL,
+            reported_cost REAL,
+            mode TEXT,
+            geo TEXT,
+            stop_reason TEXT,
+            precision TEXT NOT NULL,
+            reader_version INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS responses_session ON responses(agent, session);
+        CREATE INDEX IF NOT EXISTS responses_totals ON responses(
+            slot, provider, model, mode, geo, agent, input, output, cache_write_5m, cache_write_1h, cache_read,
+            web_searches, reasoning);
+        CREATE INDEX IF NOT EXISTS responses_ts ON responses(ts);
+        CREATE TABLE IF NOT EXISTS lines(
+            journal_id INTEGER NOT NULL,
+            offset INTEGER NOT NULL,
+            response_id INTEGER NOT NULL,
+            PRIMARY KEY(journal_id, offset)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS lines_response ON lines(response_id);
+        CREATE TABLE IF NOT EXISTS unrecognized(
+            journal_id INTEGER NOT NULL,
+            offset INTEGER NOT NULL,
+            agent TEXT NOT NULL,
+            ts REAL,
+            reason TEXT NOT NULL,
+            PRIMARY KEY(journal_id, offset)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        """),
+        (3, """
+        CREATE TABLE imports(
+            id INTEGER PRIMARY KEY,
+            source TEXT NOT NULL,
+            at REAL NOT NULL,
+            read INTEGER NOT NULL,
+            added INTEGER NOT NULL);
+        CREATE TABLE machines(
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL);
+        ALTER TABLE responses ADD COLUMN import_id INTEGER;
+        """),
+    ]
+
+    /// Brings the database to `target`, one format at a time, each in its own
+    /// transaction. A database that already had a format is first copied to
+    /// `Backups/<name>-before-format<n>.sqlite`; without that copy, nothing changes.
     private func migrate() throws {
         let version = try userVersion()
         if version > Self.schemaVersion {
             throw DatabaseError(code: SQLITE_SCHEMA, message: "database from a newer Token Meter (schema \(version))")
         }
-        if version < 2 {
+        let steps = Self.migrations.filter { $0.version > version && $0.version <= target }
+        guard !steps.isEmpty else { return }
+        if version > 0 { try backupBeforeFormat(target) }
+        for step in steps {
             try exec("BEGIN IMMEDIATE")
             do {
-                try exec("""
-                CREATE TABLE IF NOT EXISTS agents(
-                    id TEXT PRIMARY KEY,
-                    enabled INTEGER NOT NULL DEFAULT 1);
-                CREATE TABLE IF NOT EXISTS journals(
-                    id INTEGER PRIMARY KEY,
-                    agent TEXT NOT NULL,
-                    path TEXT NOT NULL UNIQUE,
-                    session TEXT NOT NULL,
-                    is_subagent INTEGER NOT NULL,
-                    size INTEGER NOT NULL,
-                    position INTEGER NOT NULL,
-                    mtime REAL NOT NULL,
-                    head_hash BLOB NOT NULL,
-                    tail_hash BLOB NOT NULL,
-                    cursor TEXT,
-                    reader_version INTEGER NOT NULL,
-                    absent INTEGER NOT NULL DEFAULT 0);
-                CREATE TABLE IF NOT EXISTS sessions(
-                    agent TEXT NOT NULL,
-                    id TEXT NOT NULL,
-                    machine TEXT NOT NULL,
-                    project TEXT,
-                    folder TEXT,
-                    first_ts REAL,
-                    last_ts REAL,
-                    PRIMARY KEY(agent, id));
-                CREATE TABLE IF NOT EXISTS responses(
-                    id INTEGER PRIMARY KEY,
-                    key TEXT NOT NULL UNIQUE,
-                    agent TEXT NOT NULL,
-                    machine TEXT NOT NULL,
-                    provider TEXT,
-                    model TEXT NOT NULL,
-                    ts REAL NOT NULL,
-                    slot INTEGER NOT NULL,
-                    session TEXT NOT NULL,
-                    is_subagent INTEGER NOT NULL,
-                    input INTEGER NOT NULL,
-                    output INTEGER NOT NULL,
-                    cache_write_5m INTEGER NOT NULL,
-                    cache_write_1h INTEGER NOT NULL,
-                    cache_read INTEGER NOT NULL,
-                    web_searches INTEGER NOT NULL,
-                    reasoning INTEGER NOT NULL,
-                    reported_cost REAL,
-                    mode TEXT,
-                    geo TEXT,
-                    stop_reason TEXT,
-                    precision TEXT NOT NULL,
-                    reader_version INTEGER NOT NULL);
-                CREATE INDEX IF NOT EXISTS responses_session ON responses(agent, session);
-                CREATE INDEX IF NOT EXISTS responses_totals ON responses(
-                    slot, provider, model, mode, geo, agent, input, output, cache_write_5m, cache_write_1h, cache_read,
-                    web_searches, reasoning);
-                CREATE INDEX IF NOT EXISTS responses_ts ON responses(ts);
-                CREATE TABLE IF NOT EXISTS lines(
-                    journal_id INTEGER NOT NULL,
-                    offset INTEGER NOT NULL,
-                    response_id INTEGER NOT NULL,
-                    PRIMARY KEY(journal_id, offset)) WITHOUT ROWID;
-                CREATE INDEX IF NOT EXISTS lines_response ON lines(response_id);
-                CREATE TABLE IF NOT EXISTS unrecognized(
-                    journal_id INTEGER NOT NULL,
-                    offset INTEGER NOT NULL,
-                    agent TEXT NOT NULL,
-                    ts REAL,
-                    reason TEXT NOT NULL,
-                    PRIMARY KEY(journal_id, offset)) WITHOUT ROWID;
-                CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
-                PRAGMA user_version = 2;
-                """)
+                try exec(step.sql)
+                try exec("PRAGMA user_version = \(step.version)")
+                if failNextMigrations > 0 {
+                    failNextMigrations -= 1
+                    throw DatabaseError(code: SQLITE_IOERR, message: "simulated migration error")
+                }
                 try exec("COMMIT")
             } catch {
                 _ = sqlite3_exec(db, "ROLLBACK", nil, nil, nil)
                 throw error
             }
         }
+    }
+
+    /// Tests only: the next migration steps fail just before COMMIT (rolled back).
+    var failNextMigrations = 0
+    func failMigrations(_ n: Int) { failNextMigrations = n }
+
+    private func backupBeforeFormat(_ version: Int32) throws {
+        guard let db else { throw DatabaseError(code: SQLITE_MISUSE, message: "closed") }
+        let backups = Backups(database: url)
+        let destination = backups.beforeFormatURL(version)
+        try FileManager.default.createDirectory(at: backups.folder, withIntermediateDirectories: true)
+        let partial = destination.path + ".\(UUID().uuidString).partial"
+        do {
+            try SQLiteFile.copy(db, to: partial)
+            guard Backups.healthyResponses(URL(fileURLWithPath: partial)) != nil else {
+                throw DatabaseError(code: SQLITE_CORRUPT, message: "the copy before the change of format is not whole")
+            }
+            try Backups.moveInPlace(partial, destination.path)
+        } catch {
+            try? FileManager.default.removeItem(atPath: partial)
+            throw error
+        }
+    }
+
+    /// SQLite's own look at the whole file: true when nothing is damaged.
+    func quickCheck() throws -> Bool {
+        let s = try statement("PRAGMA quick_check")
+        defer { sqlite3_reset(s) }
+        guard sqlite3_step(s) == SQLITE_ROW else { return false }
+        let first = text(s, 0)
+        return first == "ok" && sqlite3_step(s) == SQLITE_DONE
     }
 
     // MARK: Reads for the engine
@@ -462,8 +543,9 @@ actor Database {
                 sqlite3_bind_int64(del, 1, journalID)
                 try stepDone(del)
             }
+            // An imported response stays: it is history the journal may no longer hold.
             try exec("""
-            DELETE FROM responses WHERE id IN (SELECT id FROM temp.replaced)
+            DELETE FROM responses WHERE id IN (SELECT id FROM temp.replaced) AND import_id IS NULL
                 AND NOT EXISTS (SELECT 1 FROM lines WHERE lines.response_id = responses.id)
             """)
         }
@@ -841,4 +923,131 @@ actor Database {
 private final class LongPromptBox: Sendable {
     let decide: @Sendable (String, Int) -> Bool
     init(_ decide: @escaping @Sendable (String, Int) -> Bool) { self.decide = decide }
+}
+
+// MARK: Importing Compteur's history (P-016)
+
+extension Database {
+    /// Adds the responses of a copy of Compteur's database (its format 1, or
+    /// Token Meter's first format, the same tables), in one transaction:
+    /// - every response, with its own key: a response this database already
+    ///   has (read from a journal that is still there, or imported before)
+    ///   keeps what it has, so importing twice adds nothing;
+    /// - agent Claude Code, provider Anthropic, precision exact; machine
+    ///   `serveur` when Compteur read it from its copy of the server
+    ///   (journal path starting with `@`), `local` otherwise;
+    /// - every session with its project, a server's project named by
+    ///   `CompteurImport.serverProject` (`serveur:` and the `-2` folders grouped).
+    /// `copy` must be a copy: it is attached to this connection.
+    func importCompteur(copy: URL, source: String, at now: Date) throws -> CompteurImportResult {
+        guard let db else { throw DatabaseError(code: SQLITE_MISUSE, message: "closed") }
+        let attach = try statement("ATTACH DATABASE ? AS src")
+        bind(attach, 1, copy.path)
+        try stepDone(attach)
+        defer { _ = sqlite3_exec(db, "DETACH DATABASE src", nil, nil, nil) }
+
+        guard try scalar("PRAGMA src.user_version") == 1,
+              try scalar("SELECT COUNT(*) FROM src.sqlite_master WHERE type='table' AND name IN ('responses','sessions','journals')") == 3,
+              try scalar("SELECT COUNT(*) FROM pragma_table_info('responses','src') WHERE name IN ('fast','journal_id','long_prompt')") == 3
+        else { throw CompteurImportError.notCompteur }
+
+        try exec("BEGIN IMMEDIATE")
+        do {
+            let open = try statement("INSERT INTO imports(source, at, read, added) VALUES(?, ?, 0, 0) RETURNING id")
+            bind(open, 1, source); sqlite3_bind_double(open, 2, now.timeIntervalSince1970)
+            guard sqlite3_step(open) == SQLITE_ROW else { sqlite3_reset(open); throw lastError() }
+            let importID = sqlite3_column_int64(open, 0)
+            sqlite3_reset(open)
+
+            let read = Int(try scalar("SELECT COUNT(*) FROM src.responses"))
+            let server = Machine.compteurServer
+            let add = try statement("""
+            INSERT INTO responses(key,agent,machine,provider,model,ts,slot,session,is_subagent,input,output,cache_write_5m,
+                                  cache_write_1h,cache_read,web_searches,reasoning,reported_cost,mode,geo,stop_reason,precision,
+                                  reader_version,import_id)
+            SELECT r.key, ?, CASE WHEN j.path LIKE '@%' THEN ? ELSE ? END, 'anthropic', r.model, r.ts,
+                   CAST(r.ts / \(Self.slotSeconds) AS INTEGER),
+                   r.session, r.is_subagent, r.input, r.output, r.cache_write_5m, r.cache_write_1h, r.cache_read, r.web_searches,
+                   0, NULL, CASE WHEN r.fast <> 0 THEN 'fast' END, r.geo, r.stop_reason, ?, 0, ?
+            FROM src.responses r LEFT JOIN src.journals j ON j.id = r.journal_id
+            WHERE true
+            ON CONFLICT(key) DO NOTHING
+            """)
+            bind(add, 1, AgentID.claudeCode.rawValue); bind(add, 2, server); bind(add, 3, Machine.local)
+            bind(add, 4, Precision.exact.rawValue); sqlite3_bind_int64(add, 5, importID)
+            try stepDone(add)
+            let added = Int(sqlite3_changes(db))
+
+            // Sessions: Compteur's, then any session a response names without a row.
+            let sessions = try statement("""
+            SELECT s.id, s.project, s.folder,
+                   EXISTS(SELECT 1 FROM src.responses r JOIN src.journals j ON j.id = r.journal_id
+                          WHERE r.session = s.id AND j.path LIKE '@%')
+            FROM src.sessions s
+            """)
+            var rows: [(id: String, project: String?, folder: String?, server: Bool)] = []
+            while sqlite3_step(sessions) == SQLITE_ROW {
+                let project = text(sessions, 1)
+                rows.append((text(sessions, 0)!, project, text(sessions, 2),
+                             sqlite3_column_int(sessions, 3) != 0 || CompteurImport.isServerProject(project)))
+            }
+            sqlite3_reset(sessions)
+            let put = try statement("""
+            INSERT INTO sessions(agent,id,machine,project,folder) VALUES(?,?,?,?,?)
+            ON CONFLICT(agent,id) DO UPDATE SET project = COALESCE(sessions.project, excluded.project),
+                                                folder = COALESCE(sessions.folder, excluded.folder)
+            """)
+            var anyServer = false
+            for row in rows {
+                anyServer = anyServer || row.server
+                let project = row.server ? row.project.map(CompteurImport.serverProject) : row.project
+                bind(put, 1, AgentID.claudeCode.rawValue); bind(put, 2, row.id); bind(put, 3, row.server ? server : Machine.local)
+                bind(put, 4, project); bind(put, 5, row.folder)
+                try stepDone(put)
+            }
+            let orphans = try statement("""
+            INSERT OR IGNORE INTO sessions(agent,id,machine)
+            SELECT DISTINCT ?, r.session, CASE WHEN j.path LIKE '@%' THEN ? ELSE ? END
+            FROM src.responses r LEFT JOIN src.journals j ON j.id = r.journal_id
+            """)
+            bind(orphans, 1, AgentID.claudeCode.rawValue); bind(orphans, 2, server); bind(orphans, 3, Machine.local)
+            try stepDone(orphans)
+            let spans = try statement("""
+            UPDATE sessions SET first_ts=(SELECT MIN(ts) FROM responses WHERE agent=sessions.agent AND session=sessions.id),
+                                last_ts=(SELECT MAX(ts) FROM responses WHERE agent=sessions.agent AND session=sessions.id)
+            WHERE agent = ? AND id IN (SELECT session FROM src.responses UNION SELECT id FROM src.sessions)
+            """)
+            bind(spans, 1, AgentID.claudeCode.rawValue)
+            try stepDone(spans)
+            let srcServer = try scalar("SELECT EXISTS(SELECT 1 FROM src.journals WHERE path LIKE '@%')") != 0; anyServer = anyServer || srcServer
+            if anyServer {
+                let machine = try statement("INSERT OR IGNORE INTO machines(id, name) VALUES(?, ?)")
+                bind(machine, 1, server); bind(machine, 2, Machine.compteurServerName)
+                try stepDone(machine)
+            }
+            let serverCount = Int(try scalar("""
+            SELECT COUNT(*) FROM src.responses r JOIN src.journals j ON j.id = r.journal_id WHERE j.path LIKE '@%'
+            """))
+            let close = try statement("UPDATE imports SET read = ?, added = ? WHERE id = ?")
+            sqlite3_bind_int64(close, 1, Int64(read)); sqlite3_bind_int64(close, 2, Int64(added)); sqlite3_bind_int64(close, 3, importID)
+            try stepDone(close)
+            if failNextWrites > 0 {
+                failNextWrites -= 1
+                throw DatabaseError(code: SQLITE_IOERR, message: "simulated write error")
+            }
+            try exec("COMMIT")
+            return CompteurImportResult(read: read, added: added, server: serverCount)
+        } catch {
+            _ = sqlite3_exec(db, "ROLLBACK", nil, nil, nil)
+            throw error
+        }
+    }
+
+    /// True when an import from `source` (a path) is recorded.
+    func wasImported(source: String) throws -> Bool {
+        let s = try statement("SELECT EXISTS(SELECT 1 FROM imports WHERE source = ?)")
+        defer { sqlite3_reset(s) }
+        bind(s, 1, source)
+        return sqlite3_step(s) == SQLITE_ROW && sqlite3_column_int(s, 0) != 0
+    }
 }

@@ -16,3 +16,5 @@ Formats.swift | Hhk K | the letters of an hour in a date pattern, not a sentence
 WidgetCard.swift | Agenda | a sample project name in the widget gallery: project names are folder names, never translated
 WidgetCard.swift | Site | a sample project name in the widget gallery: project names are folder names, never translated
 WidgetCard.swift | Notes | a sample project name in the widget gallery: project names are folder names, never translated
+CompteurImport.swift | the copy of Compteur's database is not whole | an internal error message, never shown as is
+Contract.swift | Serveur | the name Compteur gave its server machine: a proper name, the same in every language

@@ -57,6 +57,7 @@ enum Snapshot {
                 }
                 if only?.contains("projets") ?? true { await projectExtras(model, dir: dir, mode: mode) }
                 if only?.contains("modeles") ?? true { await modelExtras(model, dir: dir, mode: mode) }
+                if only?.contains("reparation") ?? true { await repairExtras(model, dir: dir, mode: mode) }
             }
             if only == nil || only?.contains("settings") == true {
                 let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
@@ -95,6 +96,23 @@ enum Snapshot {
         capture(to: "\(dir)/projets-12m-\(mode).png")
         model.usage.selectedProject = nil
         model.usage.period = .standard
+        await settle()
+    }
+
+    /// Vue d'ensemble under the banner of a replaced database (P-015): with a
+    /// backup, then without one.
+    private static func repairExtras(_ model: AppModel, dir: String, mode: String) async {
+        func settle() async { try? await Task.sleep(for: .seconds(1)) }
+        model.sidebar = .vueEnsemble
+        model.holdsRepairNotice = true
+        model.repairNotice = RepairNotice(at: Store.today, backupDay: "2026-11-30")
+        await settle()
+        capture(to: "\(dir)/reparation-\(mode).png")
+        model.repairNotice = RepairNotice(at: Store.today, backupDay: nil)
+        await settle()
+        capture(to: "\(dir)/reparation-sans-sauvegarde-\(mode).png")
+        model.repairNotice = nil
+        model.holdsRepairNotice = false
         await settle()
     }
 

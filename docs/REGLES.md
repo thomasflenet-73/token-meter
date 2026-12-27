@@ -63,7 +63,22 @@ Prix vérifiés le 2026-12-01 sur https://platform.claude.com/docs/en/about-clau
 
 ## Base
 
-- Format 2. Une base d'un autre format est mise de côté sous le même nom suivi de `.format1` et une nouvelle se remplit depuis les journaux. Une base d'un format plus récent n'est jamais touchée.
+- Format 3 (le format 3 ajoute les tables `imports` et `machines` et la colonne `responses.import_id`). Chaque changement de format est une étape de la liste `migrations` de `Database.swift`, faite dans une transaction ; avant la première étape, une copie de la base est posée dans `Backups/` (`TokenMeter-before-format3.sqlite`). Une étape qui échoue laisse la base telle qu'elle était.
+- Une base du premier format (avant le format 2) est mise de côté sous le même nom suivi de `.format1`, une nouvelle se remplit depuis les journaux, puis l'ancienne est importée comme une base de Compteur : les jours que Claude Code a effacés depuis reviennent. Une base d'un format plus récent n'est jamais touchée.
+
+## Sauvegardes et réparation (P-015)
+
+- Une fois par jour, après une lecture des journaux, la base est copiée dans `Backups/` à côté d'elle (`TokenMeter-AAAA-MM-JJ.sqlite`). La copie passe par la sauvegarde de SQLite, depuis une connexion en lecture seule : la lecture des journaux et l'affichage continuent pendant ce temps. Elle s'écrit d'abord sous un nom provisoire, est contrôlée (`quick_check`), puis prend son nom d'un seul coup : une copie coupée en plein milieu ne remplace jamais une bonne copie. Les 7 dernières sont gardées.
+- Une copie n'est pas faite si la base a moins de 90 % des réponses de la dernière copie : une base vidée par erreur ne chasse pas les bonnes copies.
+- Au lancement, et quand une lecture tombe sur une base abîmée, la base est contrôlée. Abîmée, elle est gardée à côté (`.damaged`) et remplacée par la plus récente copie saine, puis complétée depuis les journaux. Sans copie saine, elle est refaite depuis les journaux, et les jours que les agents ont déjà effacés manquent. Le remplacement passe par un fichier `.restoring` : coupé en plein milieu, il se termine au lancement suivant.
+- Un bandeau, au-dessus de chaque page, dit ce qui s'est passé et le jour de la copie, jusqu'à ce qu'on clique sur OK.
+
+## Import de Compteur (P-016)
+
+- La base de Compteur n'est ouverte qu'en lecture seule, le temps d'en faire une copie ; l'import lit la copie. Il ajoute les réponses que les journaux n'ont plus (même clé que la lecture des journaux : une réponse déjà là n'est jamais comptée deux fois, et la valeur lue dans un journal présent l'emporte). Importer deux fois n'ajoute rien.
+- Les réponses du serveur (journaux dont le nom commence par `@`) vont sur la machine `serveur`, nommée « Serveur ». Leurs projets gardent le nom que Compteur leur donnait, avec `serveur:` devant ; les dossiers que Compteur numérotait `-2` à `-99` sont regroupés sous le même projet.
+- Une réponse importée n'a pas de ligne de journal (`reader_version` 0, `import_id` renseigné) : quand un journal est réécrit, ses réponses lues sont retirées puis relues, mais une réponse importée n'est jamais retirée.
+- Les prix ne sont pas importés : une réponse importée est chiffrée avec la table des prix de Token Meter, comme les autres.
 
 ## Formats (glossaire)
 

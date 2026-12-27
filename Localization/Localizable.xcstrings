@@ -2,7 +2,7 @@
   "sourceLanguage" : "en",
   "strings" : {
     "%@ %@" : {
-      "comment" : "Two parts of one line: an amount then a period (over the last 365 days), or a change then what it is compared with",
+      "comment" : "A change, then: compared with the 7 days before",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -548,6 +548,86 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld réponses"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld responses added from Compteur." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld response added from Compteur."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld responses added from Compteur."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld réponse ajoutée depuis Compteur."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld réponses ajoutées depuis Compteur."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld responses were already counted." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld response was already counted."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld responses were already counted."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld réponse était déjà comptée."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld réponses étaient déjà comptées."
                 }
               }
             }
@@ -1245,6 +1325,7 @@
       }
     },
     "Last 24 Hours" : {
+      "comment" : "A figure of the Overview",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -1255,6 +1336,7 @@
       }
     },
     "Last 30 Days" : {
+      "comment" : "A figure of the Overview\nWhat a card covers",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -1265,6 +1347,7 @@
       }
     },
     "Last 7 Days" : {
+      "comment" : "A figure of the Overview",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -1358,7 +1441,7 @@
       }
     },
     "Models" : {
-      "comment" : "Sidebar page",
+      "comment" : "A list in the day’s detail\nCard of the Overview\nSidebar page",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -1663,6 +1746,16 @@
         }
       }
     },
+    "OK" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
     "Open %@ in Projects" : {
       "localizations" : {
         "fr" : {
@@ -1776,7 +1869,7 @@
       }
     },
     "Projects" : {
-      "comment" : "Sidebar page",
+      "comment" : "A list in the day’s detail\nSidebar page",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -2048,6 +2141,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Token Meter démarre sans fenêtre ni icône dans le Dock, pour tenir le widget du bureau à jour. Fermer la fenêtre ne le quitte pas non plus : Commande-Q le quitte."
+          }
+        }
+      }
+    },
+    "Token Meter’s database was damaged and no backup could be used. It was rebuilt from the agents’ logs: days they had already deleted are missing." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La base de Token Meter était abîmée et aucune sauvegarde n’a pu servir. Elle a été refaite avec les journaux des agents : les jours qu’ils avaient déjà effacés manquent."
+          }
+        }
+      }
+    },
+    "Token Meter’s database was damaged. It was replaced with the backup of %@, then completed from the agents’ logs." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La base de Token Meter était abîmée. Elle a été remplacée par la sauvegarde du %@, puis complétée avec les journaux des agents."
           }
         }
       }

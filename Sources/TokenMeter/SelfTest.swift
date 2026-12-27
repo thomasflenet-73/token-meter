@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import TokenMeterKit
 import TokenMeterUI
 
@@ -41,6 +42,7 @@ enum SelfTest {
                 await agentChecks(model.engine, activity: model.activity)
                 await activityChecks()
                 await inspectorAfterNarrowWindowCheck(model)
+                await historyChecks()
                 // Choices the second launch must find again (S-010, S-015).
                 model.sidebar = .modeles
                 model.usage.period = .months12
@@ -344,6 +346,105 @@ enum SelfTest {
             let added = Features.widgetAndLogin ? 2 : 1
             check("S-009 nothing was lost after the deleted journal", total.responses == ref.responses + added, "\(total.responses) vs \(ref.responses + added)")
         }
+    }
+
+    /// P-016 and P-015 on a store of their own, next to the test store: a
+    /// fresh copy of the fake logs, then the fake Compteur database
+    /// (Fixtures/compteur, totals computed outside the app), opened read-only.
+    private static func historyChecks() async {
+        let fm = FileManager.default
+        guard let referencePath = ProcessInfo.processInfo.environment["APP_REFERENCE"] else {
+            check("P-016 Fixtures/ is found (APP_REFERENCE)", false)
+            return
+        }
+        let fixtures = URL(fileURLWithPath: referencePath).deletingLastPathComponent().deletingLastPathComponent()
+        let work = URL(fileURLWithPath: Store.url.path + "-history", isDirectory: true)
+        try? fm.removeItem(at: work)
+        let logs = work.appending(path: "projects"), sourceFolder = work.appending(path: "compteur")
+        let source = sourceFolder.appending(path: "Compteur.sqlite"), store = work.appending(path: "store/TokenMeter.sqlite")
+        do {
+            try fm.createDirectory(at: sourceFolder, withIntermediateDirectories: true)
+            try fm.copyItem(at: fixtures.appending(path: "claude/projects"), to: logs)
+            try fm.copyItem(at: fixtures.appending(path: "compteur/Compteur.sqlite"), to: source)
+        } catch {
+            check("P-016 the fake logs and the fake Compteur database are copied to /tmp", false, "\(error)")
+            return
+        }
+        defer {
+            chmod(sourceFolder.path, 0o755)
+            try? fm.removeItem(at: work)
+        }
+        guard let data = fm.contents(atPath: fixtures.appending(path: "compteur/reference.json").path),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let days = json["days"] as? [String: [String: Any]] else {
+            check("P-016 Fixtures/compteur/reference.json is readable", false)
+            return
+        }
+        chmod(source.path, 0o444)
+        chmod(sourceFolder.path, 0o555)
+        func digest() -> String { SHA256.hash(data: fm.contents(atPath: source.path) ?? Data()).description }
+        let before = digest()
+        func sameDays(_ usage: [DayKey: DayUsage]) -> [String] {
+            var wrong: [String] = []
+            for (day, r) in days {
+                let u = usage.first { $0.key.description == day }?.value
+                if u?.responses != r["responses"] as? Int || u?.tokens != r["tokens"] as? Int
+                    || abs((u?.cost ?? -1) - ((r["cost"] as? Double) ?? Double(r["cost"] as? Int ?? -1))) > 1e-6 {
+                    wrong.append(day)
+                }
+            }
+            if usage.count != days.count { wrong.append("\(usage.count) days vs \(days.count)") }
+            return wrong
+        }
+
+        let engine = LogEngine(logsFolder: logs, databaseURL: store, timeZone: TimeZone(identifier: "Europe/Paris")!)
+        let events = engine.start()
+        for await event in events { if case .finished = event { break } }
+        do {
+            let result = try await engine.importCompteur(from: source)
+            check("P-016 Compteur's database is imported", result.read == json["responses"] as? Int && result.added == json["onlyHere"] as? Int,
+                  "\(result.read) read, \(result.added) added")
+            check("P-016 the import opens it read-only: not a byte of it changes", digest() == before
+                  && (try? fm.contentsOfDirectory(atPath: sourceFolder.path)) == ["Compteur.sqlite"])
+            let usage = try await engine.dailyUsage()
+            let wrong = sameDays(usage)
+            check("P-016 every day equals Compteur's, the days Claude Code deleted included", wrong.isEmpty, wrong.prefix(5).joined(separator: ", "))
+            let onlyHere = json["daysOnlyHere"] as? [String] ?? []
+            check("P-016 the days only Compteur still has are there", !onlyHere.isEmpty && onlyHere.allSatisfy { d in usage.keys.contains { $0.description == d } })
+            let snapshot = try await engine.usageSnapshot()
+            var server: [String: Int] = [:]
+            for row in snapshot.rows where row.project?.hasPrefix("serveur:") == true { server[row.project!, default: 0] += row.responses }
+            check("P-016 the server's projects are named as Compteur named them", server == json["serverProjects"] as? [String: Int] ?? [:],
+                  "\(server)")
+            let again = try await engine.importCompteur(from: source)
+            let afterAgain = try await engine.dailyUsage()
+            check("P-016 importing twice counts nothing twice", again.added == 0 && afterAgain == usage)
+            print("     \(result.sentences().joined(separator: " "))")
+
+            // P-015: the day's backup, then a damaged database replaced by it.
+            let backup = try await engine.backUpToday()
+            check("P-015 the day's backup is made", backup.map { fm.fileExists(atPath: $0.path) } ?? false)
+            await engine.close()
+        } catch {
+            check("P-016 the import", false, "\(error)")
+            engine.stop()
+            return
+        }
+        // The engine is gone: damage its database and start another one.
+        let reading = LogEngine(logsFolder: logs, databaseURL: store, timeZone: TimeZone(identifier: "Europe/Paris")!)
+        let expected = try? await reading.dailyUsage()
+        await reading.close()
+        if let handle = FileHandle(forWritingAtPath: store.path) {
+            try? handle.write(contentsOf: Data(repeating: 0x55, count: 100))
+            try? handle.close()
+        }
+        let repaired = LogEngine(logsFolder: logs, databaseURL: store, timeZone: TimeZone(identifier: "Europe/Paris")!)
+        for await event in repaired.start() { if case .finished = event { break } }
+        let notice = await repaired.repairNotice()
+        check("P-015 a damaged database is replaced by the backup and the app says so", notice?.backupDay != nil, notice?.message() ?? "no notice")
+        let usage = (try? await repaired.dailyUsage()) ?? [:]
+        check("P-015 nothing is lost: every day equals Compteur's again", sameDays(usage).isEmpty && usage == expected)
+        repaired.stop()
     }
 
     /// Vue d'ensemble, Projets, Modèles and the period on the fake logs (S-011 to S-015).
