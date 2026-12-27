@@ -537,6 +537,8 @@ public enum UsageText {
 
     /// "No responses over the last 30 days. Choose a longer period."
     public static func noResponses(_ period: Period, lang: Lang = .current) -> String {
+        // On All there is no longer period to choose.
+        if period == .all { return noResponsesShort(period, lang: lang) }
         let span = span(period, lang: lang)
         return lang.text("No responses \(span). Choose a longer period.", comment: "An empty page or chart; the hole is a period, as in: over the last 30 days")
     }

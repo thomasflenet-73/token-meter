@@ -45,7 +45,7 @@ Ensuite : relire les accords en français (un mot masculin à la place d'un fém
 
 - `LOT=xx tools/test.sh` : les formats et les phrases dans trois réglages (français, anglais des États-Unis, anglais avec une région française).
 - `LOT=xx tools/selftest.sh` : `strings.py check` d'abord, puis l'app lancée en français (fr, fr_FR), puis en anglais avec une région française (en, en_FR). L'app choisit la langue d'un essai avec `APP_LANGUAGE` et `APP_REGION`, seulement avec `APP_STORE`. Passer `-AppleLanguages` en argument ne marche pas : SwiftUI n'ouvre alors aucune fenêtre.
-- `LOT=xx tools/snap.sh` : chaque page dans `fr_FR/` et `en_US/` (et Vue d'ensemble et Activité dans `en_FR/`), en clair et en sombre. `tools/read-shots.swift` lit le texte de chaque image avec la reconnaissance de texte d'Apple et signale une ligne coupée par « … ». `tools/strings.py shown` signale un texte identique dans les deux langues, signe d'une phrase écrite dans le code.
+- `LOT=xx tools/snap.sh` : chaque page dans `fr_FR/` et `en_US/` (et Vue d'ensemble et Activité dans `en_FR/`), en clair et en sombre. `tools/read-shots.swift` lit le texte de chaque image avec la reconnaissance de texte d'Apple et signale une ligne coupée par « … ». Il ne voit ni une coupure très courte (« 1… »), ni un mot coupé au milieu, ni une colonne rognée par le bord d'un tableau : regarder les captures reste nécessaire. `tools/strings.py shown` signale un texte identique dans les deux langues, signe d'une phrase écrite dans le code.
 
 ## Le widget
 

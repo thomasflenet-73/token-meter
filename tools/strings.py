@@ -166,7 +166,7 @@ def hard_coded(localized_lines):
             for entry in data["tables"].get("__PotentialKeys", []):
                 literal = entry["key"]
                 line = entry["location"]["startingLine"]
-                if (source, line) in localized_lines or (source, literal) in allowed:
+                if (source, line, bare(literal)) in localized_lines or (source, literal) in allowed:
                     continue
                 if is_comment(data["source"], line, literal):
                     continue
@@ -195,14 +195,25 @@ def is_comment(path, line, literal):
     return start >= 0 and text[:start].rstrip().endswith("comment:")
 
 
+def bare(text):
+    """A sentence without its holes ("%@", "%lld", "%arg"), to match a literal with its catalog key."""
+    return re.sub(r"%(?:arg|\d+\$)?[#@\w.]*", "", text).strip()
+
+
 def looks_like_words(literal):
     text = literal.replace("%arg", "")
     if not re.search(r"[A-Za-zÀ-ÿ]", text):
         return False
     if re.search(r"[À-ÿ’]", text):           # accents: French words
         return True
-    if re.search(r"[a-z] +[A-Za-z]|[A-Za-z] +[a-z]", text) and not re.search(r"[_/\\{}=;]|\.[a-z]", text):
-        return True                           # two words with a space
+    if re.search(r"[_\\{}=;]|\.[a-z]", text):
+        return False                          # code, a file name, a key path
+    if re.search(r"%arg ?[A-Za-z]{2,}|[A-Za-z]{2,} ?%arg", literal):
+        return True                           # a number glued to a word: "\(n) tokens"
+    if re.match(r" +[A-Za-z]{2,}", literal):
+        return True                           # the end of a sentence: x + " sessions"
+    if re.search(r"[a-z] +[A-Za-z]|[A-Za-z] +[a-z]", text):
+        return True                           # two words with a space, even with a slash
     return bool(re.fullmatch(r"[A-Z][a-z]+[.!?]?", text.strip()))  # one capitalized word
 
 
@@ -238,7 +249,8 @@ def check():
                 if DASHES.search(text):
                     problems.append(f"a dash in the {lang} text {text!r}: use a comma, a colon, parentheses or a period")
 
-    localized_lines = {(f, l) for places in used.values() for f, l in places}
+    # A sentence sent to the catalog is skipped where it is, not the whole line around it.
+    localized_lines = {(f, l, bare(key)) for key, places in used.items() for f, l in places}
     for source, line, literal in hard_coded(localized_lines):
         problems.append(f"written in the code, not in the catalog: {source}:{line} {literal!r}"
                         "  -> String(localized:) or Text(\"…\"), or a line in Localization/not-text.txt")

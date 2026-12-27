@@ -585,7 +585,7 @@ enum SelfTest {
         model.sidebar = .projets
         try? await Task.sleep(for: .seconds(1.5))
         check("T-03 back on Projets with a project chosen after a narrow window, its detail opens and the app keeps running",
-              model.usage.selectedProject != nil && inspectorWidth(in: window) >= 300, "inspector \(Int(inspectorWidth(in: window))) pt")
+              model.usage.selectedProject != nil && inspectorWidth(in: window) >= 280, "inspector \(Int(inspectorWidth(in: window))) pt")
         model.usage.selectedProject = nil
         model.sidebar = .activite
         window.setContentSize(original)

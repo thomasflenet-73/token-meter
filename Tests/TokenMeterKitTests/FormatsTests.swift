@@ -128,4 +128,11 @@ private let th = "\u{202F}"   // narrow no-break space, the French thousands sep
         #expect(HeatmapText.sentence(day: day, usage: usage, measure: .dollars, lang: enFR) == "$1\(nb)234,50 on Tuesday 3 November 2026")
         #expect(HeatmapText.sentence(day: day, usage: usage, measure: .dollars, lang: fr) == "1\(th)234,50\(nb)$ le mardi 3 novembre 2026")
     }
+
+    /// An empty period asks for a longer one, except on All, which has none.
+    @Test func noLongerPeriodOnAll() {
+        #expect(UsageText.noResponses(.days30, lang: us).hasSuffix("Choose a longer period."))
+        #expect(!UsageText.noResponses(.all, lang: us).contains("longer"))
+        #expect(!UsageText.noResponses(.all, lang: fr).contains("plus longue"))
+    }
 }
