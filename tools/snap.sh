@@ -15,6 +15,7 @@
 #        LOT=<name> tools/snap.sh   that lot's build, shots in /tmp/TokenMeter-<name>-shots
 set -u
 source "${0:A:h}/env.sh"
+quiet_app
 store=/tmp/$tag-test.store
 shots=/tmp/$tag-shots
 rm -rf $shots

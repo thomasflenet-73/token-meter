@@ -6,6 +6,7 @@
 # Exit code 0 when both languages pass; a crash ends with another code.
 set -u
 source "${0:A:h}/env.sh"
+quiet_app
 rounds=${ROUNDS:-3}
 store=/tmp/$tag-window.store
 logs=/tmp/$tag-window-logs

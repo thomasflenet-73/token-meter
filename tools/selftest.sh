@@ -9,6 +9,7 @@
 # LOT=<name> uses that lot's build (see build.sh).
 set -u
 source "${0:A:h}/env.sh"
+quiet_app
 python3 "$repo/tools/strings.py" check | grep -E "^(FAIL|STRINGS)"
 (( ${pipestatus[1]} == 0 )) || exit 1
 rm -rf ~/Library/Saved\ Application\ State/org.tokenmeter.app.savedState
