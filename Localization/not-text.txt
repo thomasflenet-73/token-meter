@@ -32,3 +32,4 @@ Zstd.swift | not valid Zstandard | an internal error of the Zstandard decoder, n
 Zstd.swift | cut file | an internal error of the Zstandard decoder, never shown as is
 Zstd.swift | empty file | an internal error of the Zstandard decoder, never shown as is
 Zstd.swift | cannot open | an internal error of the Zstandard decoder, never shown as is
+TestWindows.swift | a test run cannot hide its windows: NSWindow has no %arg | stops a test run whose windows would show, never seen by the person

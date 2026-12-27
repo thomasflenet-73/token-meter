@@ -11,6 +11,7 @@ import SwiftUI
 //   TokenMeter --fond               start without a window or Dock icon (the login agent, S-026; off until ticket 13)
 //   TokenMeter --selftest           run the self-test on a /tmp store and quit with 0 or 1 (tools/selftest.sh)
 //   APP_ACCENT=<id> TokenMeter      run with another accent from Theme.all (UI/Theme.swift)
+//   APP_SHOW_WINDOWS=1 TokenMeter   show the windows of a test run (with APP_STORE they are transparent and stay behind: TestWindows)
 //   APP_GRID=1 TokenMeter           draw the 8 pt grid and the layout probes over the window
 //   APP_LANGUAGE=fr APP_REGION=fr_FR TokenMeter  words and numbers of another language and region (only with APP_STORE)
 
@@ -27,6 +28,7 @@ struct TokenMeterApp: App {
 
     init() {
         TestLanguage.apply()
+        TestWindows.hideIfNeeded()
     }
 
     var body: some Scene {

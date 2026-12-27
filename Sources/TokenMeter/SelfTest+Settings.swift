@@ -199,6 +199,8 @@ extension SelfTest {
     }
 
     static func confirmKeyChecks(_ model: AppModel) async {
+        // The price put back just before must be in the map's totals before they are noted.
+        await model.activity.refreshNow()
         let before = sums(model.activity.usage)
         let preview = (try? await model.erasePreview()) ?? ErasePreview(lostDays: 0, lostResponses: 0, responses: 0, backups: 0)
         let escape = await answer(DataSettings.eraseAlert(preview), key: 53, chars: "\u{1b}")

@@ -12,3 +12,10 @@ tag="TokenMeter${lot:+-$lot}"
 export APP_LOGS="${APP_LOGS:-$repo/Fixtures/claude/projects}"
 export APP_TODAY="${APP_TODAY:-2026-12-01}"
 export TZ="${TZ_OVERRIDE:-Europe/Paris}"
+# Test runs open windows while someone works on this Mac: they must stay invisible
+# (Sources/TokenMeter/TestWindows.swift). An app built before that would show them in front.
+quiet_app() {
+  grep -q APP_SHOW_WINDOWS "$app" 2>/dev/null && return
+  echo "refused: $app is missing, or shows the windows of a test run. Build it again: ${lot:+LOT=$lot }./build.sh"
+  exit 1
+}
