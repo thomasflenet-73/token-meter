@@ -75,6 +75,9 @@ extension SelfTest {
                 && claudeFigures.levelDays.isSubset(of: claudeFigures.activeDays) && codexFigures.levelDays != all.levelDays)
         check("T-08 with one agent, the map's numbers are its own (bubble, scale)",
               codexFigures.mapMatches && claudeFigures.mapMatches && all.mapMatches)
+        check("T-08 with one agent, the map's levels are those of a map built apart on its own days, from 0 to 4",
+              codexFigures.levelsRebuilt && claudeFigures.levelsRebuilt && all.levelsRebuilt
+                && [codexFigures, claudeFigures, all].allSatisfy { $0.maxLevel <= 4 && $0.maxLevel > 0 })
 
         // The series of the pages again, on each agent alone, against its own part of reference.json.
         for (id, ref, name) in [(AgentID.claudeCode, claude, "Claude Code"), (.codex, codex, "Codex")] {
@@ -123,13 +126,14 @@ extension SelfTest {
         await settle(0.3)
         check("T-08 the Agents page compares every agent whatever the filter",
               model.usage.agentLines.count == 2 && model.usage.agentLines.allSatisfy { $0.totals.responses > 0 })
-        if let window = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }) {
-            let toolbar = window.toolbar?.items.count ?? 0
-            check("T-08 the filter is in the window's toolbar", toolbar > 0, "\(toolbar) items")
-        }
         model.agentFilter = nil
         model.sidebar = .vueEnsemble
         await settle(0.2)
+        if let shown = filterInToolbar() {
+            check("T-08 the filter is in the window's toolbar, with its help", shown)
+        } else {
+            check("T-08 the main window is open for the toolbar", false)
+        }
     }
 
     /// The items of Présentation > Agent, separators left out.
@@ -257,6 +261,9 @@ extension SelfTest {
         check("T-08 a narrow Agents table keeps Agent, Cost and Accuracy only, a wide one shows every column",
               !narrow.tokens && !narrow.responses && !narrow.sessions && !narrow.share && !narrow.lastDay
                 && wide.tokens && wide.responses && wide.sessions && wide.share && wide.lastDay)
+        let alone = AgentColumns(width: 1200, sortedBy: \AgentUsage.shareSort, withShare: false)
+        check("T-08 the Share column hides when fewer than two agents have a share, even sorted by it",
+              !alone.share && alone.tokens && alone.sessions)
 
         // An agent with sessions and no reading at all: « Inconnu », never 0 $ (Codex on the Mac of departure,
         // 12 sessions). The page's own function, on Claude Code's figures and a Codex with no reading.
@@ -265,9 +272,9 @@ extension SelfTest {
             let bare = AgentStatus(info: codexStatus.info, enabled: true, folders: codexStatus.folders, responses: 0, unrecognizedLines: 0,
                                    lastUnrecognized: nil, sessions: 12, incompleteSessions: 12)
             let line = usage.fullReport.only(.claudeCode).agents(.all, statuses: [claudeStatus, bare]).first { $0.id == .codex }
-            check("T-08 an agent with 12 sessions and no reading: listed, « Inconnu » and its 12 sessions, never 0 $",
-                  line?.figuresUnknown == true && line?.allSessions == 12 && line?.precision == .incomplete && line?.share == nil
-                    && AgentText.unknown() != Formats.dollars(0), "\(String(describing: line))")
+            check("T-08 an agent with 12 sessions and no reading: listed with its 12 sessions, its figures unknown (« Inconnu »), no share",
+                  line?.figuresUnknown == true && line?.shownSessions == 12 && line?.precision == .incomplete && line?.share == nil,
+                  "\(String(describing: line))")
         } else {
             check("T-08 the engine gives each agent's status", false)
         }
@@ -287,8 +294,12 @@ extension SelfTest {
         }
         check("T-08 cutting Codex while the filter shows it: the filter goes back to every agent",
               model.agentFilter == nil && usage.agent == nil && activity.agent == nil)
-        check("T-08 one agent with responses: no filter, no Agents card, no Agents column, the menu greyed",
+        check("T-08 one agent with responses: no filter, no Agents card, no Agents column, no agent the menu acts on",
               !model.showsAgentFilter && !usage.comparesAgents && AgentMenuState.shared.agents.isEmpty)
+        await settle(0.2)
+        if let shown = filterInToolbar() {
+            check("T-08 one agent with responses: the toolbar has no filter", !shown)
+        }
         // The menu keeps Codex's item: with Codex cut, it does nothing.
         if let item = agentMenuItems().first(where: { $0.title == "Codex" }) {
             pressMenuItem(item)
@@ -298,9 +309,13 @@ extension SelfTest {
             check("T-08 Présentation > Agent keeps Codex's item", false)
         }
         let cut = usage.agentLines.last
+        model.sidebar = .agents
+        await settle(0.4)
+        let pageTexts = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }).map(texts(of:)) ?? []
+        model.sidebar = .vueEnsemble
         check("T-08 the Agents page still lists Codex, last, « Coupé », in no total",
               cut?.id == .codex && cut?.enabled == false && cut?.totals.responses == 0 && usage.agentLines.count == 2
-                && !AgentText.turnedOff().isEmpty)
+                && pageTexts.contains(AgentText.turnedOff()), "\(pageTexts.count) texts read")
         scope = "[one agent] "
         dayChecks(activity, claude)
         await usageChecks(usage, claude)
@@ -375,6 +390,13 @@ extension SelfTest {
 
     // MARK: Every figure of every page
 
+    /// Whether the main window's toolbar holds the filter by agent, read by its
+    /// help in the window's texts; nil without a main window.
+    private static func filterInToolbar() -> Bool? {
+        guard let window = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }) else { return nil }
+        return texts(of: window).contains(AgentFilter.help)
+    }
+
     struct Figures {
         var sums: [String: Totals] = [:]
         var projects: [String] = []
@@ -385,6 +407,8 @@ extension SelfTest {
         var longest = 0
         var sessions = 0
         var mapMatches = false
+        var levelsRebuilt = false
+        var maxLevel = 0
     }
 
     /// What every page shows, read from the models the views draw from.
@@ -433,6 +457,9 @@ extension SelfTest {
         let data = activity.data
         f.levelDays = Set(data.layout.days.filter { (data.level(of: $0) ?? 0) > 0 })
         f.mapMatches = data.usage == activity.usage
+        let apart = HeatmapData(layout: data.layout, usage: activity.usage, measure: data.measure)
+        f.levelsRebuilt = data.layout.days.allSatisfy { data.level(of: $0) == apart.level(of: $0) }
+        f.maxLevel = data.layout.days.compactMap { data.level(of: $0) }.max() ?? 0
         f.longest = usage.streaks.longest?.length ?? 0
         for day in sharedDays {
             activity.toggleDetail(day)

@@ -7,13 +7,15 @@ import SwiftUI
 struct CostBarsCard: View {
     @Environment(AppModel.self) private var model
     let series: [SeriesPoint]
+    /// The days of the axis; nil: the page's (`UsageModel.chartRange`).
+    var range: ClosedRange<DayKey>? = nil
     @State private var hovered: Date?
 
     var body: some View {
         let usage = model.usage
         let bucket = usage.period.bucket
         let unit = ChartStyle.unit(bucket)
-        let domain = ChartStyle.domain(usage.chartRange, bucket: bucket)
+        let domain = ChartStyle.domain(range ?? usage.chartRange, bucket: bucket)
         let shown = hovered.map { ChartStyle.bucketStart(of: $0, bucket: bucket) }
         let shownPoint = shown.flatMap { start in series.first { $0.start == start } }
         Card(UsageText.chartTitle(bucket)) {
@@ -98,7 +100,7 @@ struct AgentSplitCard: View {
                             ModelSwatch(color: AgentColor.color(item.id))
                             Text(item.name)
                             Spacer(minLength: Space.md)
-                            Text(Formats.dollars(item.totals.cost))
+                            Text(AgentText.cost(item.totals))
                             Text(item.share.map { Formats.percent($0) } ?? "")
                                 .foregroundStyle(.secondary)
                                 .frame(width: 52, alignment: .trailing)
@@ -114,25 +116,16 @@ struct AgentSplitCard: View {
     }
 }
 
-/// The color of each agent (chapter 6: one color per agent). System colors
-/// for now, simple and apart; the final palette is chosen at
-/// ticket 10. This is the only place to change them.
-enum AgentColor {
-    static func color(_ agent: AgentID) -> Color {
-        switch agent {
-        case .claudeCode: .orange
-        case .codex: .teal
-        case .testAgent: .indigo
-        default: .gray
-        }
-    }
-}
-
 /// The filter by agent (ticket 08, P-022): in the window's toolbar, at the
 /// same place on every page, with two agents or more. Its choice stays from
 /// page to page. The Agents page compares every agent: there it waits, grayed.
 struct AgentFilter: View {
     @Environment(AppModel.self) private var model
+
+    /// Its help, also how the self-test finds it in the toolbar.
+    static var help: String {
+        String(localized: "Show one agent on every page, or every agent together", comment: "Help of the filter by agent")
+    }
 
     var body: some View {
         @Bindable var model = model
@@ -150,8 +143,7 @@ struct AgentFilter: View {
         .fixedSize()
         .disabled(onAgents)
         .help(onAgents ? String(localized: "The Agents page always compares every agent", comment: "Help of the filter by agent, grayed on the Agents page")
-              : String(localized: "Show one agent on every page, or every agent together (Control-Option-Command-0 to 9)",
-                       comment: "Help of the filter by agent"))
+              : Self.help)
         .accessibilityLabel(String(localized: "Agent", comment: "The filter by agent, in the toolbar"))
     }
 }

@@ -30,7 +30,8 @@ struct AgentsView: View {
                                backTitle: String(localized: "All Agents", comment: "Back button above an agent’s detail, in a narrow window"),
                                closeHelp: String(localized: "Close the agent’s detail (Escape)", comment: "Help of the button that closes an agent’s detail"),
                                close: { usage.selectedAgent = nil }) { width in
-                        table(AgentColumns(width: width, sortedBy: usage.agentOrder.first?.keyPath))
+                        table(AgentColumns(width: width, sortedBy: usage.agentOrder.first?.keyPath,
+                                           withShare: usage.agentLines.filter { $0.share != nil }.count >= 2))
                     } detail: {
                         AgentDetailView()
                     }
@@ -44,7 +45,8 @@ struct AgentsView: View {
     private func header(_ usage: UsageModel) -> some View {
         let lines = usage.agentLines.filter(\.enabled)
         let totals = lines.reduce(into: Totals()) { $0.add($1.totals) }
-        let count = usage.agentLines.count
+        // The agents counted in the total beside it: a cut agent is listed, not counted.
+        let count = lines.count
         return PageHeader(value: Formats.dollars(totals.cost), caption: UsageText.span(usage.period),
                           detail: String(localized: "\(count) agents", comment: "A count of agents") + Formats.separator + UsageText.detail(totals)) {
             PeriodPicker()
@@ -63,7 +65,7 @@ struct AgentsView: View {
                 HStack(spacing: Space.sm) {
                     ShareBar(fraction: most > 0 && agent.enabled ? agent.cost / most : 0, color: AgentColor.color(agent.id))
                         .frame(width: 56)
-                    AgentFigure(agent: agent, text: Formats.dollars(agent.cost))
+                    AgentFigure(agent: agent, text: AgentText.cost(agent.totals))
                         .frame(minWidth: 64, alignment: .trailing)
                 }
             }
@@ -84,9 +86,9 @@ struct AgentsView: View {
                 .alignment(.numeric)
             }
             if columns.sessions {
-                TableColumn("Sessions", value: \.allSessions) { agent in
-                    // Every session known, readings or not: Codex's sessions without any count here too.
-                    Text(Formats.integer(agent.enabled ? (agent.hasReadings ? agent.sessions : agent.allSessions) : agent.allSessions))
+                TableColumn("Sessions", value: \.shownSessions) { agent in
+                    // Sessions with a response in the period; an agent with no reading shows every session it has.
+                    Text(Formats.integer(agent.shownSessions))
                         .monospacedDigit()
                         .foregroundStyle(agent.enabled ? .primary : .secondary)
                 }
@@ -195,7 +197,8 @@ extension AgentUsage {
 /// Which columns of the agents' table fit in its width, like `ProjectColumns`.
 /// Agent, Cost and Accuracy always show. Last Day Read, Tokens, Responses,
 /// Share and Sessions join as the table gets wider, the column the table is
-/// sorted by first.
+/// sorted by first. Share never shows when fewer than two agents have one:
+/// a single 100 % says nothing.
 struct AgentColumns {
     static let name: CGFloat = 132
     static let cost: CGFloat = 148
@@ -211,10 +214,11 @@ struct AgentColumns {
     private(set) var share = false
     private(set) var sessions = false
 
-    init(width: CGFloat, sortedBy: PartialKeyPath<AgentUsage>? = nil) {
+    init(width: CGFloat, sortedBy: PartialKeyPath<AgentUsage>? = nil, withShare: Bool = true) {
         var order: [(PartialKeyPath<AgentUsage>, CGFloat)] = [
-            (\.lastDaySort, Self.lastDayWidth + 16), (\.tokenTotal, 88), (\.responses, 92), (\.shareSort, 76), (\.allSessions, 88),
+            (\.lastDaySort, Self.lastDayWidth + 16), (\.tokenTotal, 88), (\.responses, 92), (\.shareSort, 76), (\.shownSessions, 88),
         ]
+        if !withShare { order.removeAll { $0.0 == \AgentUsage.shareSort } }
         if let sortedBy, let index = order.firstIndex(where: { $0.0 == sortedBy }) {
             order.insert(order.remove(at: index), at: 0)
         }
@@ -265,7 +269,8 @@ struct AgentDetailView: View {
                             .foregroundStyle(.secondary)
                     } else {
                         figures(agent, report: report, period: usage.period)
-                        CostBarsCard(series: report.series(usage.period))
+                        // The axis of every agent together, whatever the filter: it holds this agent's days.
+                        CostBarsCard(series: report.series(usage.period), range: usage.chartRange(of: usage.fullReport))
                         ModelSplitCard(models: report.models(usage.period))
                         projectList(projects)
                     }
@@ -302,7 +307,7 @@ struct AgentDetailView: View {
     private func figures(_ agent: AgentUsage, report: UsageReport, period: Period) -> some View {
         let active = report.activeDays(in: period)
         return StatTile(title: String(localized: "Cost \(UsageText.span(period))", comment: "A tile; the hole is a period, as in: over the last 30 days"),
-                        value: Formats.dollars(agent.cost),
+                        value: AgentText.cost(agent.totals),
                         detail: UsageText.detail(agent.totals) + Formats.separator + HeatmapText.sessions(agent.sessions)
                             + Formats.separator + AgentText.activeDays(active))
     }

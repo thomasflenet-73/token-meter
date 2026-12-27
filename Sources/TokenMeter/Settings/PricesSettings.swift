@@ -47,7 +47,7 @@ struct PricesSettings: View {
         }
 
         Section {
-            let unpriced = model.usage.report.models(.all).filter { !$0.hasPrice }
+            let unpriced = model.usage.fullReport.models(.all).filter { !$0.hasPrice }
             if unpriced.isEmpty {
                 Text("Every model of this Mac has a price.")
                     .foregroundStyle(.secondary)
@@ -99,7 +99,7 @@ struct PricesSettings: View {
             if let id { edit(id) } else { editing = nil }
         }
         .sheet(item: $editing) { edited in
-            PriceSheet(edited: edited, models: model.usage.report.models(.all), table: table ?? model.engine.priceTable) { pricing, id in
+            PriceSheet(edited: edited, models: model.usage.fullReport.models(.all), table: table ?? model.engine.priceTable) { pricing, id in
                 Task {
                     try? await model.setCorrection(pricing, for: id)
                     await load()
@@ -109,7 +109,7 @@ struct PricesSettings: View {
     }
 
     private func edit(_ id: String?) {
-        editing = EditedPrice(model: id ?? model.usage.report.models(.all).first?.id ?? "")
+        editing = EditedPrice(model: id ?? model.usage.fullReport.models(.all).first?.id ?? "")
     }
 
     private func load() async {

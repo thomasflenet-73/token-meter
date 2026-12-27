@@ -52,6 +52,20 @@ struct ProjectName: View {
 }
 
 /// The color of each model in the charts, the table and a project's detail.
+/// The color of each agent (chapter 6: one color per agent). System colors
+/// for now, simple and apart; the final palette is chosen at
+/// ticket 10. This is the only place to change them, next to the models' colors.
+enum AgentColor {
+    static func color(_ agent: AgentID) -> Color {
+        switch agent {
+        case .claudeCode: .orange
+        case .codex: .teal
+        case .testAgent: .indigo
+        default: .gray
+        }
+    }
+}
+
 /// One color per model (every model, not families): the eight
 /// hues of the dataviz reference palette, in its order, go to the eight
 /// models that cost the most since the beginning; any other model is gray.

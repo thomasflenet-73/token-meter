@@ -34,6 +34,10 @@ public struct AgentUsage: Sendable, Equatable, Identifiable {
     /// True when the page writes « Inconnu » instead of its figures.
     public var figuresUnknown: Bool { enabled && !hasReadings }
 
+    /// The sessions the page shows: those with a response in the period; for an
+    /// agent with no reading at all (its figures « Inconnu »), every session it has.
+    public var shownSessions: Int { enabled && hasReadings ? sessions : allSessions }
+
     // Sort keys for the table's columns.
     public var cost: Double { totals.cost }
     public var tokenTotal: Int { totals.tokens.total }
@@ -145,7 +149,10 @@ extension UsageReport {
     /// The same report, on one agent's responses only (nil: every agent).
     public func only(_ agent: AgentID?) -> UsageReport {
         guard let agent else { return self }
-        return UsageReport(snapshot: snapshot.only(agent), today: today, home: home, lang: lang, numbers: numbers)
+        var report = UsageReport(snapshot: snapshot.only(agent), today: today, home: home, lang: lang, numbers: numbers)
+        // Two projects named alike keep their parent folder, even when one agent worked only one of them.
+        report.sharedNames = sharedNames
+        return report
     }
 }
 
@@ -225,6 +232,12 @@ public enum AgentText {
     }
 
     /// « Tous les agents », the filter's first choice.
+    /// A cost of totals: « Prix inconnu » when every response has no price (never 0 $).
+    public static func cost(_ totals: Totals, lang: Lang = .current) -> String {
+        totals.responses > 0 && totals.unknownPriceResponses == totals.responses
+            ? lang.text("Unknown price", comment: "A model with no price") : Formats.dollars(totals.cost, lang: lang)
+    }
+
     public static func all(lang: Lang = .current) -> String {
         lang.text("All Agents", comment: "The filter by agent: every agent together")
     }

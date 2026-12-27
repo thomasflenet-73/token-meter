@@ -1,6 +1,6 @@
 # Token Meter : règles de calcul et fonctionnement
 
-Ce qui est vrai de l'app aujourd'hui. Une règle change ici en même temps que dans le code (`Sources/TokenMeterKit/Contract.swift`). Le moteur sait lire plusieurs agents ; pour l'instant, seul Claude Code a un lecteur dans l'app.
+Ce qui est vrai de l'app aujourd'hui. Une règle change ici en même temps que dans le code (`Sources/TokenMeterKit/Contract.swift`). Le moteur sait lire plusieurs agents ; l'app a deux lecteurs, Claude Code et Codex.
 
 ## Ce qui est une réponse (S-001)
 
@@ -144,6 +144,22 @@ En dollars par million de tokens. Claude : https://platform.claude.com/docs/en/a
 
 - Chaque agent se coupe ou se remet (son historique reste). « Changer de dossier… » donne un dossier choisi qui **remplace** les dossiers trouvés pour cet agent (pas en plus) ; pour Claude Code, le dossier `projects` à l'intérieur est pris s'il existe (on peut choisir `~/.claude` ou `~/.claude/projects`), pour Codex `sessions` et `archived_sessions`. « Revenir aux dossiers d'origine » rend les dossiers trouvés. Changer de dossier ne compte rien deux fois (même clé de réponse) et ne perd rien (l'historique reste, même si le nouveau dossier est vide). Le choix est gardé dans les préférences (`agents.folder.<agent>`).
 - Sans aucun journal pour aucun agent (un dossier choisi vide, par exemple), le moteur le dit et ne surveille pas le dossier : remettre un dossier avec des journaux, ou relancer l'app, les fait lire.
+
+## Filtre par agent et page Agents (P-022, P-023)
+
+- Filtre : il n'apparaît (barre d'outils de la fenêtre, menu Présentation > Agent) que si au moins deux agents non coupés ont des réponses. Sur un agent, toutes les pages (Vue d'ensemble, Activité, Projets, Modèles, « Mes habitudes ») ne comptent que ses réponses ; les chiffres de chaque agent s'additionnent exactement à ceux de « Tous les agents », figure par figure. Le filtre se fait en mémoire sur les données déjà chargées : rien n'est relu. Son choix tient d'une page à l'autre, pas d'un lancement à l'autre. Il est grisé sur la page Agents.
+- Ce qui ne suit jamais le filtre : la page Agents, les couleurs des modèles, l'axe des barres du détail d'un agent, Réglages > Prix, le dossier parent affiché devant un projet `api`, le widget.
+- Ce qui suit le filtre : la carte d'Activité (ses niveaux sont recalculés sur les jours du seul agent choisi), les dates de première et dernière utilisation d'un projet, ses sessions.
+- Un projet ou un jour travaillé par deux agents est un seul projet, un seul jour actif. Une session appartient à un seul agent.
+- Raccourcis : ⌃⌥⌘0 tous les agents, ⌃⌥⌘1 Claude Code, ⌃⌥⌘2 Codex. Chaque agent qu'un lecteur sait lire a son entrée fixe dans le menu ; elle ne fait rien quand l'agent n'a pas de réponse ou est coupé.
+- Page Agents : une ligne par agent qui a au moins une session ou une réponse, coupés compris (en dernier). Colonnes : coût, tokens, réponses, sessions, part, précision, dernier jour lu. Tri par défaut : coût, puis tokens.
+- Sessions d'une période : celles qui ont au moins un jour dans la période. Un agent sans aucun relevé montre toutes ses sessions, même celles sans réponse.
+- Part : part du coût connu de la période, parmi les agents non coupés ; les réponses sans prix n'y entrent pas. La colonne disparaît quand moins de deux agents ont une part.
+- Un agent qui a des sessions mais aucun relevé (Codex sur le Mac de départ : des sessions sans relevé de tokens) affiche « Inconnu » pour le coût, les tokens et les réponses, jamais 0 $. Un agent dont toutes les réponses sont sans prix affiche « Prix inconnu ».
+- Précision affichée : celle du lecteur, abaissée à « Incomplet » dès qu'une session de l'agent n'a aucun relevé. « Pas encore vérifié » à côté d'un agent dont le lecteur n'a jamais été contrôlé sur de vrais journaux avec relevés (Codex aujourd'hui).
+- Dernier jour lu : le dernier jour où l'agent a une réponse ; sans aucune réponse, le jour où son journal le plus récent a changé (jamais après aujourd'hui).
+- Un agent coupé : « Coupé », grisé, hors des totaux et de la part ; si le filtre était sur lui, il revient à tous les agents.
+- L'en-tête de la page compte les agents non coupés.
 
 ## Mode discret (P-027)
 

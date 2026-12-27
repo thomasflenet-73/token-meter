@@ -175,7 +175,7 @@ struct OverviewView: View {
                                 Text(UsageText.detail(item.totals))
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
-                                Text(Formats.dollars(item.totals.cost))
+                                Text(AgentText.cost(item.totals))
                                     .frame(minWidth: 72, alignment: .trailing)
                                 Text(item.share.map { Formats.percent($0) } ?? "")
                                     .foregroundStyle(.secondary)

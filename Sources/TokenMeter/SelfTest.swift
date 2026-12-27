@@ -609,10 +609,11 @@ enum SelfTest {
         check("S-012 every project equals reference.json", wrong.isEmpty && all.count == ref.projects.count,
               "\(wrong.map(\.name)) \(all.count) vs \(ref.projects.count)")
         check("S-012 projects come most expensive first", all.map(\.cost) == all.map(\.cost).sorted(by: >))
-        // Two projects named api (in Clients and in Projets): each shows its parent folder. One agent may have only one.
+        // Two projects named api (in Clients and in Projets): each shows its parent folder, also when the
+        // filter shows an agent that worked only one of them (its name does not change with the filter).
         let apis = ref.projects.keys.filter { $0.hasSuffix("/api") }.count
-        check("S-012 the api projects show their parent folder when two share the name",
-              all.filter { $0.name == "api" }.allSatisfy { ($0.parent != nil) == (apis > 1) } && all.filter { $0.name == "api" }.count == apis)
+        check("S-012 the api projects show their parent folder",
+              all.filter { $0.name == "api" }.allSatisfy { $0.parent != nil } && all.filter { $0.name == "api" }.count == apis && apis >= 1)
         check("S-012 other projects show no parent", all.filter { $0.name != "api" }.allSatisfy { $0.parent == nil })
 
         // S-013: a project's bars add up to its total.

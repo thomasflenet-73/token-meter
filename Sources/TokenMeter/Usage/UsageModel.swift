@@ -195,7 +195,8 @@ final class UsageModel {
         periodTotals = report.totals(period)
         models = report.models(period)
         modelSeries = report.modelSeries(period)
-        modelSlots = ModelColor.slots(report.models(.all))
+        // Every agent's models, whatever the filter: a model keeps its color, and an agent's detail has its own.
+        modelSlots = ModelColor.slots(fullReport.models(.all))
         hours = report.hours(period)
         weekdays = report.weekdays(period)
         streaks = report.streaks
@@ -266,7 +267,8 @@ final class UsageModel {
     /// The open project's name and dates, even when the period hides it.
     var selectedAnyPeriod: ProjectUsage? {
         guard let id = selectedProject else { return nil }
-        return selected ?? report.project(id, period: .all)
+        // A project of the other agent only, when the filter changed: its name, and no response.
+        return selected ?? report.project(id, period: .all) ?? fullReport.project(id, period: .all)
     }
 
     func series(project id: ProjectUsage.ID) -> [SeriesPoint] { report.series(project: id, period: period) }
@@ -281,7 +283,10 @@ final class UsageModel {
     }
 
     /// The days the charts start and end on.
-    var chartRange: ClosedRange<DayKey> { report.firstDay(of: period)...report.today }
+    var chartRange: ClosedRange<DayKey> { chartRange(of: report) }
+
+    /// The days a chart of this report starts and ends on (an agent's detail: its own report).
+    func chartRange(of report: UsageReport) -> ClosedRange<DayKey> { report.firstDay(of: period)...report.today }
 }
 
 /// The 12 weeks of Vue d'ensemble: the same drawing as the Activité map, with

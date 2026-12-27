@@ -362,7 +362,7 @@ extension SelfTest {
         model.usage.selectedAgent = nil
         if model.showsAgentFilter {
             model.agentFilter = .codex
-            for page in [SidebarItem.vueEnsemble, .projets] {
+            for page in SidebarItem.allCases where page != .agents {
                 model.sidebar = page
                 await settle()
                 scan("\(page.rawValue)-codex")

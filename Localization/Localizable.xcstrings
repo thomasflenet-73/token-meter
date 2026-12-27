@@ -3288,13 +3288,13 @@
         }
       }
     },
-    "Show one agent on every page, or every agent together (Control-Option-Command-0 to 9)" : {
+    "Show one agent on every page, or every agent together" : {
       "comment" : "Help of the filter by agent",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Montrer un seul agent sur toutes les pages, ou tous les agents ensemble (Contrôle Option Commande 0 à 9)"
+            "value" : "Montrer un seul agent sur toutes les pages, ou tous les agents ensemble"
           }
         }
       }

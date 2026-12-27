@@ -229,7 +229,8 @@ public struct UsageReport: Sendable {
     public let today: DayKey
     let home: String
     /// Names shared by more than one project: those show their parent folder.
-    private let sharedNames: Set<String>
+    /// Kept by `only(_:)`: a project's name does not change with the filter by agent.
+    var sharedNames: Set<String>
     private let projectSpans: [String: (first: Date, last: Date)]
     /// The first day of the week of every day that has a row: weekly bars
     /// look it up instead of asking the calendar for every row.
