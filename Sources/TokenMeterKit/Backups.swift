@@ -253,15 +253,15 @@ enum Repair {
         let size = (try? fm.attributesOfItem(atPath: database.path)[.size] as? Int) ?? 0
         let lost: Bool
         if !fm.fileExists(atPath: database.path) || size == 0 {
-            // A file emptied with its write-ahead log still full is not lost.
-            let wal = (try? fm.attributesOfItem(atPath: database.path + "-wal")[.size] as? Int) ?? 0
-            lost = wal == 0
+            // Whatever its `-wal` holds: SQLite drops the log of an empty file
+            // and starts anew. A replacement cut in the middle was finished before.
+            lost = true
         } else if let file = try? SQLiteFile(path: database.path, readOnly: true) {
             defer { file.close() }
             let version = (try? file.int("PRAGMA user_version")) ?? -1
             let tables = (try? file.int("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='responses'")) ?? 0
-            // 0 with tables: the header was wiped. Past 1000: no format will ever get there.
-            lost = (version == 0 && tables > 0) || version > 1000
+            // 0 with tables: the header was wiped. Below 0 or past 1000: no format will ever get there.
+            lost = (version == 0 && tables > 0) || version < 0 || version > 1000
         } else {
             lost = false // SQLite's own check decides.
         }
@@ -303,6 +303,10 @@ enum Repair {
                 notice.backupDay = DayKey(date).description
             }
             let file = try SQLiteFile(path: restoring.path, readOnly: false)
+            // SQLite's quick check does not compare indexes to their tables: a
+            // copy taken from a file with a damaged index carries it, and the
+            // next read would fail again on it. Rebuilt from the tables here.
+            try file.exec("REINDEX")
             try file.exec("CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             let quoted = notice.json.replacingOccurrences(of: "'", with: "''")
             try file.exec("INSERT INTO meta(key,value) VALUES('\(RepairNotice.metaKey)','\(quoted)') ON CONFLICT(key) DO UPDATE SET value=excluded.value")

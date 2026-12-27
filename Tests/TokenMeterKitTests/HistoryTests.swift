@@ -49,6 +49,33 @@ private func scribble(_ url: URL, at offset: Int, count: Int) throws {
     try handle.write(contentsOf: Data(repeating: 0x55, count: count))
 }
 
+/// Changes the session of a session's rows behind the back of the index on
+/// sessions: SQLite's quick check still says ok, but deleting those rows
+/// fails as a damaged disk would. Done with Apple's `sqlite3` tool, which can
+/// turn off the guard on the schema.
+private func damageSessionIndex(_ url: URL, session: String) throws {
+    func run(_ script: String) throws {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+        p.arguments = [url.path]
+        let input = Pipe()
+        p.standardInput = input
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        try p.run()
+        input.fileHandleForWriting.write(Data(script.utf8))
+        try input.fileHandleForWriting.close()
+        p.waitUntilExit()
+    }
+    let file = try SQLiteFile(path: url.path, readOnly: true)
+    let root = try file.int("SELECT rootpage FROM sqlite_master WHERE name = 'responses_session'")
+    file.close()
+    let quoted = session.replacingOccurrences(of: "'", with: "''")
+    try run(".dbconfig defensive off\nPRAGMA writable_schema=ON;\nDELETE FROM sqlite_master WHERE name='responses_session';\n")
+    try run("UPDATE responses SET session = session || '-x' WHERE session = '\(quoted)';\n")
+    try run(".dbconfig defensive off\nPRAGMA writable_schema=ON;\nINSERT INTO sqlite_master VALUES('index','responses_session','responses',\(root),'CREATE INDEX responses_session ON responses(agent, session)');\n")
+}
+
 extension Workspace {
     /// A copy of the fake Compteur database, in this workspace.
     func compteurCopy(name: String = "Compteur.sqlite") throws -> URL {
@@ -281,7 +308,7 @@ struct HistoryTests {
         again.stop()
     }
 
-    @Test(arguments: ["empty", "missing"])
+    @Test(arguments: ["empty", "missing", "empty, its -wal kept", "missing, its -wal kept"])
     func anEmptiedOrMissingDatabaseIsRestoredFromTheBackup(how: String) async throws {
         let ws = try Workspace()
         let engine = ws.engineAt(1)
@@ -292,13 +319,27 @@ struct HistoryTests {
         let victim = try #require(ClaudeCodeReader(roots: [ws.logs]).discover().first { !$0.isSubagent && $0.size > 0 })
         try FileManager.default.removeItem(atPath: victim.path)
         await engine.refresh()
-        let expected = try await engine.dailyUsage()
+        var expected = try await engine.dailyUsage()
+        // The app never closes its database when it quits: its -wal stays, not empty.
+        let wal = URL(fileURLWithPath: ws.database.path + "-wal")
+        let keptWal = ws.root.appendingPathComponent("kept-wal")
+        if how.hasSuffix("kept") {
+            try ws.write("proj/after-copy.jsonl", [answerLine("after-copy")])
+            await engine.refresh()
+            expected = try await engine.dailyUsage()
+            try FileManager.default.copyItem(at: wal, to: keptWal)
+            #expect(((try FileManager.default.attributesOfItem(atPath: keptWal.path)[.size] as? Int) ?? 0) > 0)
+        }
         await closeAll(engine)
         // SQLite would take an empty or absent file for a new database.
-        if how == "empty" {
+        if how.hasPrefix("empty") {
             try Data().write(to: ws.database)
         } else {
             for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: ws.database.path + suffix) }
+        }
+        if how.hasSuffix("kept") {
+            try? FileManager.default.removeItem(at: wal)
+            try FileManager.default.copyItem(at: keptWal, to: wal)
         }
         let again = ws.engineAt(2)
         let log2 = EventLog(again.start())
@@ -347,6 +388,48 @@ struct HistoryTests {
         #expect(await again.repairNotice()?.backupDay == nil)
         #expect(await again.repairNotice() != nil)
         #expect(!FileManager.default.fileExists(atPath: Repair.pendingNoticeURL(ws.database).path))
+        again.stop()
+    }
+
+    @Test func aDamagedIndexCarriedByTheBackupIsRepairedOnceNotInALoop() async throws {
+        // What the same rewrite gives on an undamaged database.
+        let twin = try Workspace()
+        let control = twin.engineAt(1)
+        let controlLog = EventLog(control.start())
+        #expect(await controlLog.waitForFinished())
+        let journal = try #require(ClaudeCodeReader(roots: [twin.logs]).discover().first { !$0.isSubagent && $0.size > 2000 })
+        let relative = String(journal.path.dropFirst(twin.logs.path.count + 1))
+        try twin.write(relative, [answerLine("rewritten", timestamp: "2026-12-01T16:00:00.000Z")])
+        await control.refresh()
+        let expected = try await control.dailyUsage()
+        control.stop()
+
+        let ws = try Workspace()
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        let backup = ws.backups.appendingPathComponent("TokenMeter-2026-12-01.sqlite")
+        #expect(await waitForFile(backup))
+        await closeAll(engine)
+        // The same damaged index in the database and in its copy, which SQLite's quick check misses.
+        try damageSessionIndex(ws.database, session: journal.session)
+        try damageSessionIndex(backup, session: journal.session)
+        #expect(Backups.healthyResponses(backup) != nil)
+        let again = ws.engineAt(1)
+        let log2 = EventLog(again.start())
+        #expect(await log2.waitForFinished())
+        // The rewrite has to delete the damaged rows: the read fails, the copy is put in place with its indexes rebuilt.
+        try ws.write(relative, [answerLine("rewritten", timestamp: "2026-12-01T16:00:00.000Z")])
+        await again.refresh()
+        await again.refresh()
+        #expect(try await again.dailyUsage() == expected)
+        #expect(await again.repairNotice()?.backupDay == "2026-12-01")
+        // Then nothing more: the file stays the same one.
+        let inode = { (try? FileManager.default.attributesOfItem(atPath: ws.database.path)[.systemFileNumber] as? Int) ?? -1 }
+        let settled = inode()
+        try? await Task.sleep(for: .seconds(2))
+        #expect(inode() == settled, "no repair after repair")
+        #expect(try await again.writer.scalar("SELECT COUNT(*) FROM pragma_integrity_check WHERE integrity_check <> 'ok'") == 0)
         again.stop()
     }
 

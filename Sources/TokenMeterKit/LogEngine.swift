@@ -478,6 +478,10 @@ public final class LogEngine: UsageEngine, Sendable {
         // A pass that fails to write is rolled back, and tried again at the
         // next event or catch-up, with a look at every journal.
         var needsRetry = false
+        // After a repair, one read at once to complete the copy put in place.
+        // Damaged again before any read succeeds: no more waking by itself,
+        // the next change of a file tries again (never a loop).
+        var wokeAfterRepair = false
         var initialFlagSet = (try? await writer.meta(Self.initialReadKey)) == "1"
         let showProgress = !initialFlagSet
         var sessions = sessionCount
@@ -493,6 +497,7 @@ public final class LogEngine: UsageEngine, Sendable {
                 // The copy put in place is completed at once, then shown.
                 try? await repairNow()
                 pending.wake()
+                wokeAfterRepair = true
             }
             needsRetry = true
         }
@@ -509,13 +514,17 @@ public final class LogEngine: UsageEngine, Sendable {
                 do {
                     let outcome = try await pass(readers, changes: changes.everything ? nil : changes, progress: nil)
                     needsRetry = false
+                    wokeAfterRepair = false
                     if !initialFlagSet { try await writer.setMeta(Self.initialReadKey, "1"); initialFlagSet = true }
                     changed = outcome.changed
                 } catch {
                     if Task.isCancelled { break }
                     if Self.isDamage(error) {
                         try? await repairNow()
-                        pending.wake()
+                        if !wokeAfterRepair {
+                            pending.wake()
+                            wokeAfterRepair = true
+                        }
                     }
                     needsRetry = true
                 }
