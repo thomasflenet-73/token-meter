@@ -23,6 +23,8 @@ struct ContentView: View {
                     ActivityView()
                 case .projets:
                     ProjectsView()
+                case .agents:
+                    AgentsView()
                 case .modeles:
                     ModelsView()
                 }
@@ -30,6 +32,12 @@ struct ContentView: View {
             // P-027: the sign stays in the title bar, under the page's name, so it
             // shows even with the sidebar hidden.
             .navigationSubtitle(model.discreet ? String(localized: "Discreet Mode", comment: "Window subtitle while project names are hidden") : "")
+            // Ticket 08: the filter by agent, at the same place on every page, with two agents or more.
+            .toolbar {
+                if model.showsAgentFilter {
+                    ToolbarItem(placement: .primaryAction) { AgentFilter() }
+                }
+            }
         }
         .task {
             model.activity.start()

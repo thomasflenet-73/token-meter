@@ -132,6 +132,9 @@ public struct ProjectUsage: Sendable, Equatable, Identifiable {
     /// Mode discret (P-027): the number that replaces the name, nil when the
     /// mode is off. The name is then « Projet 3 », and no path is shown.
     public var number: Int? = nil
+    /// The agents with a response in it over the period, Claude Code first
+    /// (ticket 08: the Agents column of Projets).
+    public var agents: [AgentID] = []
 
     /// The path the page may show: none in discreet mode (it names the project and the account).
     public var shownPath: String? { number == nil ? path : nil }
@@ -224,7 +227,7 @@ public struct Overview: Sendable, Equatable {
 public struct UsageReport: Sendable {
     public let snapshot: UsageSnapshot
     public let today: DayKey
-    private let home: String
+    let home: String
     /// Names shared by more than one project: those show their parent folder.
     private let sharedNames: Set<String>
     private let projectSpans: [String: (first: Date, last: Date)]
@@ -330,10 +333,12 @@ public struct UsageReport: Sendable {
     func projects(_ rows: [UsageRow], from first: DayKey?, to last: DayKey) -> [ProjectUsage] {
         var totals: [String: Totals] = [:]
         var paths: [String: String?] = [:]
+        var agents: [String: Set<AgentID>] = [:]
         for row in rows {
             let key = row.project ?? ""
             totals[key, default: Totals()].add(row)
             paths[key] = row.project
+            if row.responses > 0 { agents[key, default: []].insert(row.agent) }
         }
         var sessions: [String: Int] = [:]
         for s in snapshot.sessions where s.lastDay >= (first ?? s.lastDay) && s.firstDay <= last {
@@ -349,14 +354,15 @@ public struct UsageReport: Sendable {
                 return ProjectUsage(
                     path: path, name: lang.text("Project \(number)", comment: "Discreet mode: a project's name replaced by its number"),
                     parent: nil, totals: sums, sessions: sessions[key] ?? 0,
-                    firstUsed: span?.first, lastUsed: span?.last, number: number)
+                    firstUsed: span?.first, lastUsed: span?.last, number: number,
+                    agents: AgentOrder.sorted(agents[key] ?? []))
             }
             let name = path.map(Self.name(of:)) ?? lang.text("Unknown project", comment: "Responses whose project folder is not known")
             return ProjectUsage(
                 path: path, name: name,
                 parent: path.flatMap { sharedNames.contains(Self.nameKey(of: $0)) ? parentText(of: $0) : nil },
                 totals: sums, sessions: sessions[key] ?? 0,
-                firstUsed: span?.first, lastUsed: span?.last)
+                firstUsed: span?.first, lastUsed: span?.last, agents: AgentOrder.sorted(agents[key] ?? []))
         }
         .sorted(by: Self.costOrder)
     }

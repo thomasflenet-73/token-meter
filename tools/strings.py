@@ -41,7 +41,7 @@ SCRATCH = os.path.join(DEV, "strings-build" + (f"-{LOT}" if LOT else ""))
 STRINGSDATA = os.path.join(DEV, "strings" + (f"-{LOT}" if LOT else ""))
 LANGS = ["en", "fr"]
 # Files whose literals are never shown in the app: printed test output, SQL.
-NEVER_SHOWN = {"SelfTest.swift", "SelfTest+Settings.swift", "Snapshot.swift", "Database.swift", "Backups.swift"}
+NEVER_SHOWN = {"SelfTest.swift", "SelfTest+Settings.swift", "SelfTest+Agents.swift", "Snapshot.swift", "Database.swift", "Backups.swift"}
 
 PLACEHOLDER = re.compile(r"%(?:(\d+)\$)?(?:#@\w+@|lld|ld|d|@|f|\.\d+f|u|llu)")
 DASHES = re.compile(r"[\u2014\u2013]|\s-\s")

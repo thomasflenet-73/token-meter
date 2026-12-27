@@ -24,6 +24,8 @@ struct TokenMeterApp: App {
     @ObservedObject private var periodMenu = PeriodMenuState.shared
     /// View > Mode discret, the same way.
     @ObservedObject private var discreetMenu = DiscreetMenuState.shared
+    /// View > Agent, the same way (ticket 08).
+    @ObservedObject private var agentMenu = AgentMenuState.shared
 
     init() {
         TestLanguage.apply()
@@ -62,6 +64,22 @@ struct TokenMeterApp: App {
                             .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [.command, .control])
                     }
                 }
+                // Ticket 08: the filter by agent, without the mouse. One fixed item per agent Token Meter
+                // can read (SwiftUI does not add items to a menu bar menu after launch), each with its own
+                // shortcut; an agent without responses, or the filter hidden (one agent), does nothing.
+                Menu("Agent") {
+                    Toggle(AgentText.all(), isOn: Binding(
+                        get: { agentMenu.choice == nil },
+                        set: { _ in model.agentFilter = nil }))
+                        .keyboardShortcut("0", modifiers: [.command, .control, .option])
+                    ForEach(Array(AgentOrder.readable.prefix(9).enumerated()), id: \.element) { index, agent in
+                        Toggle(AgentNames.name(agent), isOn: Binding(
+                            get: { agentMenu.choice == agent },
+                            set: { _ in if model.filters(by: agent) { model.agentFilter = agent } }))
+                            .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [.command, .control, .option])
+                        // No `.disabled`: a menu bar item keeps the state it had at launch (the self-test showed it).
+                    }
+                }
                 // S-019: opens the Activité page on the detail of the case the keyboard is on (today at first), or closes it.
                 Button("Day Detail") {
                     model.sidebar = .activite
@@ -71,6 +89,9 @@ struct TokenMeterApp: App {
                 // Ticket 03b: the project's detail also closes from the menu bar (Escape in the page).
                 Button("Close Project Detail") { model.usage.selectedProject = nil }
                     .disabled(model.usage.selectedProject == nil || model.sidebar != .projets)
+                // Ticket 08: the same for an agent's detail (Escape in the page).
+                Button("Close Agent Detail") { model.usage.selectedAgent = nil }
+                    .disabled(model.usage.selectedAgent == nil || model.sidebar != .agents)
                 Divider()
                 // P-027: project names replaced by numbers, to show the screen.
                 Toggle("Discreet Mode", isOn: Binding(get: { discreetMenu.on }, set: { model.discreet = $0 }))
@@ -192,7 +213,7 @@ enum Store {
     }
 
     /// APP_CODEX_HOME, with a test store only: the fake Codex home the
-    /// self-test and snapshots also read when it is set (not yet: ticket 08).
+    /// self-test and snapshots also read (tools/env.sh sets it).
     nonisolated static var customCodexHome: URL? {
         guard isOverridden, let path = env["APP_CODEX_HOME"], !path.isEmpty else { return nil }
         return URL(fileURLWithPath: path, isDirectory: true)

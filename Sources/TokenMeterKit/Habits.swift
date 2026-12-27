@@ -160,7 +160,7 @@ extension UsageReport {
 }
 
 extension Totals {
-    mutating func add(_ other: Totals) {
+    public mutating func add(_ other: Totals) {
         responses += other.responses
         tokens = tokens + other.tokens
         cost += other.cost

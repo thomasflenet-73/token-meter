@@ -7,6 +7,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
     case vueEnsemble
     case activite
     case projets
+    case agents
     case modeles
 
     var id: String { rawValue }
@@ -16,6 +17,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .vueEnsemble: String(localized: "Overview", comment: "Sidebar page")
         case .activite: String(localized: "Activity", comment: "Sidebar page")
         case .projets: String(localized: "Projects", comment: "Sidebar page")
+        case .agents: String(localized: "Agents", comment: "Sidebar page")
         case .modeles: String(localized: "Models", comment: "Sidebar page")
         }
     }
@@ -25,6 +27,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .vueEnsemble: "gauge.with.dots.needle.50percent"
         case .activite: "square.grid.3x3.fill"
         case .projets: "folder"
+        case .agents: "terminal"
         case .modeles: "sparkles"
         }
     }
@@ -89,6 +92,32 @@ final class AppModel {
     }
     static let discreetKey = "discreet.on"
 
+    /// The filter by agent (ticket 08): one agent on every page, nil for
+    /// every agent. Kept from page to page, not from one launch to the next:
+    /// the app always opens on every agent. It goes back to every agent when
+    /// its agent is cut or has no response anymore.
+    var agentFilter: AgentID? = nil {
+        didSet {
+            guard agentFilter != oldValue else { return }
+            AgentMenuState.shared.update(choice: agentFilter, agents: usage.hasSeveralAgents ? usage.countedAgents : [])
+            usage.setAgent(agentFilter)
+            activity.setAgent(agentFilter)
+        }
+    }
+
+    /// The filter shows: two agents or more have responses.
+    var showsAgentFilter: Bool { usage.hasSeveralAgents }
+
+    /// The filter can show this agent: it shows, and the agent has responses (the menu's items).
+    func filters(by agent: AgentID) -> Bool { usage.hasSeveralAgents && usage.countedAgents.contains(agent) }
+
+    /// After every load: an agent cut or gone takes the filter back to every agent.
+    private func followAgents() {
+        if let agentFilter, !usage.hasSeveralAgents || !usage.countedAgents.contains(agentFilter) { self.agentFilter = nil }
+        AgentMenuState.shared.update(choice: agentFilter, agents: usage.hasSeveralAgents ? usage.countedAgents : [])
+        if let open = usage.selectedAgent, !usage.agentLines.contains(where: { $0.id == open }) { usage.selectedAgent = nil }
+    }
+
     /// The agents of Réglages > Agents, loaded when the tab opens or changes.
     var agents: [AgentStatus] = []
     /// The folders each agent would read with nothing chosen (asking the shell takes a moment).
@@ -133,9 +162,11 @@ final class AppModel {
         activity.onRefresh = { [usage] in usage.requestRefresh() }
         activity.onSelect = { [usage] in usage.updateDayDetail() }
         widget = WidgetFeed.forStore()
-        if Features.widgetAndLogin {
-            usage.onLoaded = { [activity, usage, widget] in
-                widget.publish(.make(usage: activity.usage, today: DayKey(Store.today), overview: usage.overview, now: .now))
+        // Ticket 08: the widget shows every agent, whatever the filter of the window.
+        usage.onLoaded = { [activity, usage, widget, weak self] in
+            self?.followAgents()
+            if Features.widgetAndLogin {
+                widget.publish(.make(usage: activity.allUsage, today: DayKey(Store.today), overview: usage.unfilteredOverview(), now: .now))
             }
         }
         // After every load, the banner of a replaced database (P-015) follows too.

@@ -317,6 +317,28 @@
     "%@  %@" : {
       "shouldTranslate" : false
     },
+    "%lld active days" : {
+      "localizations" : {
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jour actif"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jours actifs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld active days, %@ in all" : {
       "localizations" : {
         "en" : {
@@ -370,6 +392,29 @@
                       "value" : "%arg jours actifs"
                     }
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld agents" : {
+      "comment" : "A count of agents",
+      "localizations" : {
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld agent"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld agents"
                 }
               }
             }
@@ -928,6 +973,16 @@
         }
       }
     },
+    "Accuracy" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Précision"
+          }
+        }
+      }
+    },
     "Active Days" : {
       "comment" : "Tile above the heatmap",
       "localizations" : {
@@ -991,8 +1046,29 @@
         }
       }
     },
+    "Agent" : {
+      "comment" : "The filter by agent, in the toolbar",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent"
+          }
+        }
+      }
+    },
+    "Agent Settings…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réglages des agents…"
+          }
+        }
+      }
+    },
     "Agents" : {
-      "comment" : "Settings tab",
+      "comment" : "Card of the Overview: the share of each agent\nSettings tab\nSidebar page",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -1008,6 +1084,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tout"
+          }
+        }
+      }
+    },
+    "All Agents" : {
+      "comment" : "Back button above an agent’s detail, in a narrow window",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les agents"
           }
         }
       }
@@ -1192,6 +1279,17 @@
         }
       }
     },
+    "By Agent" : {
+      "comment" : "Card of a project’s detail: what each agent made in it",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par agent"
+          }
+        }
+      }
+    },
     "By Model" : {
       "comment" : "Card of a project’s detail",
       "localizations" : {
@@ -1199,6 +1297,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Par modèle"
+          }
+        }
+      }
+    },
+    "By Project" : {
+      "comment" : "Card of an agent’s detail: what it cost in each project",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par projet"
           }
         }
       }
@@ -1285,6 +1394,16 @@
         }
       }
     },
+    "Choose an agent in the list." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez un agent dans la liste."
+          }
+        }
+      }
+    },
     "Choose the folder of %@’s logs." : {
       "comment" : "The hole is an agent's name",
       "localizations" : {
@@ -1349,12 +1468,33 @@
         }
       }
     },
+    "Close Agent Detail" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermer le détail de l’agent"
+          }
+        }
+      }
+    },
     "Close Project Detail" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fermer le détail du projet"
+          }
+        }
+      }
+    },
+    "Close the agent’s detail (Escape)" : {
+      "comment" : "Help of the button that closes an agent’s detail",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermer le détail de l’agent (Échap)"
           }
         }
       }
@@ -1710,6 +1850,26 @@
         }
       }
     },
+    "Exact" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exact"
+          }
+        }
+      }
+    },
+    "Exact: every response has its tokens and its date in the logs." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exact : chaque réponse a ses tokens et sa date dans les journaux."
+          }
+        }
+      }
+    },
     "First used on %@" : {
       "comment" : "The hole is a long date",
       "localizations" : {
@@ -1845,6 +2005,48 @@
         }
       }
     },
+    "Incomplete" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incomplet"
+          }
+        }
+      }
+    },
+    "Incomplete: %lld sessions have no token reading in their logs. They count in no total." : {
+      "localizations" : {
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Incomplet : %lld session n’a aucun relevé de tokens dans son journal. Elle ne compte dans aucun total."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Incomplet : %lld sessions n’ont aucun relevé de tokens dans leurs journaux. Elles ne comptent dans aucun total."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Incomplete: some responses are not in the logs." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incomplet : une partie des réponses n’est pas dans les journaux."
+          }
+        }
+      }
+    },
     "Indigo" : {
       "comment" : "Accent color",
       "localizations" : {
@@ -1921,6 +2123,16 @@
         }
       }
     },
+    "Last Day Read" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernier jour lu"
+          }
+        }
+      }
+    },
     "Last Update" : {
       "localizations" : {
         "fr" : {
@@ -1937,6 +2149,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dernière utilisation"
+          }
+        }
+      }
+    },
+    "Last day read: %@" : {
+      "comment" : "In an agent's detail; the hole is a long date",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernier jour lu : %@"
           }
         }
       }
@@ -2116,6 +2339,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Semaine suivante"
+          }
+        }
+      }
+    },
+    "No Agent Selected" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun agent choisi"
+          }
+        }
+      }
+    },
+    "No Agents" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun agent"
           }
         }
       }
@@ -2382,12 +2625,54 @@
         }
       }
     },
+    "None of its %lld sessions has a token reading: its cost and its tokens are not known." : {
+      "localizations" : {
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld session, sans aucun relevé de tokens : son coût et ses tokens ne sont pas connus."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sessions, aucune avec un relevé de tokens : son coût et ses tokens ne sont pas connus."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "None on This Mac" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun sur ce Mac"
+          }
+        }
+      }
+    },
+    "Not Yet Verified" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore vérifié"
+          }
+        }
+      }
+    },
+    "Not yet verified: Token Meter reads this agent as its documentation and other tools describe it, but has never been checked on real logs with token readings." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore vérifié : Token Meter lit cet agent comme le décrivent sa documentation et d’autres outils, mais n’a encore jamais été contrôlé sur de vrais journaux avec des relevés de tokens."
           }
         }
       }
@@ -2555,6 +2840,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vue d’ensemble"
+          }
+        }
+      }
+    },
+    "Per Session" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par session"
+          }
+        }
+      }
+    },
+    "Per session: the totals of each session are right, their split by day is approximate." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par session : les totaux de chaque session sont justes, leur répartition par jour est approchée."
           }
         }
       }
@@ -2983,6 +3288,17 @@
         }
       }
     },
+    "Show one agent on every page, or every agent together (Control-Option-Command-0 to 9)" : {
+      "comment" : "Help of the filter by agent",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montrer un seul agent sur toutes les pages, ou tous les agents ensemble (Contrôle Option Commande 0 à 9)"
+          }
+        }
+      }
+    },
     "Show the database’s folder in the Finder" : {
       "comment" : "Help",
       "localizations" : {
@@ -3042,6 +3358,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agent d’essai"
+          }
+        }
+      }
+    },
+    "The Agents page always compares every agent" : {
+      "comment" : "Help of the filter by agent, grayed on the Agents page",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La page Agents compare toujours tous les agents"
           }
         }
       }
@@ -3223,6 +3550,16 @@
         }
       }
     },
+    "Token Meter has not found a session of any agent on this Mac." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token Meter n’a trouvé la session d’aucun agent sur ce Mac."
+          }
+        }
+      }
+    },
     "Token Meter keeps a copy of the database each day, the last seven. Restoring keeps a copy of the database as it was, to undo it." : {
       "localizations" : {
         "fr" : {
@@ -3316,6 +3653,36 @@
         }
       }
     },
+    "Turn this agent off or on, or choose the folder it is read from" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couper ou remettre cet agent, ou choisir le dossier où il est lu"
+          }
+        }
+      }
+    },
+    "Turned Off" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coupé"
+          }
+        }
+      }
+    },
+    "Turned off in Settings > Agents: it is not read and counts in no total. Its history is kept." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coupé dans Réglages > Agents : il n’est plus lu et ne compte dans aucun total. Son historique est gardé."
+          }
+        }
+      }
+    },
     "Turned off: Token Meter no longer reads its logs and leaves it out of every total. Its history stays." : {
       "localizations" : {
         "fr" : {
@@ -3388,6 +3755,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible de restaurer cette sauvegarde. La base reste comme elle était."
+          }
+        }
+      }
+    },
+    "Unknown" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inconnu"
           }
         }
       }
@@ -3502,6 +3879,26 @@
         }
       }
     },
+    "Unreadable" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas lisible"
+          }
+        }
+      }
+    },
+    "Unreadable: this agent keeps its numbers online. Token Meter shows nothing for it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas lisible : cet agent garde ses chiffres en ligne. Token Meter n’affiche rien pour lui."
+          }
+        }
+      }
+    },
     "Up to date at %@" : {
       "localizations" : {
         "fr" : {
@@ -3590,6 +3987,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jaune"
+          }
+        }
+      }
+    },
+    "and %lld more projects" : {
+      "comment" : "Under the list of an agent's projects",
+      "localizations" : {
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "et %lld autre projet"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "et %lld autres projets"
+                }
+              }
+            }
           }
         }
       }

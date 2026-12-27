@@ -20,8 +20,13 @@ rm -f $store.damaged*(N) $store.restoring $store.repair-notice /tmp/Backups/${st
 # Ticket 07: its prices, its empty Codex home, an erase cut in the middle, the data checks.
 rm -rf $store*.agents.json(N) $store.erasing $store-prices $store-codex $store-data $store-empty-folder
 rm -rf $logs && cp -R "$APP_LOGS" $logs
-export APP_REFERENCE="$repo/Fixtures/claude/reference.json"
+# Ticket 08: Codex is on too, on a copy of its fake home (never <store>-codex, which codexChecks empties).
+# Fixtures/both/reference.json holds both agents' totals and each one's part (tools/reference-both.py).
+codexhome=/tmp/$tag-self-codexhome
+rm -rf $codexhome && cp -R "$APP_CODEX_HOME" $codexhome
+export APP_REFERENCE="$repo/Fixtures/both/reference.json"
 export APP_LOGS=$logs
+export APP_CODEX_HOME=$codexhome
 echo "first launch, in French"
 # After a crash, macOS asks at the next launch whether to reopen the windows: skip-reopen.sh answers.
 APP_LANGUAGE=fr APP_REGION=fr_FR APP_EXPECT_LANGUAGE=fr APP_EXPECT_REGION=fr_FR APP_STORE=$store $app --selftest &

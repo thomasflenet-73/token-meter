@@ -7,7 +7,8 @@ import Foundation
 /// then `~/.config/claude` and `~/.claude` (ccusage drops the last two when
 /// the variable is set; Token Meter keeps them); in each, the `projects` folder.
 struct ClaudeCodeReader: AgentReader {
-    static let info = AgentInfo(id: .claudeCode, name: "Claude Code", form: .growingLog, precision: .exact, readerVersion: 1)
+    // Verified on real journals of the Mac of departure, against ccusage (tickets 02 and 06).
+    static let info = AgentInfo(id: .claudeCode, name: "Claude Code", form: .growingLog, precision: .exact, readerVersion: 1, verified: true)
     var info: AgentInfo { Self.info }
     /// `projects` folders, in order: when one journal is under two of them,
     /// both give the same keys and it counts once.

@@ -69,6 +69,8 @@ struct UsageGroup: Sendable {
     var longPrompt: Bool
     var responses: Int
     var tokens: TokenCounts
+    /// The agent of these responses (ticket 08): the filter and the Agents page.
+    var agent: AgentID = .claudeCode
 
     /// The start of the group's slot: the moment its price is taken from.
     var date: Date { Date(timeIntervalSince1970: Double(slot) * Database.slotSeconds) }
@@ -84,6 +86,14 @@ struct ProjectGroup: Sendable {
     var last: Double = 0
 }
 
+/// A session's project, span and agent (M2, ticket 08).
+struct SessionSpanRow: Sendable {
+    var project: String?
+    var first: Double
+    var last: Double
+    var agent: AgentID
+}
+
 /// One agent in the database.
 struct AgentRow: Sendable, Equatable {
     var id: AgentID
@@ -95,6 +105,8 @@ struct AgentRow: Sendable, Equatable {
     var incompleteSessions: Int = 0
     /// Sessions the agent has, with or without responses.
     var sessions: Int = 0
+    /// Newest change of its journals still on disk, seconds since 1970.
+    var lastJournalChange: Double? = nil
 }
 
 struct DatabaseError: Error, CustomStringConvertible {
@@ -157,7 +169,7 @@ actor Database {
     var failNextWrites = 0
     func failWrites(_ n: Int) { failNextWrites = n }
     private var groupsCache: (version: CacheVersion, groups: [UsageGroup])?
-    private var projectGroupsCache: (version: CacheVersion, groups: [ProjectGroup], spans: [(project: String?, first: Double, last: Double)])?
+    private var projectGroupsCache: (version: CacheVersion, groups: [ProjectGroup], spans: [SessionSpanRow])?
     /// The data and the prices a cached total was made with.
     struct CacheVersion: Equatable { var data: Int; var prices: Int }
 
@@ -481,7 +493,8 @@ actor Database {
                (SELECT COUNT(*) FROM unrecognized u JOIN journals j ON j.id = u.journal_id WHERE u.agent = ids.id AND j.absent = 0),
                (SELECT MAX(u.ts) FROM unrecognized u JOIN journals j ON j.id = u.journal_id WHERE u.agent = ids.id AND j.absent = 0),
                (SELECT COUNT(*) FROM sessions s WHERE s.agent = ids.id AND s.precision = 'incomplete'),
-               (SELECT COUNT(*) FROM sessions s WHERE s.agent = ids.id)
+               (SELECT COUNT(*) FROM sessions s WHERE s.agent = ids.id),
+               (SELECT MAX(j.mtime) FROM journals j WHERE j.agent = ids.id AND j.absent = 0)
         FROM ids LEFT JOIN agents a ON a.id = ids.id ORDER BY ids.id
         """)
         defer { sqlite3_reset(s) }
@@ -490,7 +503,8 @@ actor Database {
             rows.append(AgentRow(id: AgentID(text(s, 0)!), enabled: sqlite3_column_int(s, 1) != 0,
                                  responses: Int(sqlite3_column_int64(s, 2)), unrecognized: Int(sqlite3_column_int64(s, 3)),
                                  lastUnrecognized: sqlite3_column_type(s, 4) == SQLITE_NULL ? nil : sqlite3_column_double(s, 4),
-                                 incompleteSessions: Int(sqlite3_column_int64(s, 5)), sessions: Int(sqlite3_column_int64(s, 6))))
+                                 incompleteSessions: Int(sqlite3_column_int64(s, 5)), sessions: Int(sqlite3_column_int64(s, 6)),
+                                 lastJournalChange: sqlite3_column_type(s, 7) == SQLITE_NULL ? nil : sqlite3_column_double(s, 7)))
         }
         return rows
     }
@@ -772,8 +786,8 @@ actor Database {
         let version = CacheVersion(data: try dataVersion(), prices: priceVersion())
         if let c = groupsCache, c.version == version { return c.groups }
         let s = try statement("""
-        SELECT slot, provider, model, mode, geo, \(Self.tier) AS long_prompt, \(Self.sums)
-        FROM responses WHERE \(Self.counted) GROUP BY slot, provider, model, mode, geo, long_prompt
+        SELECT slot, provider, model, mode, geo, \(Self.tier) AS long_prompt, \(Self.sums), agent
+        FROM responses WHERE \(Self.counted) GROUP BY slot, provider, model, mode, geo, agent, long_prompt
         """)
         defer { sqlite3_reset(s) }
         var groups: [UsageGroup] = []
@@ -783,7 +797,7 @@ actor Database {
             let (count, tokens) = sums(s, from: 6)
             groups.append(UsageGroup(slot: Int(sqlite3_column_int64(s, 0)), provider: text(s, 1), model: text(s, 2)!,
                                      mode: text(s, 3), geo: text(s, 4), longPrompt: sqlite3_column_int(s, 5) != 0,
-                                     responses: count, tokens: tokens))
+                                     responses: count, tokens: tokens, agent: agent(s, 14)))
         }
         // A read that stops on an error is never kept as the totals.
         if rc != SQLITE_DONE { throw lastError(rc) }
@@ -794,17 +808,17 @@ actor Database {
     /// The same sums as `usageGroups`, split by project too, and the first
     /// and last response of every session that has one (M2). Cut agents are
     /// left out. Cached until another connection commits.
-    func projectGroups() throws -> (groups: [ProjectGroup], spans: [(project: String?, first: Double, last: Double)]) {
+    func projectGroups() throws -> (groups: [ProjectGroup], spans: [SessionSpanRow]) {
         let version = CacheVersion(data: try dataVersion(), prices: priceVersion())
         if let c = projectGroupsCache, c.version == version { return (c.groups, c.spans) }
         let s = try statement("""
         SELECT r.slot, r.provider, r.model, r.mode, r.geo,
                tm_long_prompt(r.model, r.input + r.cache_write_5m + r.cache_write_1h + r.cache_read, r.slot * \(Self.slotSeconds)) AS long_prompt,
                s.project, COUNT(*), SUM(r.input), SUM(r.output), SUM(r.cache_write_5m), SUM(r.cache_write_1h),
-               SUM(r.cache_read), SUM(r.web_searches), SUM(r.reasoning), MIN(r.ts), MAX(r.ts)
+               SUM(r.cache_read), SUM(r.web_searches), SUM(r.reasoning), MIN(r.ts), MAX(r.ts), r.agent
         FROM responses r LEFT JOIN sessions s ON s.agent = r.agent AND s.id = r.session
         WHERE r.\(Self.counted)
-        GROUP BY r.slot, r.provider, r.model, r.mode, r.geo, long_prompt, s.project
+        GROUP BY r.slot, r.provider, r.model, r.mode, r.geo, r.agent, long_prompt, s.project
         """)
         var groups: [ProjectGroup] = []
         var rc = sqlite3_step(s)
@@ -814,18 +828,19 @@ actor Database {
             groups.append(ProjectGroup(
                 group: UsageGroup(slot: Int(sqlite3_column_int64(s, 0)), provider: text(s, 1), model: text(s, 2)!,
                                   mode: text(s, 3), geo: text(s, 4), longPrompt: sqlite3_column_int(s, 5) != 0,
-                                  responses: count, tokens: tokens),
+                                  responses: count, tokens: tokens, agent: agent(s, 17)),
                 project: text(s, 6), first: sqlite3_column_double(s, 15), last: sqlite3_column_double(s, 16)))
         }
         sqlite3_reset(s)
         if rc != SQLITE_DONE { throw lastError(rc) }
         let t = try statement("""
-        SELECT project, first_ts, last_ts FROM sessions WHERE last_ts IS NOT NULL AND first_ts IS NOT NULL AND \(Self.counted)
+        SELECT project, first_ts, last_ts, agent FROM sessions WHERE last_ts IS NOT NULL AND first_ts IS NOT NULL AND \(Self.counted)
         """)
-        var spans: [(project: String?, first: Double, last: Double)] = []
+        var spans: [SessionSpanRow] = []
         var rcSpans = sqlite3_step(t)
         while rcSpans == SQLITE_ROW {
-            spans.append((text(t, 0), sqlite3_column_double(t, 1), sqlite3_column_double(t, 2)))
+            spans.append(SessionSpanRow(project: text(t, 0), first: sqlite3_column_double(t, 1), last: sqlite3_column_double(t, 2),
+                                        agent: agent(t, 3)))
             rcSpans = sqlite3_step(t)
         }
         sqlite3_reset(t)
@@ -839,8 +854,8 @@ actor Database {
     /// the moment). For the 24 last hours of Vue d'ensemble. Cut agents are left out.
     func groups(since: Double) throws -> [UsageGroup] {
         let s = try statement("""
-        SELECT slot, provider, model, mode, geo, \(Self.tier) AS long_prompt, \(Self.sums)
-        FROM responses WHERE ts >= ? AND \(Self.counted) GROUP BY slot, provider, model, mode, geo, long_prompt
+        SELECT slot, provider, model, mode, geo, \(Self.tier) AS long_prompt, \(Self.sums), agent
+        FROM responses WHERE ts >= ? AND \(Self.counted) GROUP BY slot, provider, model, mode, geo, agent, long_prompt
         """)
         defer { sqlite3_reset(s) }
         sqlite3_bind_double(s, 1, since)
@@ -848,7 +863,8 @@ actor Database {
         while sqlite3_step(s) == SQLITE_ROW {
             let (count, tokens) = sums(s, from: 6)
             groups.append(UsageGroup(slot: Int(sqlite3_column_int64(s, 0)), provider: text(s, 1), model: text(s, 2)!, mode: text(s, 3),
-                                     geo: text(s, 4), longPrompt: sqlite3_column_int(s, 5) != 0, responses: count, tokens: tokens))
+                                     geo: text(s, 4), longPrompt: sqlite3_column_int(s, 5) != 0, responses: count, tokens: tokens,
+                                     agent: agent(s, 14)))
         }
         return groups
     }
@@ -974,6 +990,15 @@ actor Database {
                 sqlite3_bind_zeroblob(s, i, 0)
             }
         }
+    }
+
+    /// An agent column, read once per distinct id: rows of the same agent share one string.
+    private func agent(_ s: OpaquePointer, _ i: Int32) -> AgentID {
+        guard let bytes = sqlite3_column_text(s, i) else { return .claudeCode }
+        let length = Int(sqlite3_column_bytes(s, i))
+        if length == 11, memcmp(bytes, "claude-code", 11) == 0 { return .claudeCode }
+        if length == 5, memcmp(bytes, "codex", 5) == 0 { return .codex }
+        return AgentID(String(cString: bytes))
     }
 
     private func text(_ s: OpaquePointer, _ i: Int32) -> String? {

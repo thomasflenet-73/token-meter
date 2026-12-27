@@ -63,6 +63,7 @@ enum Snapshot {
                 if only?.contains("projets") ?? true { await projectExtras(model, dir: dir, mode: mode) }
                 if only?.contains("modeles") ?? true { await modelExtras(model, dir: dir, mode: mode) }
                 if only?.contains("reparation") ?? true { await repairExtras(model, dir: dir, mode: mode) }
+                if only?.contains("agents") ?? true { await agentExtras(model, dir: dir, mode: mode) }
             }
             if only == nil || only?.contains("discret") == true { await discreetShots(model, dir: dir) }
             if only == nil || only?.contains("settings") == true {
@@ -114,6 +115,12 @@ enum Snapshot {
             await settle()
             capture(to: "\(dir)/projets-detail-discret-\(mode).png")
             model.usage.selectedProject = nil
+            // Ticket 08: an agent's detail (its projects) in discreet mode.
+            model.sidebar = .agents
+            model.usage.selectedAgent = .claudeCode
+            await settle()
+            capture(to: "\(dir)/agents-detail-discret-\(mode).png")
+            model.usage.selectedAgent = nil
             model.sidebar = .activite
             let layout = model.activity.data.layout
             if let day = layout.days.last(where: { (model.activity.data.level(of: $0) ?? 0) >= 3 }) {
@@ -188,6 +195,77 @@ enum Snapshot {
             window.setContentSize(original)
         }
         model.usage.selectedProject = nil
+        await settle()
+    }
+
+    /// Ticket 08: the Agents page and each agent's detail, every page with the
+    /// filter on one agent, a project worked by both, the narrowest window
+    /// (the filter in the toolbar must fit), and Codex cut (one agent left).
+    private static func agentExtras(_ model: AppModel, dir: String, mode: String) async {
+        func settle() async { try? await Task.sleep(for: .seconds(1)) }
+        let usage = model.usage
+        model.sidebar = .agents
+        for agent in usage.agentLines.map(\.id) {
+            usage.selectedAgent = agent
+            await settle()
+            capture(to: "\(dir)/agents-detail-\(agent.rawValue)-\(mode).png")
+        }
+        usage.selectedAgent = nil
+        // Every page with the filter on Codex, the Agents page included (the filter greyed there).
+        if model.showsAgentFilter {
+            model.agentFilter = .codex
+            for page in SidebarItem.allCases {
+                model.sidebar = page
+                await settle()
+                capture(to: "\(dir)/\(page.rawValue)-codex-\(mode).png")
+            }
+            model.sidebar = .projets
+            usage.selectedProject = usage.projects.first?.id
+            await settle()
+            capture(to: "\(dir)/projets-detail-codex-\(mode).png")
+            usage.selectedProject = nil
+            model.agentFilter = nil
+        }
+        // A project worked by both: its detail splits it by agent.
+        model.sidebar = .projets
+        usage.selectedProject = usage.fullReport.projects(usage.period).first { $0.agents.count > 1 }?.id
+        await settle()
+        capture(to: "\(dir)/projets-detail-deux-agents-\(mode).png")
+        usage.selectedProject = nil
+        // The narrowest window: the filter in the toolbar, the Agents page and its detail.
+        if let window = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }) {
+            let original = window.contentView?.bounds.size ?? NSSize(width: 1100, height: 720)
+            window.setContentSize(NSSize(width: 760, height: original.height))
+            model.sidebar = .vueEnsemble
+            await settle()
+            capture(to: "\(dir)/vueEnsemble-etroit-\(mode).png")
+            model.agentFilter = .claudeCode
+            await settle()
+            capture(to: "\(dir)/vueEnsemble-etroit-claude-\(mode).png")
+            model.agentFilter = nil
+            model.sidebar = .agents
+            await settle()
+            capture(to: "\(dir)/agents-etroit-\(mode).png")
+            usage.selectedAgent = .codex
+            await settle()
+            capture(to: "\(dir)/agents-detail-etroit-\(mode).png")
+            usage.selectedAgent = nil
+            window.setContentSize(original)
+            await settle()
+        }
+        // Codex cut: one agent with responses, no filter, no share; Agents still lists Codex, « Coupé ».
+        await model.setAgent(.codex, enabled: false)
+        let start = ContinuousClock.now
+        while usage.countedAgents.count > 1, ContinuousClock.now - start < .seconds(5) { try? await Task.sleep(for: .milliseconds(100)) }
+        for page in [SidebarItem.vueEnsemble, .projets, .agents] {
+            model.sidebar = page
+            await settle()
+            capture(to: "\(dir)/\(page.rawValue)-un-agent-\(mode).png")
+        }
+        await model.setAgent(.codex, enabled: true)
+        let back = ContinuousClock.now
+        while usage.countedAgents.count < 2, ContinuousClock.now - back < .seconds(5) { try? await Task.sleep(for: .milliseconds(100)) }
+        model.sidebar = .vueEnsemble
         await settle()
     }
 

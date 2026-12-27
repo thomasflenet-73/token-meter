@@ -22,6 +22,7 @@ enum SelfTest {
     static func runIfRequested(model: AppModel, openSettings: OpenSettingsAction) {
         guard requested, !started else { return }
         started = true
+        app = model
         // Print each line at once, so a crash keeps the lines before it.
         setvbuf(stdout, nil, _IOLBF, 0)
         guard Store.isOverridden else {
@@ -46,17 +47,20 @@ enum SelfTest {
             if let rounds = ProcessInfo.processInfo.environment["APP_SELFTEST_WINDOW_ONLY"].flatMap(Int.init) {
                 await engineReady(model)
                 await projectDetailWindowChecks(model, rounds: rounds)
+                await agentDetailWindowChecks(model, rounds: rounds)
             } else if CommandLine.arguments.contains("--second-launch") {
                 await secondLaunchChecks(model.activity)
                 rememberedChoicesChecks(model)
                 await discreetSecondLaunchChecks(model, openSettings: openSettings)
                 await settingsLanguageChecks(model, openSettings: openSettings)
                 await projectDetailWindowChecks(model, rounds: 1)
+                await agentDetailWindowChecks(model, rounds: 1)
             } else {
                 await engineChecks(model.activity, usage: model.usage)
                 await agentChecks(model.engine, activity: model.activity)
                 await activityChecks()
                 await projectDetailWindowChecks(model, rounds: 1)
+                await agentDetailWindowChecks(model, rounds: 1)
                 await historyChecks()
                 await codexChecks()
                 await priceChecks(model)
@@ -95,27 +99,34 @@ enum SelfTest {
     }()
 
     /// Totals of the fake logs, computed outside the app (tools/reference.py).
-    private struct Reference {
+    struct Reference {
         var responses = 0, unknown = 0, tokens = 0, cost = 0.0
         var days: [String: (responses: Int, tokens: Int, cost: Double)] = [:]
         var projects: [String: (responses: Int, tokens: Int, cost: Double)] = [:]
         /// Dated ids folded into their model, as the Modèles page shows them.
         var models: [String: (responses: Int, tokens: Int, cost: Double)] = [:]
 
-        static func load() -> Reference? {
+        /// Every agent together, or one agent's part (`"claude-code"`, `"codex"`)
+        /// of Fixtures/both/reference.json (tools/reference-both.py).
+        static func load(agent: String? = nil) -> Reference? {
             guard let path = ProcessInfo.processInfo.environment["APP_REFERENCE"],
                   let data = FileManager.default.contents(atPath: path),
-                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+                  let whole = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+            var json = whole
+            if let agent {
+                guard let part = (whole["agents"] as? [String: Any])?[agent] as? [String: Any] else { return nil }
+                json = part
+            }
             var ref = Reference()
             ref.responses = json["responses"] as? Int ?? -1
             ref.unknown = json["unknownPriceResponses"] as? Int ?? -1
-            ref.tokens = (json["tokens"] as? [String: Any])?["total"] as? Int ?? -1
+            ref.tokens = (json["tokens"] as? [String: Any])?["total"] as? Int ?? json["tokens"] as? Int ?? -1
             ref.cost = json["knownCost"] as? Double ?? -1
             for (day, value) in json["days"] as? [String: [String: Any]] ?? [:] {
-                ref.days[day] = (value["responses"] as? Int ?? -1, value["tokens"] as? Int ?? -1, value["cost"] as? Double ?? -1)
+                ref.days[day] = (value["responses"] as? Int ?? -1, value["tokens"] as? Int ?? -1, number(value["cost"]))
             }
             for (path, value) in json["projects"] as? [String: [String: Any]] ?? [:] {
-                ref.projects[path] = (value["responses"] as? Int ?? -1, value["tokens"] as? Int ?? -1, value["cost"] as? Double ?? -1)
+                ref.projects[path] = (value["responses"] as? Int ?? -1, value["tokens"] as? Int ?? -1, number(value["cost"]))
             }
             for (id, value) in json["models"] as? [String: [String: Any]] ?? [:] {
                 var sums = ref.models[ModelName.key(id)] ?? (0, 0, 0)
@@ -126,6 +137,9 @@ enum SelfTest {
             }
             return ref
         }
+
+        /// A JSON number, whole or not (a cost of 0 is written 0.0 or 0).
+        static func number(_ any: Any?) -> Double { (any as? NSNumber)?.doubleValue ?? -1 }
 
         /// Sum of the reference days from `first` to `last`, both counted.
         func sum(from first: DayKey, to last: DayKey) -> (responses: Int, cost: Double) {
@@ -148,10 +162,12 @@ enum SelfTest {
         // The checks before added an answer: compare with what the map shows now.
         let shown = sums(activity.usage).responses
         let codex = agents.first { $0.info.id == .codex }
-        check("P-011 Claude Code is the agent read, with every response; Codex is listed, its test folder empty",
-              claude.info.id == .claudeCode && claude.enabled && claude.responses == shown && shown >= ref.responses
-              && codex?.responses == 0 && agents.count == 2,
-              "\(agents.map(\.info.id)) \(claude.responses) vs \(shown)")
+        let codexRef = Reference.load(agent: "codex")?.responses ?? -1
+        check("P-011 Claude Code and Codex are both read (ticket 08: Codex's fake journals are on), every response is one of theirs",
+              claude.info.id == .claudeCode && claude.enabled && codex?.enabled == true
+              && claude.responses + (codex?.responses ?? 0) == shown && shown >= ref.responses
+              && codex?.responses == codexRef && agents.count == 2,
+              "\(agents.map(\.info.id)) \(claude.responses) + \(codex?.responses ?? -1) vs \(shown)")
         check("P-011 its precision is Exact and its two broken lines with tokens are counted apart",
               claude.info.precision == .exact && claude.unrecognizedLines == 2, "\(claude.unrecognizedLines)")
         do {
@@ -159,8 +175,8 @@ enum SelfTest {
             let cut = try await engine.dailyUsage()
             try await engine.setAgent(.claudeCode, enabled: true)
             let back = try await engine.dailyUsage()
-            check("P-011 cutting Claude Code empties the totals, bringing it back restores them",
-                  cut.isEmpty && sums(back).responses == shown, "\(cut.count) days cut, \(sums(back).responses) back")
+            check("P-011 cutting Claude Code leaves only Codex in the totals, bringing it back restores them",
+                  sums(cut).responses == codex?.responses && sums(back).responses == shown, "\(sums(cut).responses) left, \(sums(back).responses) back")
             // The window follows (`.updated`): wait for the map to have every response again.
             let start = ContinuousClock.now
             while sums(activity.usage).responses != shown, ContinuousClock.now - start < .seconds(5) {
@@ -203,6 +219,8 @@ enum SelfTest {
               "\(wrongDays.count) wrong days, \(activity.usage.count) vs \(ref.days.count) days")
         await usageChecks(usage, ref)
         await habitsChecks(activity, usage, ref)
+        // Ticket 08: each agent alone, the sum of both, the menu, then one agent only.
+        if let app { await agentFilterChecks(app) }
 
         // S-008: a new answer in a new session of a new project shows up in under 5 seconds.
         let before = sums(activity.usage)
@@ -552,7 +570,7 @@ enum SelfTest {
     }
 
     /// Vue d'ensemble, Projets, Modèles and the period on the fake logs (S-011 to S-015).
-    private static func usageChecks(_ usage: UsageModel, _ ref: Reference) async {
+    static func usageChecks(_ usage: UsageModel, _ ref: Reference) async {
         usage.period = .standard
         await usage.refreshNow()
         let report = usage.report
@@ -563,7 +581,9 @@ enum SelfTest {
         let o = usage.overview
         let twoDays = ref.sum(from: today.adding(days: -1), to: today)
         let week = ref.sum(from: today.adding(days: -6), to: today), month = ref.sum(from: today.adding(days: -29), to: today)
-        check("S-011 the 24 last hours hold some of the last two days", o.last24h.responses > 0 && o.last24h.responses <= twoDays.responses
+        // One agent alone may have nothing in the last two days (Codex's fake journals end on 26 November).
+        check("S-011 the 24 last hours hold some of the last two days",
+              (twoDays.responses == 0 ? o.last24h.responses == 0 : o.last24h.responses > 0) && o.last24h.responses <= twoDays.responses
               && o.last24h.cost <= twoDays.cost + 1e-9, "\(o.last24h.responses) vs at most \(twoDays.responses)")
         check("S-011 the 7 last days equal reference.json",
               o.last7Days.responses == week.responses && abs(o.last7Days.cost - week.cost) < 1e-5, "\(o.last7Days.cost) vs \(week.cost)")
@@ -589,8 +609,10 @@ enum SelfTest {
         check("S-012 every project equals reference.json", wrong.isEmpty && all.count == ref.projects.count,
               "\(wrong.map(\.name)) \(all.count) vs \(ref.projects.count)")
         check("S-012 projects come most expensive first", all.map(\.cost) == all.map(\.cost).sorted(by: >))
-        check("S-012 the two api projects show their parent folder",
-              all.filter { $0.name == "api" }.allSatisfy { $0.parent != nil } && all.filter { $0.name == "api" }.count == 2)
+        // Two projects named api (in Clients and in Projets): each shows its parent folder. One agent may have only one.
+        let apis = ref.projects.keys.filter { $0.hasSuffix("/api") }.count
+        check("S-012 the api projects show their parent folder when two share the name",
+              all.filter { $0.name == "api" }.allSatisfy { ($0.parent != nil) == (apis > 1) } && all.filter { $0.name == "api" }.count == apis)
         check("S-012 other projects show no parent", all.filter { $0.name != "api" }.allSatisfy { $0.parent == nil })
 
         // S-013: a project's bars add up to its total.
@@ -634,7 +656,7 @@ enum SelfTest {
     }
 
     /// « Mes habitudes », the streaks and the detail of a day on the fake logs (S-016 to S-019).
-    private static func habitsChecks(_ activity: ActivityModel, _ usage: UsageModel, _ ref: Reference) async {
+    static func habitsChecks(_ activity: ActivityModel, _ usage: UsageModel, _ ref: Reference) async {
         func key(_ text: String) -> DayKey? {
             let p = text.split(separator: "-").compactMap { Int($0) }
             return p.count == 3 ? DayKey(year: p[0], month: p[1], day: p[2]) : nil
@@ -879,7 +901,7 @@ enum SelfTest {
     }
 
     /// Escape, as the keyboard sends it, to the window's controls (no focus taken).
-    private static func pressEscape(in window: NSWindow) -> Bool {
+    static func pressEscape(in window: NSWindow) -> Bool {
         guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                            windowNumber: window.windowNumber, context: nil, characters: "\u{1b}",
                                            charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53) else { return false }
@@ -988,8 +1010,13 @@ enum SelfTest {
     static func check(_ name: String, _ ok: Bool, _ detail: String = "") {
         count += 1
         if !ok { failures += 1 }
-        print(ok ? "PASS \(name)" : "FAIL \(name)\(detail.isEmpty ? "" : ": \(detail)")")
+        print(ok ? "PASS \(scope)\(name)" : "FAIL \(scope)\(name)\(detail.isEmpty ? "" : ": \(detail)")")
     }
+
+    /// Said before every check while a series runs again on one agent (ticket 08).
+    static var scope = ""
+    /// The app's model, for the checks that need more than one of its parts.
+    static weak var app: AppModel?
 
     /// Quits through NSApp.terminate, never exit(), and closes sheets first:
     /// an open sheet refuses terminate, and the run would wait forever.

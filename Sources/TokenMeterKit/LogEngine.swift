@@ -168,7 +168,8 @@ public final class LogEngine: UsageEngine, Sendable {
             out.append(AgentStatus(info: info, enabled: row.enabled, folders: reader?.roots.map(\.path) ?? [],
                                    responses: row.responses, unrecognizedLines: row.unrecognized,
                                    lastUnrecognized: row.lastUnrecognized.map(Date.init(timeIntervalSince1970:)),
-                                   sessions: row.sessions, incompleteSessions: row.incompleteSessions))
+                                   sessions: row.sessions, incompleteSessions: row.incompleteSessions,
+                                   lastJournalChange: row.lastJournalChange.map(Date.init(timeIntervalSince1970:))))
         }
         return out
     }
@@ -294,10 +295,22 @@ public final class LogEngine: UsageEngine, Sendable {
     }
 
     public func totals(since: Date) async throws -> Totals {
+        try await totalsByAgent(since: since).values.reduce(into: Totals()) { $0.add($1) }
+    }
+
+    public func dailyUsageByAgent() async throws -> [AgentID: [DayKey: DayUsage]] {
         await settled()
-        guard try await readerDB.open() else { return Totals() }
-        var totals = Totals()
+        guard try await readerDB.open() else { return [:] }
+        let groups = try await readerDB.usageGroups()
+        return Self.daysByAgent(from: groups, prices: prices, timeZone: timeZone)
+    }
+
+    public func totalsByAgent(since: Date) async throws -> [AgentID: Totals] {
+        await settled()
+        guard try await readerDB.open() else { return [:] }
+        var result: [AgentID: Totals] = [:]
         for g in try await readerDB.groups(since: since.timeIntervalSince1970) {
+            var totals = result[g.agent] ?? Totals()
             totals.responses += g.responses
             totals.tokens = totals.tokens + g.tokens
             if let cost = prices.cost(g.tokens, model: g.model, mode: g.mode, inferenceGeo: g.geo, longPrompt: g.longPrompt, at: g.date) {
@@ -305,21 +318,22 @@ public final class LogEngine: UsageEngine, Sendable {
             } else {
                 totals.unknownPriceResponses += g.responses
             }
+            result[g.agent] = totals
         }
-        return totals
+        return result
     }
 
     /// Prices every group, then sums by day, project and model (dated ids
     /// folded into their model, `ModelName.key`).
-    static func snapshot(from groups: [ProjectGroup], spans: [(project: String?, first: Double, last: Double)],
+    static func snapshot(from groups: [ProjectGroup], spans: [SessionSpanRow],
                          prices: PriceTable, timeZone: TimeZone) -> UsageSnapshot {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        struct Key: Hashable { var day: DayKey; var project: String?; var model: String }
+        struct Key: Hashable { var day: DayKey; var project: String?; var model: String; var agent: AgentID }
         var rows: [Key: UsageRow] = [:]
         var dayOfSlot: [Int: DayKey] = [:]
         var modelKey: [String: String] = [:]
-        struct HourKey: Hashable { var day: DayKey; var hour: Int }
+        struct HourKey: Hashable { var day: DayKey; var hour: Int; var agent: AgentID }
         var hours: [HourKey: HourRow] = [:]
         var hourOfSlot: [Int: Int] = [:]
         for item in groups {
@@ -334,9 +348,9 @@ public final class LogEngine: UsageEngine, Sendable {
                 model = ModelName.key(g.model)
                 modelKey[g.model] = model
             }
-            let key = Key(day: day, project: item.project, model: model)
+            let key = Key(day: day, project: item.project, model: model, agent: g.agent)
             var row = rows[key] ?? UsageRow(day: day, project: item.project, model: model, responses: 0,
-                                            tokens: TokenCounts(), cost: 0, unknownPriceResponses: 0)
+                                            tokens: TokenCounts(), cost: 0, unknownPriceResponses: 0, agent: g.agent)
             let cost = prices.cost(g.tokens, model: g.model, mode: g.mode, inferenceGeo: g.geo, longPrompt: g.longPrompt, at: g.date)
             row.responses += g.responses
             row.tokens = row.tokens + g.tokens
@@ -352,10 +366,10 @@ public final class LogEngine: UsageEngine, Sendable {
                 hour = calendar.component(.hour, from: Date(timeIntervalSince1970: Double(g.slot) * Database.slotSeconds))
                 hourOfSlot[g.slot] = hour
             }
-            let hourKey = HourKey(day: day, hour: hour)
+            let hourKey = HourKey(day: day, hour: hour, agent: g.agent)
             var sums = hours[hourKey] ?? HourRow(day: day, hour: hour, totals: Totals(),
                                                  first: Date(timeIntervalSince1970: item.first),
-                                                 last: Date(timeIntervalSince1970: item.last))
+                                                 last: Date(timeIntervalSince1970: item.last), agent: g.agent)
             sums.totals.responses += g.responses
             sums.totals.tokens = sums.totals.tokens + g.tokens
             if let cost {
@@ -370,7 +384,7 @@ public final class LogEngine: UsageEngine, Sendable {
         let sessions = spans.map { span in
             let first = Date(timeIntervalSince1970: span.first), last = Date(timeIntervalSince1970: span.last)
             return SessionSpan(project: span.project, first: first, last: last,
-                               firstDay: DayKey(first, calendar: calendar), lastDay: DayKey(last, calendar: calendar))
+                               firstDay: DayKey(first, calendar: calendar), lastDay: DayKey(last, calendar: calendar), agent: span.agent)
         }
         return UsageSnapshot(rows: Array(rows.values), sessions: sessions, hours: Array(hours.values))
     }
@@ -384,9 +398,18 @@ public final class LogEngine: UsageEngine, Sendable {
     }
 
     static func days(from groups: [UsageGroup], prices: PriceTable, timeZone: TimeZone) -> [DayKey: DayUsage] {
+        var result: [DayKey: DayUsage] = [:]
+        for byDay in daysByAgent(from: groups, prices: prices, timeZone: timeZone).values {
+            result.merge(byDay) { $0.adding($1) }
+        }
+        return result
+    }
+
+    /// Totals per agent and day: what `days` sums.
+    static func daysByAgent(from groups: [UsageGroup], prices: PriceTable, timeZone: TimeZone) -> [AgentID: [DayKey: DayUsage]] {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        var result: [DayKey: DayUsage] = [:]
+        var result: [AgentID: [DayKey: DayUsage]] = [:]
         var dayOfSlot: [Int: DayKey] = [:]
         for g in groups {
             let day: DayKey
@@ -394,7 +417,7 @@ public final class LogEngine: UsageEngine, Sendable {
                 day = DayKey(Date(timeIntervalSince1970: Double(g.slot) * Database.slotSeconds), calendar: calendar)
                 dayOfSlot[g.slot] = day
             }
-            var usage = result[day] ?? DayUsage()
+            var usage = result[g.agent]?[day] ?? DayUsage()
             usage.responses += g.responses
             usage.tokens += g.tokens.total
             if let cost = prices.cost(g.tokens, model: g.model, mode: g.mode, inferenceGeo: g.geo, longPrompt: g.longPrompt, at: g.date) {
@@ -402,7 +425,7 @@ public final class LogEngine: UsageEngine, Sendable {
             } else {
                 usage.unknownPriceResponses += g.responses
             }
-            result[day] = usage
+            result[g.agent, default: [:]][day] = usage
         }
         return result
     }

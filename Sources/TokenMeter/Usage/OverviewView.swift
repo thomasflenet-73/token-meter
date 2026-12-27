@@ -24,6 +24,11 @@ struct OverviewView: View {
                     .gridProbe("figures", area: "page")
                 daily(overview, today: usage.report.today)
                     .gridProbe("daily", area: "page")
+                // Ticket 08: the share of each agent, with two agents or more and the filter on every agent.
+                if usage.comparesAgents {
+                    agents(usage.agentShares)
+                        .gridProbe("agents", area: "page")
+                }
                 // The cards share the width left by the map, so only the row is probed.
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: Space.gutter) {
@@ -131,6 +136,57 @@ struct OverviewView: View {
             .frame(height: ChartStyle.height)
             .accessibilityLabel("Cost per day over the last 30 days")
             .accessibilityValue("\(overview.daily.count) active days, \(Formats.dollars(overview.last30Days.cost)) in all")
+        }
+    }
+
+    // MARK: La part de chaque agent sur 30 jours
+
+    private func agents(_ shares: [AgentShare]) -> some View {
+        let priced = shares.filter { $0.totals.cost > 0 }
+        let total = priced.reduce(0) { $0 + $1.totals.cost }
+        return Card(String(localized: "Agents", comment: "Card of the Overview: the share of each agent"),
+                    note: String(localized: "Last 30 Days", comment: "What a card covers")) {
+            if shares.isEmpty {
+                Text(UsageText.noResponsesShort(.days30))
+                    .foregroundStyle(.secondary)
+            } else {
+                VStack(alignment: .leading, spacing: Space.md) {
+                    if total > 0 {
+                        GeometryReader { proxy in
+                            HStack(spacing: 2) {
+                                ForEach(priced) { item in
+                                    Rectangle()
+                                        .fill(AgentColor.color(item.id))
+                                        .frame(width: max(2, (proxy.size.width - CGFloat(priced.count - 1) * 2) * item.totals.cost / total))
+                                }
+                            }
+                        }
+                        .frame(height: Space.sm)
+                        .clipShape(.capsule)
+                        .accessibilityHidden(true)
+                    }
+                    // One agent per line, its color, its cost and its share: never cut, whatever the width.
+                    VStack(alignment: .leading, spacing: Space.sm) {
+                        ForEach(shares) { item in
+                            HStack(spacing: Space.sm) {
+                                ModelSwatch(color: AgentColor.color(item.id))
+                                Text(item.name).lineLimit(1)
+                                Spacer(minLength: Space.md)
+                                Text(UsageText.detail(item.totals))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                Text(Formats.dollars(item.totals.cost))
+                                    .frame(minWidth: 72, alignment: .trailing)
+                                Text(item.share.map { Formats.percent($0) } ?? "")
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 52, alignment: .trailing)
+                            }
+                            .monospacedDigit()
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                }
+            }
         }
     }
 

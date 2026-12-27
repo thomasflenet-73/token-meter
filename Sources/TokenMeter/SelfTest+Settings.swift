@@ -352,6 +352,23 @@ extension SelfTest {
         await settle()
         scan("projets-detail")
         model.usage.selectedProject = nil
+        // Ticket 08: each agent's detail (its projects), then the pages with the filter on one agent.
+        model.sidebar = .agents
+        for agent in model.usage.agentLines.map(\.id) {
+            model.usage.selectedAgent = agent
+            await settle()
+            scan("agents-detail-\(agent.rawValue)")
+        }
+        model.usage.selectedAgent = nil
+        if model.showsAgentFilter {
+            model.agentFilter = .codex
+            for page in [SidebarItem.vueEnsemble, .projets] {
+                model.sidebar = page
+                await settle()
+                scan("\(page.rawValue)-codex")
+            }
+            model.agentFilter = nil
+        }
         model.sidebar = .activite
         if let day = model.activity.data.layout.days.last(where: { (model.activity.data.level(of: $0) ?? 0) >= 2 }) {
             model.activity.toggleDetail(day)
@@ -366,7 +383,7 @@ extension SelfTest {
         // Every window title, then the Settings tabs.
         leaked += NSApp.windows.flatMap { w in hiddenWords.filter { w.title.contains($0) }.map { "title: \($0)" } }
         let settings = await settingsTour(model, openSettings: openSettings) { tab, w in scan("settings-\(tab.rawValue)", w) }
-        check("P-027 no project name or path anywhere with the mode on: \(SidebarItem.allCases.count) pages, details, bubbles, titles, \(settings) Settings tabs",
+        check("P-027 no project name or path anywhere with the mode on: \(SidebarItem.allCases.count) pages, details (an agent's too), the filter on one agent, bubbles, titles, \(settings) Settings tabs",
               leaked.isEmpty, leaked.prefix(5).joined(separator: "; "))
 
         // Each project keeps its number whatever the period, the order or the page.

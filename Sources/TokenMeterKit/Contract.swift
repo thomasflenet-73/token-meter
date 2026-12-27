@@ -60,13 +60,18 @@ public struct AgentInfo: Sendable, Equatable {
     /// journal and response, so the journals read by an older reader can be
     /// read again (ticket 09).
     public var readerVersion: Int
+    /// True once the reader's totals were checked on real journals with
+    /// readings (P-013). False: the app says « Pas encore vérifié » next to
+    /// its precision, and so does the notice.
+    public var verified: Bool
 
-    public init(id: AgentID, name: String, form: SourceForm, precision: Precision, readerVersion: Int) {
+    public init(id: AgentID, name: String, form: SourceForm, precision: Precision, readerVersion: Int, verified: Bool = false) {
         self.id = id
         self.name = name
         self.form = form
         self.precision = precision
         self.readerVersion = readerVersion
+        self.verified = verified
     }
 }
 
@@ -89,9 +94,16 @@ public struct AgentStatus: Sendable, Equatable {
     /// Sessions whose journal has no token reading at all (Codex): shown as
     /// « Incomplet », never at zero, and in no total (the Agents page, ticket 08).
     public var incompleteSessions: Int
+    /// When the newest of its journals still on disk last changed: the
+    /// Agents page's « dernier jour lu » for an agent with no response.
+    public var lastJournalChange: Date?
+
+    /// The precision the Agents page shows: the reader's, unless some
+    /// sessions have no token reading at all (« Incomplet »).
+    public var shownPrecision: Precision { incompleteSessions > 0 && info.precision == .exact ? .incomplete : info.precision }
 
     public init(info: AgentInfo, enabled: Bool, folders: [String], responses: Int, unrecognizedLines: Int, lastUnrecognized: Date?,
-                sessions: Int = 0, incompleteSessions: Int = 0) {
+                sessions: Int = 0, incompleteSessions: Int = 0, lastJournalChange: Date? = nil) {
         self.info = info
         self.enabled = enabled
         self.folders = folders
@@ -100,6 +112,7 @@ public struct AgentStatus: Sendable, Equatable {
         self.lastUnrecognized = lastUnrecognized
         self.sessions = sessions
         self.incompleteSessions = incompleteSessions
+        self.lastJournalChange = lastJournalChange
     }
 }
 
@@ -290,6 +303,11 @@ public struct DayUsage: Sendable, Equatable {
         case .responses: Double(responses)
         }
     }
+    /// The sums of two sets of responses (two agents on the same day).
+    public func adding(_ other: DayUsage) -> DayUsage {
+        DayUsage(responses: responses + other.responses, tokens: tokens + other.tokens, cost: cost + other.cost,
+                 unknownPriceResponses: unknownPriceResponses + other.unknownPriceResponses)
+    }
 }
 
 /// What the engine tells the window while it works.
@@ -323,12 +341,29 @@ public protocol UsageEngine: Sendable {
     /// Sums of the responses from `since` on, to the second (the 24 last hours
     /// of Vue d'ensemble). Costs from PriceTable at call time.
     func totals(since: Date) async throws -> Totals
+    /// `dailyUsage`, split by agent (ticket 08: the filter by agent). The
+    /// agents' days add up to `dailyUsage`'s.
+    func dailyUsageByAgent() async throws -> [AgentID: [DayKey: DayUsage]]
+    /// `totals(since:)`, split by agent.
+    func totalsByAgent(since: Date) async throws -> [AgentID: Totals]
+    /// Every agent the engine knows, cut ones included (the Agents page).
+    func agents() async throws -> [AgentStatus]
 }
 
 extension UsageEngine {
     /// Engines that only feed the map (previews) have nothing per project.
     public func usageSnapshot() async throws -> UsageSnapshot { .empty }
     public func totals(since: Date) async throws -> Totals { Totals() }
+    /// Engines with one agent (previews): everything is Claude Code's.
+    public func dailyUsageByAgent() async throws -> [AgentID: [DayKey: DayUsage]] {
+        let days = try await dailyUsage()
+        return days.isEmpty ? [:] : [.claudeCode: days]
+    }
+    public func totalsByAgent(since: Date) async throws -> [AgentID: Totals] {
+        let totals = try await totals(since: since)
+        return totals.responses == 0 ? [:] : [.claudeCode: totals]
+    }
+    public func agents() async throws -> [AgentStatus] { [] }
 }
 
 // MARK: M2: where the usage goes (S-011 to S-015)
@@ -348,9 +383,13 @@ public struct UsageRow: Sendable, Equatable {
     public var cost: Double
     /// Responses whose model has no price.
     public var unknownPriceResponses: Int
+    /// The agent that made these responses (ticket 08): two agents on the
+    /// same day, project and model are two rows.
+    public var agent: AgentID
 
     public init(day: DayKey, project: String?, model: String, responses: Int, tokens: TokenCounts,
-                cost: Double, unknownPriceResponses: Int) {
+                cost: Double, unknownPriceResponses: Int, agent: AgentID = .claudeCode) {
+        self.agent = agent
         self.day = day
         self.project = project
         self.model = model
@@ -370,8 +409,10 @@ public struct SessionSpan: Sendable, Equatable {
     /// The days of `first` and `last` in the engine's time zone.
     public var firstDay: DayKey
     public var lastDay: DayKey
+    public var agent: AgentID
 
-    public init(project: String?, first: Date, last: Date, firstDay: DayKey, lastDay: DayKey) {
+    public init(project: String?, first: Date, last: Date, firstDay: DayKey, lastDay: DayKey, agent: AgentID = .claudeCode) {
+        self.agent = agent
         self.project = project
         self.first = first
         self.last = last
@@ -392,8 +433,11 @@ public struct HourRow: Sendable, Equatable {
     /// Oldest and newest response of that hour.
     public var first: Date
     public var last: Date
+    /// One row per agent: the habits add them up.
+    public var agent: AgentID
 
-    public init(day: DayKey, hour: Int, totals: Totals, first: Date, last: Date) {
+    public init(day: DayKey, hour: Int, totals: Totals, first: Date, last: Date, agent: AgentID = .claudeCode) {
+        self.agent = agent
         self.day = day
         self.hour = hour
         self.totals = totals
@@ -416,4 +460,50 @@ public struct UsageSnapshot: Sendable, Equatable {
     }
 
     public static let empty = UsageSnapshot(rows: [], sessions: [])
+
+    /// What one agent made (ticket 08: the filter); nil keeps every agent.
+    /// Every page computed from it follows the filter: totals, sessions,
+    /// projects, models, habits, streaks.
+    public func only(_ agent: AgentID?) -> UsageSnapshot {
+        guard let agent else { return self }
+        return UsageSnapshot(rows: rows.filter { $0.agent == agent }, sessions: sessions.filter { $0.agent == agent },
+                             hours: hours.filter { $0.agent == agent })
+    }
+
+    /// The agents with at least one response, in a stable order: Claude Code,
+    /// then the others by id. The filter shows when there are two or more.
+    public var agentsWithResponses: [AgentID] {
+        var seen = Set<AgentID>()
+        for row in rows where row.responses > 0 { seen.insert(row.agent) }
+        return AgentOrder.sorted(seen)
+    }
+}
+
+/// The order agents are listed in, everywhere: Claude Code first (the agent
+/// most people have), then the others by name.
+public enum AgentOrder {
+    /// Every agent Token Meter has a reader for, in the order of the menu
+    /// Présentation > Agent (⌃⌥⌘1, ⌃⌥⌘2…). A new reader adds its agent here:
+    /// a shortcut keeps its agent, whichever agents have responses.
+    public static let readable: [AgentID] = [.claudeCode, .codex]
+
+    public static func sorted(_ agents: some Sequence<AgentID>) -> [AgentID] {
+        agents.sorted { a, b in
+            if (a == .claudeCode) != (b == .claudeCode) { return a == .claudeCode }
+            return AgentNames.name(a).localizedStandardCompare(AgentNames.name(b)) == .orderedAscending
+        }
+    }
+}
+
+/// The name people know an agent by, in plain text (no logo). A proper
+/// name, the same in every language.
+public enum AgentNames {
+    public static func name(_ id: AgentID) -> String {
+        switch id {
+        case .claudeCode: ClaudeCodeReader.info.name
+        case .codex: CodexReader.info.name
+        case .testAgent: TestAgentReader.info.name
+        default: id.rawValue
+        }
+    }
 }

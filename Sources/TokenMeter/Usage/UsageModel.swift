@@ -13,14 +13,33 @@ final class UsageModel {
     @ObservationIgnored private var refreshing = false
     @ObservationIgnored private var refreshAgain = false
 
+    /// The report of the agent chosen in the filter (ticket 08), every agent
+    /// when none is: every page reads this one.
     private(set) var report = UsageReport.empty
+    /// The report of every agent, whatever the filter: the Agents page, the
+    /// share of each agent, the agents of each project.
+    private(set) var fullReport = UsageReport.empty
+    /// The agent of the filter, nil for every agent (`AppModel.agentFilter` sets it).
+    private(set) var agent: AgentID?
+    /// What the engine says of each agent, cut ones included (the Agents page).
+    private(set) var agentStatuses: [AgentStatus] = []
+    /// The agents with at least one response that count (not cut): the
+    /// filter shows when there are two or more.
+    private(set) var countedAgents: [AgentID] = []
+    /// The lines of the Agents page, over the period.
+    private(set) var agentLines: [AgentUsage] = []
+    /// What each agent made in the 30 last days (Vue d'ensemble).
+    private(set) var agentShares: [AgentShare] = []
+    /// The agent whose detail is open on the Agents page.
+    var selectedAgent: AgentID?
+    var agentOrder = [KeyPathComparator(\AgentUsage.cost, order: .reverse)]
     /// False until the first snapshot arrived (the pages show nothing before).
     private(set) var loaded = false
     private(set) var overview = UsageReport.empty.overview(last24h: Totals())
     /// The 24 last hours, to the second; they slide even when nothing new arrives.
-    @ObservationIgnored private var last24h = Totals()
-    /// The 24 hours before those, for the trend of the first figure.
-    @ObservationIgnored private var previous24h = Totals()
+    @ObservationIgnored private var last24h: [AgentID: Totals] = [:]
+    /// The 48 last hours, for the trend of the first figure (the 24 hours before the 24 last).
+    @ObservationIgnored private var last48h: [AgentID: Totals] = [:]
     /// When the figures were last loaded, for the foot of the sidebar.
     private(set) var loadedAt: Date?
     @ObservationIgnored private var ticking: Task<Void, Never>?
@@ -64,12 +83,13 @@ final class UsageModel {
         if on {
             let kept = Preferences.defaults.dictionary(forKey: Self.numbersKey) as? [String: Int] ?? [:]
             numbers = ProjectNumbers(numbers: kept)
-            extendNumbers(with: report.snapshot)
+            extendNumbers(with: fullReport.snapshot)
         } else {
             numbers = ProjectNumbers()
             Preferences.defaults.removeObject(forKey: Self.numbersKey)
         }
-        report = UsageReport(snapshot: report.snapshot, today: report.today, numbers: on ? numbers : nil)
+        fullReport = UsageReport(snapshot: fullReport.snapshot, today: fullReport.today, numbers: on ? numbers : nil)
+        report = fullReport.only(agent)
         rebuild()
         if loaded { onLoaded?() }
     }
@@ -115,16 +135,45 @@ final class UsageModel {
     func refreshNow() async {
         guard let snapshot = try? await engine.usageSnapshot() else { return }
         let now = Store.today
-        last24h = (try? await engine.totals(since: now.addingTimeInterval(-24 * 3600))) ?? Totals()
-        let last48h = (try? await engine.totals(since: now.addingTimeInterval(-48 * 3600))) ?? last24h
-        previous24h = Totals(responses: max(0, last48h.responses - last24h.responses), cost: max(0, last48h.cost - last24h.cost))
+        last24h = (try? await engine.totalsByAgent(since: now.addingTimeInterval(-24 * 3600))) ?? [:]
+        last48h = (try? await engine.totalsByAgent(since: now.addingTimeInterval(-48 * 3600))) ?? last24h
+        agentStatuses = (try? await engine.agents()) ?? agentStatuses
         loadedAt = now
         if discreet { extendNumbers(with: snapshot) }
-        report = UsageReport(snapshot: snapshot, today: DayKey(now), numbers: discreet ? numbers : nil)
+        fullReport = UsageReport(snapshot: snapshot, today: DayKey(now), numbers: discreet ? numbers : nil)
+        countedAgents = snapshot.agentsWithResponses
+        report = fullReport.only(agent)
         loaded = true
         rebuild()
         onLoaded?()
         startTicking()
+    }
+
+    /// Shows one agent on every page, or every agent (nil). The pages are
+    /// built again from the snapshot already loaded: nothing is read again.
+    func setAgent(_ agent: AgentID?) {
+        guard agent != self.agent else { return }
+        self.agent = agent
+        report = fullReport.only(agent)
+        rebuild()
+    }
+
+    /// The 24 last hours and the 24 before them, of the filter's agent.
+    private func dayFigures() -> (last: Totals, previous: Totals) {
+        func pick(_ byAgent: [AgentID: Totals]) -> Totals {
+            if let agent { return byAgent[agent] ?? Totals() }
+            return byAgent.values.reduce(into: Totals()) { $0.add($1) }
+        }
+        let last = pick(last24h), both = pick(last48h)
+        return (last, Totals(responses: max(0, both.responses - last.responses), cost: max(0, both.cost - last.cost)))
+    }
+
+    /// Vue d'ensemble of every agent, whatever the filter (the widget).
+    func unfilteredOverview() -> Overview {
+        guard agent != nil else { return overview }
+        let last = last24h.values.reduce(into: Totals()) { $0.add($1) }, both = last48h.values.reduce(into: Totals()) { $0.add($1) }
+        return fullReport.overview(last24h: last, previous24h: Totals(responses: max(0, both.responses - last.responses),
+                                                                      cost: max(0, both.cost - last.cost)))
     }
 
     /// Loads again every 5 minutes, so the 24 last hours keep sliding when
@@ -140,7 +189,8 @@ final class UsageModel {
     }
 
     private func rebuild() {
-        overview = report.overview(last24h: last24h, previous24h: previous24h)
+        let day = dayFigures()
+        overview = report.overview(last24h: day.last, previous24h: day.previous)
         projects = report.projects(period)
         periodTotals = report.totals(period)
         models = report.models(period)
@@ -149,6 +199,8 @@ final class UsageModel {
         hours = report.hours(period)
         weekdays = report.weekdays(period)
         streaks = report.streaks
+        agentLines = fullReport.agents(period, statuses: agentStatuses)
+        agentShares = fullReport.agentShares(from: Period.days30.firstDay(today: fullReport.today))
         updateDayDetail()
     }
 
@@ -178,6 +230,32 @@ final class UsageModel {
             order.keyPath == \ModelUsage.cost && order.order == .reverse ? models : models.sorted(using: modelOrder)
         } ?? models
     }
+
+    /// Two agents or more have responses: the filter, the share of each agent
+    /// and the Agents column of Projets show (ticket 08).
+    var hasSeveralAgents: Bool { countedAgents.count >= 2 }
+
+    /// The share of each agent and the Agents column show: several agents,
+    /// and the filter on every agent (on one, they would say only its name).
+    var comparesAgents: Bool { hasSeveralAgents && agent == nil }
+
+    var sortedAgents: [AgentUsage] {
+        agentOrder.first.map { order in
+            order.keyPath == \AgentUsage.cost && order.order == .reverse ? agentLines : agentLines.sorted(using: agentOrder)
+        } ?? agentLines
+    }
+
+    /// The open agent of the Agents page, in this period.
+    var selectedAgentLine: AgentUsage? {
+        guard let id = selectedAgent else { return nil }
+        return agentLines.first { $0.id == id }
+    }
+
+    /// The report of the open agent, whatever the filter.
+    func agentReport(_ id: AgentID) -> UsageReport { fullReport.only(id) }
+
+    /// What each agent made in one project over the period (its detail).
+    func agentShares(project id: ProjectUsage.ID) -> [AgentShare] { fullReport.agentShares(project: id, period: period) }
 
     /// The open project in this period, nil when it has no response in it.
     var selected: ProjectUsage? {
@@ -222,6 +300,20 @@ final class MiniMapModel: HeatmapSource {
     init(data: HeatmapData) { self.data = data }
 
     func sentence(for day: DayKey) -> String { data.sentence(for: day) }
+}
+
+/// View > Agent lives in the app's commands, which do not follow an
+/// `@Observable`: the filter's choice and the agents it offers (none when
+/// the filter does not show).
+@MainActor
+final class AgentMenuState: ObservableObject {
+    static let shared = AgentMenuState()
+    @Published private(set) var choice: AgentID?
+    @Published private(set) var agents: [AgentID] = []
+    func update(choice: AgentID?, agents: [AgentID]) {
+        if self.choice != choice { self.choice = choice }
+        if self.agents != agents { self.agents = agents }
+    }
 }
 
 /// View > Période lives in the app's commands, which do not follow an

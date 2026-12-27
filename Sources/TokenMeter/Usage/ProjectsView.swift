@@ -28,7 +28,7 @@ struct ProjectsView: View {
                                backTitle: String(localized: "All Projects", comment: "Back button above a project’s detail, in a narrow window"),
                                closeHelp: String(localized: "Close the project’s detail (Escape)", comment: "Help of the button that closes a project’s detail"),
                                close: { usage.selectedProject = nil }) { width in
-                        table(ProjectColumns(width: width, sortedBy: usage.projectOrder.first?.keyPath))
+                        table(ProjectColumns(width: width, sortedBy: usage.projectOrder.first?.keyPath, agents: usage.comparesAgents))
                     } detail: {
                         ProjectDetailView()
                     }
@@ -67,6 +67,15 @@ struct ProjectsView: View {
             }
             .width(min: 136, ideal: 148)
             .alignment(.numeric)
+            // Ticket 08: the agents that worked on each project, with two agents or more.
+            if columns.agents {
+                TableColumn("Agents", value: \.agentSort) { project in
+                    Text(AgentText.list(project.agents))
+                        .lineLimit(1)
+                        .help(AgentText.list(project.agents))
+                }
+                .width(min: ProjectColumns.agentsWidth, ideal: ProjectColumns.agentsWidth)
+            }
             if columns.tokens {
                 TableColumn("Tokens", value: \.tokenTotal) { project in
                     Text(Formats.tokenCount(project.tokenTotal)).monospacedDigit()
@@ -113,20 +122,29 @@ struct ProjectColumns {
     /// What each more column needs, with its spacing.
     static let more: CGFloat = 92
 
+    /// The Agents column: « Claude Code, Codex » in both languages.
+    static let agentsWidth: CGFloat = 148
+
+    private(set) var agents = false
     private(set) var tokens = false
     private(set) var responses = false
     private(set) var sessions = false
 
-    init(width: CGFloat, sortedBy: PartialKeyPath<ProjectUsage>? = nil) {
-        var order: [PartialKeyPath<ProjectUsage>] = [\.tokenTotal, \.responses, \.sessions]
-        if let sortedBy, let index = order.firstIndex(of: sortedBy) {
+    /// `agents`: the Agents column is wanted (two agents or more, filter on every agent).
+    init(width: CGFloat, sortedBy: PartialKeyPath<ProjectUsage>? = nil, agents wanted: Bool = false) {
+        var order: [(PartialKeyPath<ProjectUsage>, CGFloat)] = [(\.tokenTotal, Self.more), (\.responses, Self.more), (\.sessions, Self.more)]
+        // The agents come first: with two agents, they are what the page adds.
+        if wanted { order.insert((\.agentSort, Self.agentsWidth + 16), at: 0) }
+        if let sortedBy, let index = order.firstIndex(where: { $0.0 == sortedBy }) {
             order.insert(order.remove(at: index), at: 0)
         }
-        let room = max(0, Int(((width - Self.base) / Self.more).rounded(.down)))
-        // The sorted column shows even when there is no room for any: one column scrolls, the sort stays visible.
-        let count = min(order.count, max(room, order.first == sortedBy ? 1 : 0))
-        for key in order.prefix(count) {
+        var room = width - Self.base
+        for (index, (key, need)) in order.enumerated() {
+            // The sorted column shows even when there is no room for any: one column scrolls, the sort stays visible.
+            guard room >= need || (index == 0 && key == sortedBy) else { break }
+            room -= need
             switch key {
+            case \ProjectUsage.agentSort: agents = true
             case \ProjectUsage.tokenTotal: tokens = true
             case \ProjectUsage.responses: responses = true
             default: sessions = true
@@ -135,11 +153,15 @@ struct ProjectColumns {
     }
 }
 
+extension ProjectUsage {
+    /// Sort key of the Agents column: by names, Claude Code first.
+    var agentSort: String { agents.map(\.rawValue).joined(separator: ",") }
+}
+
 /// The detail of one project (S-013): its path, its dates, its cost per day
 /// or week over the period, and what each model cost in it.
 struct ProjectDetailView: View {
     @Environment(AppModel.self) private var model
-    @State private var hovered: Date?
 
     var body: some View {
         let usage = model.usage
@@ -150,8 +172,11 @@ struct ProjectDetailView: View {
                         .padding(.bottom, Space.xs)
                     if let project = usage.selected {
                         figures(project, period: usage.period)
-                        chart(usage.series(project: id), usage: usage)
-                        modelSplit(usage.models(project: id))
+                        CostBarsCard(series: usage.series(project: id))
+                        if usage.comparesAgents, project.agents.count > 1 {
+                            AgentSplitCard(shares: usage.agentShares(project: id))
+                        }
+                        ModelSplitCard(models: usage.models(project: id))
                     } else {
                         Text(UsageText.noResponsesShort(usage.period))
                             .foregroundStyle(.secondary)
@@ -189,73 +214,5 @@ struct ProjectDetailView: View {
         StatTile(title: String(localized: "Cost \(UsageText.span(period))", comment: "A tile; the hole is a period, as in: over the last 30 days"),
                  value: Formats.dollars(project.cost),
                  detail: UsageText.detail(project.totals) + Formats.separator + HeatmapText.sessions(project.sessions))
-    }
-
-    private func chart(_ series: [SeriesPoint], usage: UsageModel) -> some View {
-        let bucket = usage.period.bucket
-        let unit = ChartStyle.unit(bucket)
-        let domain = ChartStyle.domain(usage.chartRange, bucket: bucket)
-        let shown = hovered.map { ChartStyle.bucketStart(of: $0, bucket: bucket) }
-        let shownPoint = shown.flatMap { start in series.first { $0.start == start } }
-        return Card(UsageText.chartTitle(bucket)) {
-            Chart {
-                ForEach(series) { point in
-                    BarMark(x: .value("Day", ChartStyle.date(point.start), unit: unit, calendar: ChartStyle.calendar),
-                            y: .value("Cost", point.totals.cost), width: ChartStyle.barWidth)
-                        .foregroundStyle(Palette.accent.opacity(shown == nil || shown == point.start ? 1 : ChartStyle.dimmed))
-                        .cornerRadius(ChartStyle.barRadius)
-                }
-                if let shown {
-                    RuleMark(x: .value("Day", ChartStyle.date(shown), unit: unit, calendar: ChartStyle.calendar))
-                        .foregroundStyle(.clear)
-                        .annotation(position: .top, spacing: 0,
-                                    overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
-                            ChartBubble { Text(UsageText.bar(shownPoint?.totals, start: shown, bucket: bucket)) }
-                        }
-                }
-            }
-            .chartXScale(domain: domain)
-            .chartXSelection(value: $hovered)
-            .chartXAxis {
-                AxisMarks(values: .automatic(desiredCount: 4)) { value in
-                    if let date = value.as(Date.self), ChartStyle.labelFits(date, in: domain, margin: 0.15) {
-                        AxisValueLabel { Text(ChartStyle.axisLabel(date)) }
-                    }
-                }
-            }
-            .chartYAxis {
-                AxisMarks(values: .automatic(desiredCount: 4)) { value in
-                    AxisGridLine(stroke: ChartStyle.gridLine)
-                    AxisValueLabel { if let dollars = value.as(Double.self) { Text(ChartStyle.axisDollars(dollars)).fixedSize() } }
-                }
-            }
-            .frame(height: ChartStyle.smallHeight)
-            .accessibilityLabel(UsageText.chartTitle(bucket))
-            .accessibilityValue("\(series.count) bars, \(Formats.dollars(series.reduce(0) { $0 + $1.totals.cost })) in all")
-        }
-    }
-
-    private func modelSplit(_ models: [ModelUsage]) -> some View {
-        Card(String(localized: "By Model", comment: "Card of a project’s detail")) {
-            VStack(alignment: .leading, spacing: Space.md) {
-            ForEach(models) { model in
-                VStack(alignment: .leading, spacing: Space.sm) {
-                    HStack(spacing: Space.sm) {
-                        ModelSwatch(color: self.model.usage.color(of: model.id))
-                        Text(model.name)
-                        Spacer(minLength: Space.md)
-                        Text(UsageText.cost(model))
-                            .foregroundStyle(model.hasPrice ? .primary : .secondary)
-                        Text(UsageText.share(model))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 52, alignment: .trailing)
-                    }
-                    ShareBar(fraction: model.share ?? 0, color: self.model.usage.color(of: model.id))
-                }
-                .monospacedDigit()
-                .accessibilityElement(children: .combine)
-            }
-            }
-        }
     }
 }

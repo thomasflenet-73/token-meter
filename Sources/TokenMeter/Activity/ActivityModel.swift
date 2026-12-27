@@ -46,8 +46,33 @@ final class ActivityModel: HeatmapSource {
     /// How long "1,512 sessions read" stays before the banner folds.
     @ObservationIgnored var collapseDelay: Duration = .seconds(3)
 
+    /// The usage per day of the filter's agent (ticket 08), every agent when none is.
     private(set) var usage: [DayKey: DayUsage] = [:] {
         didSet { if firstDataAt == nil, !usage.isEmpty { firstDataAt = .now } }
+    }
+    /// The usage per day of each agent, as the engine gave it.
+    @ObservationIgnored private(set) var usageByAgent: [AgentID: [DayKey: DayUsage]] = [:]
+    /// Every agent together, whatever the filter (the widget).
+    @ObservationIgnored private(set) var allUsage: [DayKey: DayUsage] = [:]
+    /// The agent of the filter, nil for every agent. The map's levels follow it.
+    @ObservationIgnored private(set) var agent: AgentID?
+
+    /// Shows one agent's days, or every agent's (nil), without reading again.
+    func setAgent(_ agent: AgentID?) {
+        guard agent != self.agent else { return }
+        self.agent = agent
+        usage = agent.map { usageByAgent[$0] ?? [:] } ?? allUsage
+        rebuild()
+    }
+
+    /// Takes a new load from the engine.
+    private func take(_ byAgent: [AgentID: [DayKey: DayUsage]]) {
+        usageByAgent = byAgent
+        var all: [DayKey: DayUsage] = [:]
+        for days in byAgent.values { all.merge(days) { $0.adding($1) } }
+        allUsage = all
+        usage = agent.map { byAgent[$0] ?? [:] } ?? all
+        rebuild()
     }
     /// When the map first had numbers in this launch (S-007).
     @ObservationIgnored private(set) var firstDataAt: Date?
@@ -180,7 +205,7 @@ final class ActivityModel: HeatmapSource {
             repeat {
                 refreshAgain = false
                 lastRefresh = .now
-                if let fresh = try? await engine.dailyUsage() { usage = fresh; rebuild() }
+                if let fresh = try? await engine.dailyUsageByAgent() { take(fresh) }
                 onRefresh?()
             } while refreshAgain
             refreshing = false
@@ -199,7 +224,7 @@ final class ActivityModel: HeatmapSource {
 
     /// Awaits one refresh. For the self-test and snapshots.
     func refreshNow() async {
-        if let fresh = try? await engine.dailyUsage() { usage = fresh; rebuild() }
+        if let fresh = try? await engine.dailyUsageByAgent() { take(fresh) }
     }
 
     private func rebuild() {
