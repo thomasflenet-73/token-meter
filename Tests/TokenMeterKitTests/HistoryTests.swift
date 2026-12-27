@@ -149,9 +149,13 @@ struct HistoryTests {
         #expect(try FileManager.default.attributesOfItem(atPath: first.path)[.modificationDate] as? Date == made)
 
         // Ten more days of reading: the engine copies once a day, the seven newest stay.
+        // The day's answer is read before the clock turns: the watcher also starts a
+        // pass of its own, a little after each write, and one landing between the
+        // turn of the day and the write would copy the day without its answer.
         for day in 2...11 {
-            engine.setClock { december(day) }
             try ws.write("proj/day\(day).jsonl", [answerLine("d\(day)", timestamp: "2026-12-\(String(format: "%02d", day))T09:00:00.000Z")])
+            await engine.refresh()
+            engine.setClock { december(day) }
             await engine.refresh()
             #expect(await waitForFile(ws.backups.appendingPathComponent("TokenMeter-2026-12-\(String(format: "%02d", day)).sqlite")))
         }

@@ -53,6 +53,8 @@ public enum DataControlError: Error, Equatable {
     case cannotKeepCurrent
     /// « Tout effacer » could not delete every file: the marker stays, the next launch tries again.
     case eraseIncomplete([String])
+    /// « Tout effacer » could not even start (a full disk): nothing was erased.
+    case eraseNotStarted
 }
 
 // MARK: Erasing (« Tout effacer »)
@@ -80,6 +82,20 @@ public struct ErasePreview: Sendable, Equatable {
 /// every launch finishes an erase it finds before opening the database.
 enum Erase {
     static func markerURL(_ database: URL) -> URL { URL(fileURLWithPath: database.path + ".erasing") }
+
+    /// The files an erase cut short could not delete, while its marker is
+    /// there; nil when no erase waits. Looks only, deletes nothing.
+    static func leftOver(_ database: URL) -> [String]? {
+        let fm = FileManager.default
+        guard let data = fm.contents(atPath: markerURL(database).path) else { return nil }
+        let extra = String(decoding: data, as: UTF8.self).split(separator: "\n").map(String.init).filter { !$0.isEmpty }
+        var paths = Backups(database: database).all().map(\.url.path) + extra
+        for suffix in ["", "-wal", "-shm", "-journal"] {
+            paths += [database.path + suffix, database.path + ".damaged" + suffix, database.path + ".format1" + suffix]
+        }
+        paths += [Repair.restoringURL(database).path, Repair.pendingNoticeURL(database).path]
+        return paths.filter { fm.fileExists(atPath: $0) }
+    }
 
     /// Starts an erase: the marker names the other files to delete (the prices).
     static func begin(_ database: URL, alsoFiles extra: [URL]) throws {
@@ -171,6 +187,27 @@ extension Backups {
         guard let check = try? file.rows("PRAGMA quick_check"), check.count == 1, check.first?.first == "ok" else { return true }
         guard let version = try? file.int("PRAGMA user_version") else { return true }
         return version == 0
+    }
+}
+
+// MARK: Agents cut
+
+/// The agents the person cut, kept beside the database (`<database>.agents.json`)
+/// and not only in it: « Tout effacer » and a restore replace the database,
+/// never this file, so a cut agent stays cut. The engine sets the database
+/// from it each time it opens one. Absent: the database says (an older app).
+enum CutAgents {
+    static func url(_ database: URL) -> URL { URL(fileURLWithPath: database.path + ".agents.json") }
+
+    static func read(_ database: URL) -> Set<AgentID>? {
+        guard let data = try? Data(contentsOf: url(database)),
+              let ids = try? JSONDecoder().decode([String].self, from: data) else { return nil }
+        return Set(ids.map { AgentID($0) })
+    }
+
+    static func write(_ cut: Set<AgentID>, _ database: URL) throws {
+        let data = try JSONEncoder().encode(cut.map(\.rawValue).sorted())
+        try data.write(to: url(database), options: .atomic)
     }
 }
 

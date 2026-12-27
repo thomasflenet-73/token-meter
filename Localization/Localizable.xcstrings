@@ -1564,6 +1564,7 @@
       }
     },
     "Discreet Mode" : {
+      "comment" : "Window subtitle while project names are hidden",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -3200,6 +3201,17 @@
         }
       }
     },
+    "Token Meter could not finish erasing its data: “%@” cannot be deleted. It tries again at each launch. Delete this file in the Finder, then open Token Meter again." : {
+      "comment" : "Banner after an erase cut short; the hole is a file name",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token Meter n’a pas pu finir d’effacer ses données : « %@ » ne peut pas être supprimé. Il réessaie à chaque lancement. Supprimez ce fichier dans le Finder, puis rouvrez Token Meter."
+          }
+        }
+      }
+    },
     "Token Meter first keeps a copy of the database as it is now, named “Before a restore” with the date and time: restoring it brings it back. Then it reads the logs again, so the days they still hold come back too." : {
       "comment" : "Confirmation of a restore",
       "localizations" : {
@@ -3314,13 +3326,24 @@
         }
       }
     },
-    "Unable to erase everything. Quit Token Meter and open it again: it finishes the erase." : {
-      "comment" : "After a failed erase",
+    "Unable to erase everything: “%@” cannot be deleted. Token Meter tries again at each launch and says so until it can." : {
+      "comment" : "After a failed erase; the hole is a file name",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de tout effacer. Quittez Token Meter et rouvrez-le : il finira d'effacer."
+            "value" : "Impossible de tout effacer : « %@ » ne peut pas être supprimé. Token Meter réessaie à chaque lancement et le signale tant qu’il n’y arrive pas."
+          }
+        }
+      }
+    },
+    "Unable to erase: nothing was erased. Check that the disk has free space, then try again." : {
+      "comment" : "After an erase that could not start",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’effacer : rien n’a été effacé. Vérifiez qu’il reste de la place sur le disque, puis réessayez."
           }
         }
       }

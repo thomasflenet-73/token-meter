@@ -62,7 +62,8 @@ struct ModelsView: View {
                     .foregroundStyle(model.hasPrice ? .primary : .secondary)
                     .monospacedDigit()
             }
-            .width(min: 80, ideal: 96)
+            // Wide enough for « Unknown price » beside the sort arrow.
+            .width(min: 104, ideal: 116)
             .alignment(.numeric)
             TableColumn("Input", value: \.input) { model in
                 Text(Formats.tokenCount(model.input)).monospacedDigit()
@@ -82,7 +83,8 @@ struct ModelsView: View {
             TableColumn("Cache Read", value: \.cacheRead) { model in
                 Text(Formats.tokenCount(model.cacheRead)).monospacedDigit()
             }
-            .width(min: 64, ideal: 76)
+            // Wide enough for the French « Lecture du cache » and its sort arrow.
+            .width(min: 116, ideal: 124)
             .alignment(.numeric)
             TableColumn("Responses", value: \.responses) { model in
                 Text(Formats.integer(model.responses)).monospacedDigit()

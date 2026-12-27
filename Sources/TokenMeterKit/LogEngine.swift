@@ -155,7 +155,10 @@ public final class LogEngine: UsageEngine, Sendable {
     /// Every agent: those the engine reads, and those that only have a
     /// history in the database. Cut agents included.
     public func agents() async throws -> [AgentStatus] {
-        let readers = self.readers
+        // Before the first read has made its readers (a new database, the
+        // first seconds): the same readers, made here, so no agent is missing.
+        let current = self.readers
+        let readers = current.isEmpty ? makeReaders() : current
         try await openWriter()
         let rows = try await writer.agentRows(known: readers.map(\.info.id))
         var out: [AgentStatus] = []
@@ -176,6 +179,11 @@ public final class LogEngine: UsageEngine, Sendable {
     /// before this returns (when the engine runs). Sends `.updated`.
     public func setAgent(_ id: AgentID, enabled: Bool) async throws {
         try await openWriter()
+        // The file first: it outlives the database (an erase, a restore).
+        var cut: Set<AgentID>
+        if let kept = CutAgents.read(databaseURL) { cut = kept } else { cut = try await writer.disabledAgents() }
+        if enabled { cut.remove(id) } else { cut.insert(id) }
+        try CutAgents.write(cut, databaseURL)
         try await writer.setAgent(id, enabled: enabled)
         if control.withLock({ $0.running }) {
             await withCheckedContinuation { (waiter: CheckedContinuation<Void, Never>) in
@@ -458,6 +466,10 @@ public final class LogEngine: UsageEngine, Sendable {
         return RepairNotice.from(json: try? await writer.meta(RepairNotice.metaKey))
     }
 
+    /// The files an erase cut short still could not delete (each opening
+    /// tries again); empty when no erase waits.
+    public func unfinishedErase() -> [String] { Erase.leftOver(databaseURL) ?? [] }
+
     public func dismissRepairNotice() async {
         guard (try? await openWriter()) != nil else { return }
         try? await writer.setMeta(RepairNotice.metaKey, nil)
@@ -515,6 +527,8 @@ public final class LogEngine: UsageEngine, Sendable {
     public func restore(from backup: URL) async throws -> URL {
         try TestSafety.check(databaseURL)
         guard Backups.healthyResponses(backup) != nil else { throw DataControlError.unusableBackup }
+        // An erase not finished would delete the restored database at the next opening.
+        if let left = Erase.leftOver(databaseURL) { throw DataControlError.eraseIncomplete(left) }
         await stopRun()
         let backups = Backups(database: databaseURL)
         let keep = backups.beforeRestoreURL(at: now)
@@ -563,6 +577,9 @@ public final class LogEngine: UsageEngine, Sendable {
             // Not when the old database was unreadable: today's copy may be its last good state.
             if !keptAside { _ = try? backups.copy(to: backups.dailyURL(day)) }
             backups.pruneBeforeRestore(keeping: keep)
+            // Opened again at once, the agents cut since this copy was made
+            // cut again: no page reads it before.
+            if (try? await openWriterNow()) != nil { ready.withLock { $0 = true } }
         }
         lastBackupDay.withLock { $0 = day }
         return keep
@@ -605,7 +622,12 @@ public final class LogEngine: UsageEngine, Sendable {
             ready.withLock { $0 = false }
             await writer.close()
             await readerDB.close()
-            try Erase.begin(database, alsoFiles: extra)
+            do {
+                try Erase.begin(database, alsoFiles: extra)
+            } catch {
+                // Nothing was deleted: the database opens again as it was.
+                throw DataControlError.eraseNotStarted
+            }
             let left = Erase.finishInterrupted(database) ?? []
             // A question asked meanwhile may have opened the old file again.
             await readerDB.close()
@@ -628,6 +650,8 @@ public final class LogEngine: UsageEngine, Sendable {
         try Repair.replace(databaseURL, now: now)
         try await writer.open()
         try await keepPendingNotice()
+        // The copy put back may read an agent the person cut since.
+        try await applyCutAgents()
         // A page that opened the old file meanwhile reads the new one from now on.
         await readerDB.close()
     }
@@ -675,6 +699,9 @@ public final class LogEngine: UsageEngine, Sendable {
     private func run(_ events: AsyncStream<EngineEvent>.Continuation, pending: Pending) async {
         let readers = makeReaders()
         currentReaders.withLock { $0 = readers }
+        // An erase cut short is finished at once, logs or not: the pages
+        // must not go on showing what was erased.
+        if Erase.leftOver(databaseURL) != nil { _ = try? await openWriter() }
         let everything = readers.flatMap { $0.discover() }
         guard !everything.isEmpty else {
             // The folder named on the empty screen: Claude Code's usual one.
@@ -816,12 +843,26 @@ public final class LogEngine: UsageEngine, Sendable {
         } else {
             try await keepPendingNotice()
         }
+        try await applyCutAgents()
         // Never in the way of the reading: a first-format file that cannot be
         // imported stays where it is, and is tried again at the next launch.
         if let aside = await writer.setAsideFirstFormatURL ?? existingFirstFormat(),
            (try? await writer.wasImported(source: aside.path)) == false {
             _ = try? await importCopy(of: aside)
         }
+    }
+
+    /// The agents cut stay cut whatever database is open: a new one after
+    /// « Tout effacer », an old copy after a restore. The file beside the
+    /// database decides; without it (an older app), the database writes it.
+    private func applyCutAgents() async throws {
+        let inBase = try await writer.disabledAgents()
+        guard let cut = CutAgents.read(databaseURL) else {
+            if !inBase.isEmpty { try? CutAgents.write(inBase, databaseURL) }
+            return
+        }
+        for id in cut.subtracting(inBase) { try await writer.setAgent(id, enabled: false) }
+        for id in inBase.subtracting(cut) { try await writer.setAgent(id, enabled: true) }
     }
 
     /// A first-format database set aside by an earlier launch that stopped before importing it.

@@ -1,3 +1,4 @@
+import AppKit
 import TokenMeterKit
 import SwiftUI
 
@@ -25,5 +26,35 @@ struct RepairBanner: View {
         .padding(.horizontal, Space.margin)
         .padding(.top, Space.margin)
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// « Tout effacer » cut short, and a file Token Meter cannot delete: each
+/// launch tries again, and this says which file stops it, until it is gone.
+struct EraseBanner: View {
+    let file: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.md) {
+            Label(EraseBanner.message(file), systemImage: "exclamationmark.triangle")
+                .lineLimit(nil)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Show in Finder") {
+                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: file)])
+            }
+        }
+        .font(.callout)
+        .padding(Space.md)
+        .background(.background.secondary, in: .rect(cornerRadius: Space.sm))
+        .overlay(RoundedRectangle(cornerRadius: Space.sm).strokeBorder(.separator))
+        .padding(.horizontal, Space.margin)
+        .padding(.top, Space.margin)
+        .accessibilityElement(children: .contain)
+    }
+
+    static func message(_ file: String) -> String {
+        let name = (file as NSString).lastPathComponent
+        return String(localized: "Token Meter could not finish erasing its data: “\(name)” cannot be deleted. It tries again at each launch. Delete this file in the Finder, then open Token Meter again.",
+                      comment: "Banner after an erase cut short; the hole is a file name")
     }
 }

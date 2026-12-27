@@ -173,9 +173,61 @@ extension SelfTest {
          NSUserName()]
     }
 
+    // MARK: Confirmations: Escape and Return cancel
+
+    /// Shows a confirmation, sends one key to the alert's window as the
+    /// keyboard would, and says whether the action ran and whether the key
+    /// closed it. A key that does nothing is followed by a click on Cancel,
+    /// so the run never hangs.
+    static func answer(_ alert: NSAlert, key: UInt16, chars: String) async -> (acted: Bool, closedByKey: Bool) {
+        let asked = Task { await Confirm.ask(alert) }
+        try? await Task.sleep(for: .seconds(0.8))
+        let open = alert.window.isVisible
+        if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                        windowNumber: alert.window.windowNumber, context: nil, characters: chars,
+                                        charactersIgnoringModifiers: chars, isARepeat: false, keyCode: key) {
+            NSApp.postEvent(event, atStart: false)
+        }
+        var waited = 0.0
+        while alert.window.isVisible && waited < 2 {
+            try? await Task.sleep(for: .seconds(0.1))
+            waited += 0.1
+        }
+        let closed = open && !alert.window.isVisible
+        if alert.window.isVisible { alert.buttons.first?.performClick(nil) }
+        return (await asked.value, closed)
+    }
+
+    static func confirmKeyChecks(_ model: AppModel) async {
+        let before = sums(model.activity.usage)
+        let preview = (try? await model.erasePreview()) ?? ErasePreview(lostDays: 0, lostResponses: 0, responses: 0, backups: 0)
+        let escape = await answer(DataSettings.eraseAlert(preview), key: 53, chars: "\u{1b}")
+        let back = await answer(DataSettings.eraseAlert(preview), key: 36, chars: "\r")
+        var restore = (acted: false, closedByKey: true)
+        if let copy = model.engine.backups().first {
+            restore = await answer(DataSettings.restoreAlert((copy, 1)), key: 53, chars: "\u{1b}")
+        }
+        await model.activity.refreshNow()
+        let whole = FileManager.default.fileExists(atPath: Store.url.path) && same(sums(model.activity.usage), before)
+        check("P-026 Escape closes the erase confirmation and erases nothing", escape.closedByKey && !escape.acted && whole,
+              "closed \(escape.closedByKey), acted \(escape.acted)")
+        check("P-026 Return closes the erase confirmation and erases nothing", back.closedByKey && !back.acted && whole,
+              "closed \(back.closedByKey), acted \(back.acted)")
+        check("P-026 Escape closes the restore confirmation and restores nothing", restore.closedByKey && !restore.acted && whole,
+              "closed \(restore.closedByKey), acted \(restore.acted)")
+    }
+
+
     /// Every text a window says: its title, then every label, value, title and
     /// help of its accessibility tree (what VoiceOver reads and what the bubbles
     /// say), and the tooltips of its views.
+    static func firstSplitView(in view: NSView?) -> NSSplitView? {
+        guard let view else { return nil }
+        if let split = view as? NSSplitView { return split }
+        for sub in view.subviews { if let found = firstSplitView(in: sub) { return found } }
+        return nil
+    }
+
     static func texts(of window: NSWindow) -> [String] {
         // SwiftUI builds its accessibility tree only for an assistive app: say there is one.
         readAccessibility()
@@ -273,6 +325,16 @@ extension SelfTest {
         check("P-027 the menu item turns the mode on, and it is kept for the next launch",
               model.discreet && Preferences.defaults.bool(forKey: AppModel.discreetKey))
         check("P-027 the menu item shows it on", DiscreetMenuState.shared.on)
+        // The sign with the sidebar hidden: the title bar still says it.
+        let split = mainWindow.flatMap { firstSplitView(in: $0.contentView) }
+        let sidebar = (split?.delegate as? NSSplitViewController)?.splitViewItems.first
+        sidebar?.isCollapsed = true
+        await settle()
+        let sign = String(localized: "Discreet Mode", comment: "Window subtitle while project names are hidden")
+        check("P-027 with the sidebar hidden, the title bar still says Discreet Mode",
+              sidebar?.isCollapsed == true && mainWindow?.subtitle == sign, "collapsed \(sidebar?.isCollapsed == true), subtitle '\(mainWindow?.subtitle ?? "-")'")
+        sidebar?.isCollapsed = false
+        await settle()
 
         var leaked: [String] = []
         func scan(_ place: String, _ w: NSWindow? = nil) {

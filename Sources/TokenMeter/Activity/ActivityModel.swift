@@ -151,6 +151,8 @@ final class ActivityModel: HeatmapSource {
         case .noLogs:
             if readFinishedAt == nil { readFinishedAt = .now }
             banner = .hidden
+            // The database may have changed without any log (an erase finished at launch).
+            requestRefresh()
         }
     }
 

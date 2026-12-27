@@ -98,6 +98,8 @@ final class AppModel {
 
     /// The database was damaged and replaced (P-015): said above every page until closed.
     var repairNotice: RepairNotice?
+    /// Files an erase cut short could not delete: a banner names the first until it is gone.
+    var unfinishedErase: [String] = []
     /// Snapshots set the banner by hand: the store's own notice must not replace it.
     var holdsRepairNotice = false
 
@@ -178,6 +180,8 @@ final class AppModel {
         Task {
             let notice = await engine.repairNotice()
             if !holdsRepairNotice, notice != repairNotice { repairNotice = notice }
+            let left = engine.unfinishedErase()
+            if !holdsRepairNotice, left != unfinishedErase { unfinishedErase = left }
         }
     }
 

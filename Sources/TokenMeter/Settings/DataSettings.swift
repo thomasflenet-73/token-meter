@@ -160,7 +160,7 @@ struct DataSettings: View {
             backupMessage = nil
             importMessage = []
         } catch {
-            eraseMessage = String(localized: "Unable to erase everything. Quit Token Meter and open it again: it finishes the erase.", comment: "After a failed erase")
+            eraseMessage = Self.eraseFailure(error)
         }
         await load()
     }
@@ -188,6 +188,16 @@ struct DataSettings: View {
     static func importedText(_ record: ImportRecord) -> String {
         String(localized: "Imported on \(Formats.shortDate(DayKey(record.at))): \(record.added) responses added.",
                comment: "Settings > Data: the last import of Compteur")
+    }
+
+    /// What « Tout effacer » says when it fails: nothing erased, or the file
+    /// that stopped it (the next launch tries again, and says so).
+    static func eraseFailure(_ error: Error) -> String {
+        guard case DataControlError.eraseIncomplete(let left) = error, let first = left.first else {
+            return String(localized: "Unable to erase: nothing was erased. Check that the disk has free space, then try again.", comment: "After an erase that could not start")
+        }
+        let name = (first as NSString).lastPathComponent
+        return String(localized: "Unable to erase everything: “\(name)” cannot be deleted. Token Meter tries again at each launch and says so until it can.", comment: "After a failed erase; the hole is a file name")
     }
 
     static func restoreAlert(_ item: (file: BackupFile, responses: Int?)) -> NSAlert {
@@ -233,10 +243,27 @@ enum Confirm {
     static func ask(_ alert: NSAlert) async -> Bool {
         let window = NSApp.keyWindow ?? NSApp.windows.first { $0.isVisible && !$0.isSheet && $0.level == .normal }
         shown = alert
-        defer { shown = nil }
+        // Escape cancels too. The system gives Escape to a button titled Cancel
+        // only when it has no other key; ours has Return. Both keys, sent to
+        // the alert, click Cancel: never the action.
+        let keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.window === alert.window, isCancelKey(event) else { return event }
+            alert.buttons.first?.performClick(nil)
+            return nil
+        }
+        defer {
+            shown = nil
+            if let keys { NSEvent.removeMonitor(keys) }
+        }
         guard let window else { return alert.runModal() == .alertSecondButtonReturn }
         return await withCheckedContinuation { done in
             alert.beginSheetModal(for: window) { response in done.resume(returning: response == .alertSecondButtonReturn) }
         }
+    }
+
+    /// Escape, Return or Enter, without a modifier.
+    static func isCancelKey(_ event: NSEvent) -> Bool {
+        let plain = event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty
+        return plain && [53, 36, 76].contains(event.keyCode)
     }
 }

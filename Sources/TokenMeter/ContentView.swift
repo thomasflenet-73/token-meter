@@ -11,7 +11,9 @@ struct ContentView: View {
         } detail: {
             // Above the page, in its column: the page moves down, nothing is covered.
             VStack(spacing: 0) {
-                if let notice = model.repairNotice {
+                if let file = model.unfinishedErase.first {
+                    EraseBanner(file: file)
+                } else if let notice = model.repairNotice {
                     RepairBanner(notice: notice) { model.dismissRepairNotice() }
                 }
                 switch model.sidebar ?? .vueEnsemble {
@@ -25,6 +27,9 @@ struct ContentView: View {
                     ModelsView()
                 }
             }
+            // P-027: the sign stays in the title bar, under the page's name, so it
+            // shows even with the sidebar hidden.
+            .navigationSubtitle(model.discreet ? String(localized: "Discreet Mode", comment: "Window subtitle while project names are hidden") : "")
         }
         .task {
             model.activity.start()

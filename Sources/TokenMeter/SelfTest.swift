@@ -65,6 +65,7 @@ enum SelfTest {
                 await dataChecks()
                 await folderChecks(model)
                 await correctionChecks(model)
+                await confirmKeyChecks(model)
                 await settingsLanguageChecks(model, openSettings: openSettings)
                 await discreetChecks(model, openSettings: openSettings)
                 // Choices the second launch must find again (S-010, S-015, P-027: the mode stays on).

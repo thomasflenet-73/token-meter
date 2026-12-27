@@ -18,7 +18,7 @@ rm -f $store $store-shm $store-wal
 # Its backups and repair files too: with a healthy backup, a missing store is restored, not new.
 rm -f $store.damaged*(N) $store.restoring $store.repair-notice /tmp/Backups/${store:t:r}-*(N)
 # Ticket 07: its prices, its empty Codex home, an erase cut in the middle, the data checks.
-rm -rf $store.erasing $store-prices $store-codex $store-data $store-empty-folder
+rm -rf $store*.agents.json(N) $store.erasing $store-prices $store-codex $store-data $store-empty-folder
 rm -rf $logs && cp -R "$APP_LOGS" $logs
 export APP_REFERENCE="$repo/Fixtures/claude/reference.json"
 export APP_LOGS=$logs

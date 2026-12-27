@@ -204,6 +204,11 @@ enum Snapshot {
         await settle()
         capture(to: "\(dir)/reparation-sans-sauvegarde-\(mode).png")
         model.repairNotice = nil
+        // An erase cut short that a file stops (« Tout effacer »).
+        model.unfinishedErase = ["/Users/demo/Library/Application Support/Token Meter/Backups/TokenMeter-2026-11-30.sqlite"]
+        await settle()
+        capture(to: "\(dir)/effacement-inacheve-\(mode).png")
+        model.unfinishedErase = []
         model.holdsRepairNotice = false
         await settle()
     }

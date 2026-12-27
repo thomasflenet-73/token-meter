@@ -89,10 +89,10 @@ extension AppModel {
     }
 
     /// « Tout effacer »: the database, its backups, the repair files and the
-    /// price corrections. The agents cut stay cut. Then the logs left on the
-    /// Mac are read like at a first launch.
+    /// price corrections. The agents cut stay cut (the engine keeps them
+    /// beside the database). Then the logs left on the Mac are read like at
+    /// a first launch.
     func eraseEverything() async throws {
-        let cut = ((try? await engine.agents()) ?? []).filter { !$0.enabled }.map(\.info.id)
         usage.selectedProject = nil
         activity.closeDetail()
         do {
@@ -108,7 +108,6 @@ extension AppModel {
         } else {
             await engine.setPrices(.standard)
         }
-        for id in cut { try? await engine.setAgent(id, enabled: false) }
         repairNotice = nil
         activity.restart()
         await loadAgents()

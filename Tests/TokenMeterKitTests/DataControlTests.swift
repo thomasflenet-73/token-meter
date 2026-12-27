@@ -335,6 +335,123 @@ struct DataControlTests {
         again.stop()
     }
 
+    @Test func aCutAgentStaysCutAfterAnEraseARestoreAndAnEraseFinishedAtLaunch() async throws {
+        let ws = try Workspace(copyFixtures: false)
+        try ws.write("proj/a.jsonl", [answerLine("a1", timestamp: "2026-12-01T09:00:00.000Z")])
+        let engine = ws.engine()
+        engine.setClock { december(1) }
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        // A copy made while Claude Code was read, then Claude Code cut.
+        let old = try #require(try await engine.backUpToday())
+        try await engine.setAgent(.claudeCode, enabled: false)
+        func cut(_ e: LogEngine) async throws -> Bool {
+            try await e.agents().first { $0.info.id == .claudeCode }?.enabled == false
+        }
+        // The old copy still reads it: restored, the agent stays cut.
+        engine.setClock { december(2) }
+        try await engine.restore(from: old)
+        #expect(try await cut(engine))
+        // « Tout effacer »: a new database, and the agent still cut, so nothing of it is counted.
+        try await engine.eraseEverything()
+        let log2 = EventLog(engine.start())
+        #expect(await log2.waitForFinished())
+        #expect(try await cut(engine))
+        #expect(try await engine.rawTotals().responses == 0)
+        await engine.close()
+        // An erase cut by a crash, finished at the next launch: still cut.
+        try Erase.begin(ws.database, alsoFiles: [])
+        let again = ws.engine()
+        let log3 = EventLog(again.start())
+        #expect(await log3.waitForFinished())
+        #expect(try await cut(again))
+        // Brought back, it is read again.
+        try await again.setAgent(.claudeCode, enabled: true)
+        #expect(try await again.rawTotals().responses == 1)
+        again.stop()
+    }
+
+    @Test func anEraseThatCannotStartErasesNothingAndSaysSo() async throws {
+        let ws = try Workspace(copyFixtures: false)
+        try ws.write("proj/a.jsonl", [answerLine("a1")])
+        let engine = ws.engine()
+        engine.setClock { december(1) }
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        #expect(try await engine.backUpToday() != nil)
+        // The database's folder cannot be written (a full disk would do the same): no marker.
+        let folder = ws.database.deletingLastPathComponent()
+        chmod(folder.path, 0o555)
+        await #expect(throws: DataControlError.eraseNotStarted) { try await engine.eraseEverything() }
+        chmod(folder.path, 0o755)
+        #expect(engine.unfinishedErase().isEmpty)
+        #expect(engine.backups().count == 1)
+        let log2 = EventLog(engine.start())
+        #expect(await log2.waitForFinished())
+        #expect(try await engine.rawTotals().responses == 1)
+        engine.stop()
+    }
+
+    @Test func aFileThatCannotBeDeletedIsNamedUntilItGoes() async throws {
+        let ws = try Workspace(copyFixtures: false)
+        try ws.write("proj/a.jsonl", [answerLine("a1")])
+        let engine = ws.engine()
+        engine.setClock { december(1) }
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        let copy = try #require(try await engine.backUpToday())
+        // The backups' folder cannot be written: its copy cannot be deleted.
+        chmod(ws.backups.path, 0o555)
+        do {
+            try await engine.eraseEverything()
+            Issue.record("the erase should say what it could not delete")
+        } catch DataControlError.eraseIncomplete(let left) {
+            #expect(left.contains(copy.path))
+        }
+        // Each opening tries again, and the file stays named while it is there.
+        #expect(engine.unfinishedErase().contains(copy.path))
+        await #expect(throws: DataControlError.self) { try await engine.agents() }
+        #expect(engine.unfinishedErase().contains(copy.path))
+        // Unblocked: the next opening finishes, and nothing is named any more.
+        chmod(ws.backups.path, 0o755)
+        _ = try await engine.agents()
+        #expect(engine.unfinishedErase().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: copy.path))
+        engine.stop()
+    }
+
+    @Test func anEraseCutByACrashIsFinishedEvenWithoutAnyLog() async throws {
+        let ws = try Workspace(copyFixtures: false)
+        try ws.write("proj/a.jsonl", [answerLine("a1")])
+        let engine = ws.engine()
+        engine.setClock { december(1) }
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        #expect(try await engine.backUpToday() != nil)
+        await engine.close()
+        try Erase.begin(ws.database, alsoFiles: [])
+        // The journals gone too: the next launch finds no log at all.
+        try FileManager.default.removeItem(at: ws.logs)
+        let again = ws.engine()
+        let log2 = EventLog(again.start())
+        #expect(await log2.wait(seconds: 30) { $0.contains { if case .noLogs = $0 { true } else { false } } })
+        // The run finished the erase by itself: the pages, asked again, read an empty database.
+        #expect(!FileManager.default.fileExists(atPath: ws.database.path + ".erasing"))
+        #expect(again.backups().isEmpty)
+        #expect(try await again.dailyUsage().isEmpty)
+        again.stop()
+    }
+
+    @Test func theAgentsAreKnownBeforeTheFirstRead() async throws {
+        let ws = try Workspace(copyFixtures: false)
+        let logs = ws.logs
+        let engine = LogEngine(databaseURL: ws.database) { [ClaudeCodeReader(roots: [logs])] }
+        // Never started: the settings may open before the first read has begun.
+        let agents = try await engine.agents()
+        #expect(agents.contains { $0.info.id == .claudeCode })
+        engine.stop()
+    }
+
     // MARK: Changer de dossier
 
     @Test func choosingAnotherFolderCountsNothingTwiceAndLosesNothing() async throws {
