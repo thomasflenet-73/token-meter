@@ -142,6 +142,11 @@ enum Store {
         return dir.appending(path: "TokenMeter.sqlite")
     }
 
+    /// The prices kept beside the database (P-014): `Prices/` next to it.
+    static var pricesFolder: URL {
+        url.deletingLastPathComponent().appending(path: "Prices", directoryHint: .isDirectory)
+    }
+
     /// Claude Code's logs. APP_LOGS is honored only with a test store, so fake
     /// logs never land in the real database.
     static var logsFolder: URL {

@@ -63,6 +63,9 @@ struct UsageGroup: Sendable {
     var longPrompt: Bool
     var responses: Int
     var tokens: TokenCounts
+
+    /// The start of the group's slot: the moment its price is taken from.
+    var date: Date { Date(timeIntervalSince1970: Double(slot) * Database.slotSeconds) }
 }
 
 /// A `UsageGroup` that also knows its project (M2).
@@ -129,15 +132,19 @@ actor Database {
 
     let url: URL
     let readOnly: Bool
-    /// Decides the price tier of a response from its model and prompt length.
-    private let longPrompt: @Sendable (String, Int) -> Bool
+    /// Decides the price tier of a response from its model, prompt length and moment (seconds since 1970).
+    private let longPrompt: @Sendable (String, Int, Double) -> Bool
+    /// Changes when the price table changes: cached totals are then made again.
+    private let priceVersion: @Sendable () -> Int
     private var db: OpaquePointer?
     private var cache: [String: OpaquePointer] = [:]
     /// Tests only: the next `apply` calls fail just before COMMIT (rolled back).
     var failNextWrites = 0
     func failWrites(_ n: Int) { failNextWrites = n }
-    private var groupsCache: (version: Int, groups: [UsageGroup])?
-    private var projectGroupsCache: (version: Int, groups: [ProjectGroup], spans: [(project: String?, first: Double, last: Double)])?
+    private var groupsCache: (version: CacheVersion, groups: [UsageGroup])?
+    private var projectGroupsCache: (version: CacheVersion, groups: [ProjectGroup], spans: [(project: String?, first: Double, last: Double)])?
+    /// The data and the prices a cached total was made with.
+    struct CacheVersion: Equatable { var data: Int; var prices: Int }
 
     /// The format `open` brings the database to: `schemaVersion`, except in
     /// tests that make a database of an older format.
@@ -147,13 +154,14 @@ actor Database {
     private(set) var setAsideFirstFormatURL: URL?
 
     init(url: URL, readOnly: Bool, upTo target: Int32 = Database.schemaVersion,
-         longPrompt: @escaping @Sendable (String, Int) -> Bool = { model, length in
-        PriceTable.standard.isLongPrompt(model: model, promptLength: length)
-    }) {
+         longPrompt: @escaping @Sendable (String, Int, Double) -> Bool = { model, length, seconds in
+        PriceTable.standard.isLongPrompt(model: model, promptLength: length, at: Date(timeIntervalSince1970: seconds))
+    }, priceVersion: @escaping @Sendable () -> Int = { 0 }) {
         self.url = url
         self.readOnly = readOnly
         self.target = target
         self.longPrompt = longPrompt
+        self.priceVersion = priceVersion
     }
 
     var isOpen: Bool { db != nil }
@@ -208,11 +216,12 @@ actor Database {
         sqlite3_busy_timeout(handle, 10_000)
         // The price tier, decided when totals are asked.
         let box = Unmanaged.passRetained(LongPromptBox(longPrompt)).toOpaque()
-        sqlite3_create_function_v2(handle, "tm_long_prompt", 2, SQLITE_UTF8 | SQLITE_DETERMINISTIC, box, { context, _, values in
+        // Not deterministic: the answer changes with the price table.
+        sqlite3_create_function_v2(handle, "tm_long_prompt", 3, SQLITE_UTF8, box, { context, _, values in
             guard let context, let values, let raw = sqlite3_user_data(context) else { return }
             let box = Unmanaged<LongPromptBox>.fromOpaque(raw).takeUnretainedValue()
             let model = sqlite3_value_text(values[0]).map { String(cString: $0) } ?? ""
-            sqlite3_result_int(context, box.decide(model, Int(sqlite3_value_int64(values[1]))) ? 1 : 0)
+            sqlite3_result_int(context, box.decide(model, Int(sqlite3_value_int64(values[1])), sqlite3_value_double(values[2])) ? 1 : 0)
         }, nil, nil, { raw in
             if let raw { Unmanaged<LongPromptBox>.fromOpaque(raw).release() }
         })
@@ -698,8 +707,8 @@ actor Database {
 
     /// Responses of the agents that are not cut.
     private static let counted = "agent NOT IN (SELECT id FROM agents WHERE enabled = 0)"
-    /// The price tier of a row, decided now.
-    private static let tier = "tm_long_prompt(model, input + cache_write_5m + cache_write_1h + cache_read)"
+    /// The price tier of a row, decided now with the price of its slot.
+    private static let tier = "tm_long_prompt(model, input + cache_write_5m + cache_write_1h + cache_read, slot * \(slotSeconds))"
     private static let sums = """
     COUNT(*), SUM(input), SUM(output), SUM(cache_write_5m), SUM(cache_write_1h), SUM(cache_read), SUM(web_searches), SUM(reasoning)
     """
@@ -715,7 +724,7 @@ actor Database {
     /// engine turns slots into days (time zone) and groups into dollars
     /// (prices). Cut agents are left out. Cached until another connection commits.
     func usageGroups() throws -> [UsageGroup] {
-        let version = try dataVersion()
+        let version = CacheVersion(data: try dataVersion(), prices: priceVersion())
         if let c = groupsCache, c.version == version { return c.groups }
         let s = try statement("""
         SELECT slot, provider, model, mode, geo, \(Self.tier) AS long_prompt, \(Self.sums)
@@ -741,11 +750,11 @@ actor Database {
     /// and last response of every session that has one (M2). Cut agents are
     /// left out. Cached until another connection commits.
     func projectGroups() throws -> (groups: [ProjectGroup], spans: [(project: String?, first: Double, last: Double)]) {
-        let version = try dataVersion()
+        let version = CacheVersion(data: try dataVersion(), prices: priceVersion())
         if let c = projectGroupsCache, c.version == version { return (c.groups, c.spans) }
         let s = try statement("""
         SELECT r.slot, r.provider, r.model, r.mode, r.geo,
-               tm_long_prompt(r.model, r.input + r.cache_write_5m + r.cache_write_1h + r.cache_read) AS long_prompt,
+               tm_long_prompt(r.model, r.input + r.cache_write_5m + r.cache_write_1h + r.cache_read, r.slot * \(Self.slotSeconds)) AS long_prompt,
                s.project, COUNT(*), SUM(r.input), SUM(r.output), SUM(r.cache_write_5m), SUM(r.cache_write_1h),
                SUM(r.cache_read), SUM(r.web_searches), SUM(r.reasoning), MIN(r.ts), MAX(r.ts)
         FROM responses r LEFT JOIN sessions s ON s.agent = r.agent AND s.id = r.session
@@ -781,20 +790,20 @@ actor Database {
     }
 
     /// Sums of the responses at or after `since` (seconds since 1970), by
-    /// provider, model, mode, geo and tier (`slot` is 0). For the 24 last
-    /// hours of Vue d'ensemble. Cut agents are left out.
+    /// slot, provider, model, mode, geo and tier (the slot gives the price of
+    /// the moment). For the 24 last hours of Vue d'ensemble. Cut agents are left out.
     func groups(since: Double) throws -> [UsageGroup] {
         let s = try statement("""
-        SELECT provider, model, mode, geo, \(Self.tier) AS long_prompt, \(Self.sums)
-        FROM responses WHERE ts >= ? AND \(Self.counted) GROUP BY provider, model, mode, geo, long_prompt
+        SELECT slot, provider, model, mode, geo, \(Self.tier) AS long_prompt, \(Self.sums)
+        FROM responses WHERE ts >= ? AND \(Self.counted) GROUP BY slot, provider, model, mode, geo, long_prompt
         """)
         defer { sqlite3_reset(s) }
         sqlite3_bind_double(s, 1, since)
         var groups: [UsageGroup] = []
         while sqlite3_step(s) == SQLITE_ROW {
-            let (count, tokens) = sums(s, from: 5)
-            groups.append(UsageGroup(slot: 0, provider: text(s, 0), model: text(s, 1)!, mode: text(s, 2), geo: text(s, 3),
-                                     longPrompt: sqlite3_column_int(s, 4) != 0, responses: count, tokens: tokens))
+            let (count, tokens) = sums(s, from: 6)
+            groups.append(UsageGroup(slot: Int(sqlite3_column_int64(s, 0)), provider: text(s, 1), model: text(s, 2)!, mode: text(s, 3),
+                                     geo: text(s, 4), longPrompt: sqlite3_column_int(s, 5) != 0, responses: count, tokens: tokens))
         }
         return groups
     }
@@ -935,8 +944,8 @@ actor Database {
 
 /// Holds the price-tier rule for the SQL function `tm_long_prompt`.
 private final class LongPromptBox: Sendable {
-    let decide: @Sendable (String, Int) -> Bool
-    init(_ decide: @escaping @Sendable (String, Int) -> Bool) { self.decide = decide }
+    let decide: @Sendable (String, Int, Double) -> Bool
+    init(_ decide: @escaping @Sendable (String, Int, Double) -> Bool) { self.decide = decide }
 }
 
 // MARK: Importing Compteur's history (P-016)

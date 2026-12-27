@@ -14,32 +14,69 @@ Ce qui est vrai de l'app aujourd'hui. Une règle change ici en même temps que d
 - Une ligne finale sans retour à la ligne n'est pas lue : Claude Code est peut-être en train de l'écrire. Elle sera lue au passage suivant.
 - Une dernière ligne sans retour à la ligne n'est pas lue même si son JSON est complet. Quand `usage.cache_creation` (le détail 5 min / 1 h) manque, tout `cache_creation_input_tokens` compte en écriture 5 min. La session d'une réponse recopiée dans une session reprise dépend de l'ordre de lecture ; c'est accepté, car une reprise reste dans le même projet et aucun total n'en dépend. Une ligne sans horodatage lisible, ou sans modèle, ne compte pas et est notée comme ligne non reconnue.
 
-## Ce que vaut une réponse (S-002)
+## Ce que vaut une réponse (S-002, P-014)
 
-Prix vérifiés le 2026-12-01 sur https://platform.claude.com/docs/en/about-claude/pricing, en dollars par million de tokens. **Il y manque Opus 5.6 et Sonnet 5.6** : leurs réponses sont au prix inconnu, jusqu'à la table des prix tenue à jour.
+### D'où viennent les prix
 
-| Modèle (id exact) | Entrée | Écriture cache 5 min | Écriture cache 1 h | Lecture cache | Sortie |
+- **Une table livrée avec l'app** (`Sources/TokenMeterKit/BundledPrices.swift`, faite par `tools/make-prices.py`) : les prix de [models.dev](https://models.dev/api.json) pour neuf fournisseurs, ceux de [LiteLLM](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json) pour les modèles que models.dev n'a plus, puis, par-dessus, les prix **vérifiés sur les pages des éditeurs** (`tools/prices/official.json`, fait par `tools/official-prices.py` : l'adresse et le jour de la lecture sont notés pour chaque modèle). Sans connexion, l'app compte avec cette table.
+- **Une fois par jour**, l'app télécharge `https://models.dev/api.json` ; si la table reçue est refusée ou n'arrive pas, elle essaie LiteLLM. Une requête nue : ni cookie, ni identifiant, ni paramètre, ni rien sur la personne ou sa consommation ; un en-tête `User-Agent: TokenMeter`. Après un échec, nouvel essai une heure plus tard. Les essais, la table gardée et les corrections vivent dans `Prices/`, à côté de la base (`prices.json`, `corrections.json`). La clé `prices.autoUpdate` des préférences (vraie par défaut) coupe la connexion ; le réglage qui l'affiche vient avec la page des prix.
+- Les captures, l'auto-test et les tests n'ont pas de mise à jour : ils comptent avec la table livrée et ne vont jamais sur le réseau.
+
+### Des prix datés
+
+- Chaque modèle a une suite de prix datés. Le premier n'a pas de date : il vaut pour tous les jours d'avant.
+- Quand une source change le prix d'un modèle par rapport à ce qu'elle disait la dernière fois, le nouveau prix vaut **à partir de minuit (heure du Mac) du jour où il est vu**. Les jours d'avant gardent leur prix.
+- Un modèle qui n'avait aucun prix et en reçoit un le prend pour tous les jours, passés compris.
+- Une source vue pour la première fois sur un modèle ne fait que noter ses prix : elle ne change rien ce jour-là (deux sources qui arrondissent différemment ne créent pas de faux changements, et models.dev ne remplace pas un prix vérifié à la source).
+- Une nouvelle version de l'app apporte sa table : ses prix différents valent à partir du jour où elle s'ouvre.
+- Une réponse se paie au prix de son moment : la base regroupe par créneau de 15 minutes, et chaque créneau prend le prix de son jour.
+
+### Une table anormale est refusée
+
+L'ancienne table reste, et le refus est gardé avec sa raison (pour la page des prix) quand la table reçue : n'est pas du JSON ou est vide ; n'a plus Anthropic ou OpenAI ; a un prix négatif ou qui n'est pas un nombre ; a moins de la moitié des modèles déjà connus ; fait varier l'entrée ou la sortie d'un modèle de plus de dix fois, à la hausse ou à la baisse ; pèse plus de 64 Mo.
+
+### Corrections à la main
+
+Une correction donne le prix d'un modèle **pour tous les jours** et passe avant tout le reste ; nos règles (mode rapide, région, recherches web) s'appliquent encore par-dessus. Retirer la correction rend le prix de la table. L'écran qui les fait vient avec la page des prix.
+
+### Prix vérifiés à la source (lus le 2026-12-27)
+
+En dollars par million de tokens. Claude : https://platform.claude.com/docs/en/about-claude/pricing. GPT : https://developers.openai.com/api/docs/pricing et la page de chaque modèle.
+
+| Modèle (id) | Entrée | Écriture cache 5 min | Écriture cache 1 h | Lecture cache | Sortie |
 | --- | --- | --- | --- | --- | --- |
-| `claude-opus-5-5` | 4 | 5 | 8 | 0,20 | 20 |
-| `claude-opus-5` | 5 | 6,25 | 10 | 0,50 | 25 |
-| `claude-opus-4-8` | 5 | 6,25 | 10 | 0,50 | 25 |
-| `claude-fable-5-2` | 8 | 10 | 16 | 0,20 | 40 |
-| `claude-fable-5-1` | 10 | 12,50 | 20 | 0,25 | 50 |
-| `claude-fable-5` | 10 | 12,50 | 20 | 1 | 50 |
-| `claude-sonnet-5-5` | 2 | 2,50 | 4 | 0,10 | 10 |
+| `claude-opus-5-6`, `claude-opus-5-5` | 4 | 5 | 8 | 0,20 | 20 |
+| `claude-opus-5`, `claude-opus-4-8`, `claude-opus-4-7`, `claude-opus-4-6`, `claude-opus-4-5` | 5 | 6,25 | 10 | 0,50 | 25 |
+| `claude-opus-4-1`, `claude-opus-4` | 15 | 18,75 | 30 | 1,50 | 75 |
+| `claude-fable-5-2`, `claude-mythos-5-2` | 8 | 10 | 16 | 0,20 | 40 |
+| `claude-fable-5-1`, `claude-mythos-5-1` | 10 | 12,50 | 20 | 0,25 | 50 |
+| `claude-fable-5`, `claude-mythos-5` | 10 | 12,50 | 20 | 1 | 50 |
+| `claude-sonnet-5-6`, `claude-sonnet-5-5` | 2 | 2,50 | 4 | 0,10 | 10 |
 | `claude-sonnet-5` | 2 | 2,50 | 4 | 0,20 | 10 |
+| `claude-sonnet-4-6`, `claude-sonnet-4-5`, `claude-sonnet-4` | 3 | 3,75 | 6 | 0,30 | 15 |
 | `claude-haiku-5-5`, prompt de 100 000 tokens ou moins | 0,10 | 0,125 | 0,20 | 0,01 | 0,50 |
 | `claude-haiku-5-5`, prompt de plus de 100 000 tokens | 0,50 | 0,625 | 1 | 0,05 | 2,50 |
-| `claude-haiku-4-5-20251001` | 1 | 1,25 | 2 | 0,10 | 5 |
+| `claude-haiku-4-5` | 1 | 1,25 | 2 | 0,10 | 5 |
+| `gpt-5.6-luna`, prompt de 272 000 tokens ou moins | 0,20 | 0,25 | 0,50 | 0,02 | 1,20 |
+| `gpt-5.6-luna`, prompt de plus de 272 000 tokens | 0,40 | 0,50 | 1 | 0,04 | 1,80 |
+| `gpt-5.1-codex-mini` (arrêté par OpenAI) | 0,25 | 0,25 | 0,25 | 0,025 | 2 |
 
-- Coût = (entrée × prix entrée + écriture 5 min × prix 5 min + écriture 1 h × prix 1 h + lecture × prix lecture + sortie × prix sortie) / 1 000 000 + recherches web × 0,01 $.
-- Un id est cherché tel quel ; s'il est absent et finit par une date `-AAAAMMJJ`, on le cherche sans la date. Sinon : prix inconnu (`nil`), jamais 0 $.
-- Palier Haiku 5.5 : prompt = entrée + écritures de cache + lectures de cache (sortie exclue). Au-delà de 100 000, toute la réponse passe au tarif haut.
-- Mode rapide (`speed: "fast"`) sur `claude-opus-5-5`, `claude-opus-5` et `claude-fable-5-2` : tous les prix par token doublent (entrée, sortie et cache, car les multiplicateurs de cache s'appliquent sur le prix rapide). Sur un autre modèle, la vitesse ne change rien.
-- `inference_geo: "us"` : tous les prix par token × 1,1, sauf pour `claude-haiku-4-5-…`. Les recherches web ne changent pas.
-- Mode rapide et géo us ensemble : les deux multiplicateurs s'appliquent (× 2 × 1,1).
+`tools/prices/official.json` en tient 80 (tous les Claude et les GPT de la page d'OpenAI). Non confirmés à la source, donc pris chez models.dev ou LiteLLM : `gpt-5-chat`, `gpt-5.5-cyber`, `gpt-daybreak-blue-latest`, `gpt-daybreak-red-latest`. Le prix des Sonnet 4 et 4.5 au-delà de 200 000 tokens de prompt n'est plus sur la page d'Anthropic : il n'est pas appliqué.
+
+### Nos règles par-dessus la table
+
+- Coût = (entrée × prix entrée + écriture 5 min × prix 5 min + écriture 1 h × prix 1 h + lecture × prix lecture + sortie × prix sortie) / 1 000 000 + recherches web × prix d'une recherche.
+- Un id est cherché tel quel ; s'il est absent et finit par une date (`-AAAAMMJJ` ou `-AAAA-MM-JJ`), on le cherche sans la date. Un id daté que models.dev liste à part prend le prix vérifié de l'id sans date. Sinon : prix inconnu (`nil`), jamais 0 $.
+- **Écritures de cache** : models.dev ne donne qu'une écriture. Chez Anthropic, l'écriture 5 min vaut 1,25 fois l'entrée et l'écriture 1 h deux fois l'entrée quand la source ne les donne pas. Ailleurs, une écriture absente vaut l'entrée, et une lecture absente vaut l'entrée. Chez OpenAI, l'écriture de 30 min va dans « 5 min » et celle de 12 h dans « 1 h ».
+- **Paliers de prompt** : prompt = entrée + écritures et lectures de cache (sortie exclue). Au-delà du seuil (100 000 pour Haiku 5.5, 272 000 pour les GPT qui en ont un, celui de la source pour les autres), toute la réponse passe au tarif haut.
+- **Mode rapide de Claude** (`speed: "fast"`) sur `claude-opus-5-6`, `claude-opus-5-5`, `claude-opus-5`, `claude-fable-5-2` et `claude-mythos-5-2` : tous les prix par token doublent. Sur un autre modèle Claude, la vitesse ne change rien (la page n'en donne pas de prix).
+- **Modes d'OpenAI** : rapide × 2, économique (`flex`) × 0,5, `ultrafast` × 3 puis × 6 à partir du 2027-03-01 à 8 h UTC, sur les modèles où la page les donne. Un mode sans prix publié, ou un mode sans prix pour les longs prompts quand le prompt est long : prix inconnu.
+- **Région** (`inference_geo: "us"`) : tous les prix par token × 1,1 sur les modèles où l'éditeur le dit (chez Anthropic, à partir d'Opus 4.6 et Sonnet 4.6 ; chez OpenAI, les modèles sortis à partir du 2026-03-05). Les recherches web ne changent pas.
+- **DeepSeek** : models.dev donne le prix hors pointe. En semaine de 1 h à 4 h et de 6 h à 10 h UTC, tout coûte le double (https://api-docs.deepseek.com/quick_start/pricing, lu le 2026-12-27). Les jours fériés chinois, qui sont hors pointe, ne sont pas connus : ils comptent comme des jours de semaine.
+- **Recherches web** : 0,01 $ chez Anthropic et chez OpenAI. Ailleurs, prix inconnu.
+- Les multiplicateurs s'ajoutent : mode rapide et région ensemble font × 2 × 1,1.
 - Une réponse au prix inconnu compte dans les réponses, les tokens et les recherches web, jamais dans le coût.
-- Le coût n'est jamais stocké : il se calcule au moment de la question, à partir des tokens bruts.
+- Le coût n'est jamais stocké : il se calcule au moment de la question, à partir des tokens bruts et de la table du moment.
 
 ## Plusieurs agents (P-011)
 

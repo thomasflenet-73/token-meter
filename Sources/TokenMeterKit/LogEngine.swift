@@ -21,7 +21,9 @@ public final class LogEngine: UsageEngine, Sendable {
     /// The first folder of the first reader (`.noLogs` names it).
     public let logsFolder: URL
     public let databaseURL: URL
-    let prices: PriceTable
+    /// The price table of the moment: `setPrices` replaces it (a refresh, a correction).
+    let priceStore: PriceStore
+    var prices: PriceTable { priceStore.table }
     let timeZone: TimeZone
     /// Makes the readers when the engine starts: finding the folders may
     /// take a moment (`ShellEnvironment`), and never on the caller's thread.
@@ -80,11 +82,15 @@ public final class LogEngine: UsageEngine, Sendable {
         currentReaders = Mutex([])
         logsFolder = firstFolder
         self.databaseURL = databaseURL
-        self.prices = prices
+        let store = PriceStore(prices)
+        priceStore = store
         self.timeZone = timeZone
-        let rule: @Sendable (String, Int) -> Bool = { model, length in prices.isLongPrompt(model: model, promptLength: length) }
-        writer = Database(url: databaseURL, readOnly: false, longPrompt: rule)
-        readerDB = Database(url: databaseURL, readOnly: true, longPrompt: rule)
+        let rule: @Sendable (String, Int, Double) -> Bool = { model, length, seconds in
+            store.table.isLongPrompt(model: model, promptLength: length, at: Date(timeIntervalSince1970: seconds))
+        }
+        let version: @Sendable () -> Int = { store.version }
+        writer = Database(url: databaseURL, readOnly: false, longPrompt: rule, priceVersion: version)
+        readerDB = Database(url: databaseURL, readOnly: true, longPrompt: rule, priceVersion: version)
     }
 
     /// The readers of the current run (empty before the first start of an engine made by `standard`).
@@ -125,6 +131,23 @@ public final class LogEngine: UsageEngine, Sendable {
             }
         }
     }
+
+    // MARK: Prices (P-014)
+
+    /// Uses another price table from now on (a refresh, a correction): every
+    /// total is computed again with it, the past included, each response at
+    /// the price of its own day. When the engine runs, it says `.updated`.
+    public func setPrices(_ table: PriceTable) async {
+        priceStore.replace(table)
+        if control.withLock({ $0.running }) {
+            await withCheckedContinuation { (waiter: CheckedContinuation<Void, Never>) in
+                pending.request(waiter, announce: true)
+            }
+        }
+    }
+
+    /// The price table in use.
+    public var priceTable: PriceTable { priceStore.table }
 
     // MARK: UsageEngine
 
@@ -196,7 +219,7 @@ public final class LogEngine: UsageEngine, Sendable {
         for g in try await readerDB.groups(since: since.timeIntervalSince1970) {
             totals.responses += g.responses
             totals.tokens = totals.tokens + g.tokens
-            if let cost = prices.cost(g.tokens, model: g.model, mode: g.mode, inferenceGeo: g.geo, longPrompt: g.longPrompt) {
+            if let cost = prices.cost(g.tokens, model: g.model, mode: g.mode, inferenceGeo: g.geo, longPrompt: g.longPrompt, at: g.date) {
                 totals.cost += cost
             } else {
                 totals.unknownPriceResponses += g.responses
@@ -233,7 +256,7 @@ public final class LogEngine: UsageEngine, Sendable {
             let key = Key(day: day, project: item.project, model: model)
             var row = rows[key] ?? UsageRow(day: day, project: item.project, model: model, responses: 0,
                                             tokens: TokenCounts(), cost: 0, unknownPriceResponses: 0)
-            let cost = prices.cost(g.tokens, model: g.model, mode: g.mode, inferenceGeo: g.geo, longPrompt: g.longPrompt)
+            let cost = prices.cost(g.tokens, model: g.model, mode: g.mode, inferenceGeo: g.geo, longPrompt: g.longPrompt, at: g.date)
             row.responses += g.responses
             row.tokens = row.tokens + g.tokens
             if let cost {
@@ -293,7 +316,7 @@ public final class LogEngine: UsageEngine, Sendable {
             var usage = result[day] ?? DayUsage()
             usage.responses += g.responses
             usage.tokens += g.tokens.total
-            if let cost = prices.cost(g.tokens, model: g.model, mode: g.mode, inferenceGeo: g.geo, longPrompt: g.longPrompt) {
+            if let cost = prices.cost(g.tokens, model: g.model, mode: g.mode, inferenceGeo: g.geo, longPrompt: g.longPrompt, at: g.date) {
                 usage.cost += cost
             } else {
                 usage.unknownPriceResponses += g.responses
@@ -737,4 +760,14 @@ private final class Pending: Sendable {
     func finishWaiters() {
         take().resume()
     }
+}
+
+/// The price table an engine uses, replaced in one go; `version` changes
+/// with it so the database's cached totals are made again.
+final class PriceStore: Sendable {
+    private let state: Mutex<(table: PriceTable, version: Int)>
+    init(_ table: PriceTable) { state = Mutex((table, 0)) }
+    var table: PriceTable { state.withLock { $0.table } }
+    var version: Int { state.withLock { $0.version } }
+    func replace(_ table: PriceTable) { state.withLock { $0 = (table, $0.version + 1) } }
 }

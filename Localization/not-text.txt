@@ -18,3 +18,7 @@ WidgetCard.swift | Site | a sample project name in the widget gallery: project n
 WidgetCard.swift | Notes | a sample project name in the widget gallery: project names are folder names, never translated
 CompteurImport.swift | the copy of Compteur's database is not whole | an internal error message, never shown as is
 Contract.swift | Serveur | the name Compteur gave its server machine: a proper name, the same in every language
+App.swift | Prices | the name of the prices folder next to the database, not a sentence
+PriceSources.swift | not JSON | an internal reason code of a refused price table, never shown as is
+PriceUpdater.swift | too big | an internal reason code of a refused price table, never shown as is
+PriceUpdater.swift | HTTP status | an internal reason code of a failed download, never shown as is

@@ -38,4 +38,10 @@ Quand Token Meter lira d'autres agents (Codex, Copilot, OpenCode, Gemini…), ch
 
 ## Les prix
 
-Les prix des modèles Claude viennent de la page publique d'Anthropic : [platform.claude.com/docs/en/about-claude/pricing](https://platform.claude.com/docs/en/about-claude/pricing).
+Les prix vérifiés à la source viennent des pages publiques des éditeurs, lues à la main et notées avec leur adresse et leur date dans `tools/prices/official.json` : [platform.claude.com/docs/en/about-claude/pricing](https://platform.claude.com/docs/en/about-claude/pricing) pour Claude, [developers.openai.com/api/docs/pricing](https://developers.openai.com/api/docs/pricing) pour les GPT, [api-docs.deepseek.com/quick_start/pricing](https://api-docs.deepseek.com/quick_start/pricing) pour les heures de pointe de DeepSeek.
+
+**models.dev** ([github.com/sst/models.dev](https://github.com/sst/models.dev)), sous licence MIT (« Copyright (c) 2025 models.dev », licence vérifiée le 2026-12-27). Sa table `https://models.dev/api.json` est la première source des prix : l'app la télécharge une fois par jour, une copie de neuf fournisseurs est livrée dans `Sources/TokenMeterKit/BundledPrices.swift`, et un extrait sert aux tests (`Fixtures/prices/models-dev.json`).
+
+**LiteLLM** ([github.com/BerriAI/litellm](https://github.com/BerriAI/litellm)), de Berri AI, sous licence MIT pour tout ce qui n'est pas dans son dossier `enterprise/` (« Copyright (c) 2023 Berri AI », licence vérifiée le 2026-12-27). Son fichier `model_prices_and_context_window.json` est la seconde source : il complète models.dev pour les modèles que celui-ci n'a plus, et sert quand models.dev ne répond pas ou envoie une table refusée. Un extrait sert aux tests (`Fixtures/prices/litellm.json`).
+
+Les deux licences MIT demandent de garder leur avis de droit d'auteur avec les copies : les voici, avec le texte de la licence MIT reproduit plus haut pour BAMA, identique pour les deux.

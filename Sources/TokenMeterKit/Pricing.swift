@@ -1,7 +1,8 @@
 import Foundation
 
-/// Dollars per million tokens (glossary: « Prix »).
-public struct Price: Sendable, Equatable {
+/// Dollars per million tokens (glossary: « Prix »). For OpenAI, `cacheWrite5m`
+/// is the 30-minute cache write and `cacheWrite1h` the 12-hour one.
+public struct Price: Sendable, Equatable, Codable {
     public var input, cacheWrite5m, cacheWrite1h, cacheRead, output: Double
 
     public init(input: Double, cacheWrite5m: Double, cacheWrite1h: Double, cacheRead: Double, output: Double) {
@@ -16,113 +17,321 @@ public struct Price: Sendable, Equatable {
         Price(input: input * factor, cacheWrite5m: cacheWrite5m * factor, cacheWrite1h: cacheWrite1h * factor,
               cacheRead: cacheRead * factor, output: output * factor)
     }
+
+    var all: [Double] { [input, cacheWrite5m, cacheWrite1h, cacheRead, output] }
+
+    /// Same prices, to a billionth.
+    func same(as other: Price) -> Bool {
+        zip(all, other.all).allSatisfy { a, b in abs(a - b) <= 1e-9 * max(1, abs(a), abs(b)) }
+    }
 }
 
-/// The price of every model, and what a response costs (S-002). Prices
-/// verified 2026-12-01 (docs/REGLES.md). A cost is never stored: it is
-/// computed from raw tokens when asked.
-public struct PriceTable: Sendable {
-    public static let longPromptThreshold = 100_000
-    public static let webSearchPrice = 0.01
+/// What a model costs at a given moment: its price, and the higher price of
+/// long prompts when it has one. Above `threshold` tokens of prompt (input,
+/// cache writes and cache reads), the whole response takes `long`.
+public struct Pricing: Sendable, Equatable, Codable {
+    public var price: Price
+    public var long: Price?
+    public var threshold: Int?
 
-    private let prices: [String: Price]
-    private let longPrices: [String: Price]
-    /// The threshold of each model that has a higher tier, when it is not `longPromptThreshold`.
-    private let longPromptThresholds: [String: Int]
-    private let fastModels: Set<String>
-    private let noGeoSurchargeModels: Set<String>
-
-    public init(prices: [String: Price], longPrices: [String: Price] = [:], longPromptThresholds: [String: Int] = [:],
-                fastModels: Set<String> = [], noGeoSurchargeModels: Set<String> = []) {
-        self.prices = prices
-        self.longPrices = longPrices
-        self.longPromptThresholds = longPromptThresholds
-        self.fastModels = fastModels
-        self.noGeoSurchargeModels = noGeoSurchargeModels
+    public init(price: Price, long: Price? = nil, threshold: Int? = nil) {
+        self.price = price
+        self.long = long
+        self.threshold = long == nil ? nil : (threshold ?? PriceTable.longPromptThreshold)
     }
 
-    public static let standard = PriceTable(
-        prices: [
-            "claude-opus-5-5": Price(input: 4, cacheWrite5m: 5, cacheWrite1h: 8, cacheRead: 0.20, output: 20),
-            "claude-opus-5": Price(input: 5, cacheWrite5m: 6.25, cacheWrite1h: 10, cacheRead: 0.50, output: 25),
-            "claude-opus-4-8": Price(input: 5, cacheWrite5m: 6.25, cacheWrite1h: 10, cacheRead: 0.50, output: 25),
-            "claude-fable-5-2": Price(input: 8, cacheWrite5m: 10, cacheWrite1h: 16, cacheRead: 0.20, output: 40),
-            "claude-fable-5-1": Price(input: 10, cacheWrite5m: 12.5, cacheWrite1h: 20, cacheRead: 0.25, output: 50),
-            "claude-fable-5": Price(input: 10, cacheWrite5m: 12.5, cacheWrite1h: 20, cacheRead: 1, output: 50),
-            "claude-sonnet-5-5": Price(input: 2, cacheWrite5m: 2.5, cacheWrite1h: 4, cacheRead: 0.10, output: 10),
-            "claude-sonnet-5": Price(input: 2, cacheWrite5m: 2.5, cacheWrite1h: 4, cacheRead: 0.20, output: 10),
-            "claude-haiku-5-5": Price(input: 0.10, cacheWrite5m: 0.125, cacheWrite1h: 0.20, cacheRead: 0.01, output: 0.50),
-            "claude-haiku-4-5": Price(input: 1, cacheWrite5m: 1.25, cacheWrite1h: 2, cacheRead: 0.10, output: 5),
-        ],
-        longPrices: [
-            "claude-haiku-5-5": Price(input: 0.50, cacheWrite5m: 0.625, cacheWrite1h: 1, cacheRead: 0.05, output: 2.50),
-        ],
-        fastModels: ["claude-opus-5-5", "claude-opus-5", "claude-fable-5-2"],
-        noGeoSurchargeModels: ["claude-haiku-4-5"])
+    func same(as other: Pricing) -> Bool {
+        guard price.same(as: other.price), threshold == other.threshold else { return false }
+        switch (long, other.long) {
+        case (nil, nil): return true
+        case let (a?, b?): return a.same(as: b)
+        default: return false
+        }
+    }
+}
+
+/// Where and when a price was read on the publisher's own page.
+public struct PriceCheck: Sendable, Equatable, Codable {
+    public var url: String
+    /// yyyy-MM-dd.
+    public var date: String
+}
+
+/// One price of a model, from a moment on (`since`), or from always (nil).
+public struct PricePoint: Sendable, Equatable, Codable {
+    public var since: Date?
+    public var pricing: Pricing
+    /// Where it comes from: "official", "models.dev", "litellm", "bundled", "test".
+    public var origin: String
+    /// Set when the price was confirmed on the publisher's page.
+    public var checked: PriceCheck?
+}
+
+/// Every price a model has had, oldest first. The first one has no date: it
+/// covers every day before the next.
+public struct ModelPrices: Sendable, Equatable, Codable {
+    /// As models.dev names it: "anthropic", "openai"…
+    public var provider: String
+    /// Release day (yyyy-MM-dd) when a source gives it.
+    public var released: String?
+    public var points: [PricePoint]
+    /// What each source said last time, to see when it changes its mind.
+    public var seen: [String: Pricing]
+
+    func point(at date: Date) -> PricePoint? {
+        var found: PricePoint?
+        for point in points {
+            if let since = point.since, since > date { break }
+            found = point
+        }
+        return found ?? points.first
+    }
+}
+
+/// A price set by hand: it comes before every table, for every day.
+public struct PriceCorrection: Sendable, Equatable, Codable {
+    public var pricing: Pricing
+    public var made: Date
+
+    public init(pricing: Pricing, made: Date) {
+        self.pricing = pricing
+        self.made = made
+    }
+}
+
+/// The price of a service mode, as a factor of the standard price, from a
+/// moment on. `long`: false when the publisher gives no price for long
+/// prompts in this mode (the cost is then unknown).
+public struct ModeStep: Sendable, Equatable, Codable {
+    public var since: Date?
+    public var factor: Double
+    public var long: Bool
+}
+
+/// Our rules on top of the table, that models.dev and LiteLLM do not have
+/// (docs/REGLES.md, « Ce que vaut une réponse »). They ship with the app.
+public struct PriceRules: Sendable, Equatable {
+    /// model → mode ("fast", "flex", "ultrafast") → steps, oldest first.
+    public var modes: [String: [String: [ModeStep]]] = [:]
+    /// Models whose `inference_geo: "us"` costs 1.1x, as the publisher says.
+    public var region: [String: Bool] = [:]
+    /// Per provider: models released on or after this day (yyyy-MM-dd) pay the region surcharge.
+    public var regionSince: [String: String] = ["anthropic": "0000-00-00"]
+    /// Dollars per web search, per provider. Unknown provider: unknown cost.
+    public var webSearch: [String: Double] = ["anthropic": PriceTable.webSearchPrice]
+    /// Prices that depend on the hour, per provider (DeepSeek).
+    public var peakHours: [String: PeakHours] = [:]
+
+    public init() {}
+
+    /// The id the rules know a model by: as is, else without a trailing date
+    /// (models.dev lists `claude-haiku-4-5-20251001` beside `claude-haiku-4-5`).
+    static func undated(_ id: String) -> String {
+        for (length, pattern) in [(9, "-[0-9]{8}$"), (11, "-[0-9]{4}-[0-9]{2}-[0-9]{2}$")] where id.count > length {
+            if id.range(of: pattern, options: .regularExpression) != nil { return String(id.dropLast(length)) }
+        }
+        return id
+    }
+
+    func modeFactor(model: String, mode: String, at date: Date, long: Bool) -> Double? {
+        guard let steps = modes[model]?[mode] ?? modes[Self.undated(model)]?[mode] else { return nil }
+        var found: ModeStep?
+        for step in steps {
+            if let since = step.since, since > date { break }
+            found = step
+        }
+        guard let step = found ?? steps.first else { return nil }
+        if long, !step.long { return nil }
+        return step.factor
+    }
+
+    func hasMode(model: String, mode: String) -> Bool {
+        (modes[model]?[mode] ?? modes[Self.undated(model)]?[mode]) != nil
+    }
+
+    func hasRegionSurcharge(model: String, provider: String, released: String?) -> Bool {
+        if let known = region[model] ?? region[Self.undated(model)] { return known }
+        guard let since = regionSince[provider] else { return false }
+        return (released ?? "9999-99-99") >= since
+    }
+}
+
+/// DeepSeek: the table gives the off-peak price; in the peak windows (UTC,
+/// Monday to Friday) every price is multiplied by `factor`.
+public struct PeakHours: Sendable, Equatable {
+    /// Minutes since midnight UTC, start included, end excluded.
+    public var windows: [(start: Int, end: Int)]
+    public var factor: Double
+    /// Weekdays of the Gregorian calendar in UTC (1 = Sunday … 7 = Saturday).
+    public var weekdays: Set<Int>
+
+    public static func == (a: PeakHours, b: PeakHours) -> Bool {
+        a.factor == b.factor && a.weekdays == b.weekdays && a.windows.map(\.start) == b.windows.map(\.start)
+            && a.windows.map(\.end) == b.windows.map(\.end)
+    }
+
+    func contains(_ date: Date) -> Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let parts = calendar.dateComponents([.weekday, .hour, .minute], from: date)
+        guard let weekday = parts.weekday, weekdays.contains(weekday) else { return false }
+        let minute = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+        return windows.contains { minute >= $0.start && minute < $0.end }
+    }
+}
+
+/// The price of every model on every day, and what a response costs (S-002,
+/// P-014). A cost is never stored: it is computed from raw tokens when asked,
+/// with the price of the moment of the response. The table that ships with
+/// the app is `standard` (`BundledPrices`, made by `tools/make-prices.py`);
+/// `PriceUpdater` keeps it up to date once a day and keeps the corrections.
+public struct PriceTable: Sendable {
+    /// The threshold of a model that has a long-prompt price without saying where it starts.
+    public static let longPromptThreshold = 100_000
+    /// Dollars per web search, Anthropic and OpenAI.
+    public static let webSearchPrice = 0.01
+
+    public var models: [String: ModelPrices]
+    public var corrections: [String: PriceCorrection]
+    public var rules: PriceRules
+    /// The day of the table: when the bundled one was made, or the last refresh it took.
+    public var date: Date
+    /// "bundled", "models.dev", "litellm".
+    public var source: String
+
+    public init(models: [String: ModelPrices], corrections: [String: PriceCorrection] = [:], rules: PriceRules = PriceRules(),
+                date: Date = Date(timeIntervalSince1970: 0), source: String = "test") {
+        self.models = models
+        self.corrections = corrections
+        self.rules = rules
+        self.date = date
+        self.source = source
+    }
+
+    /// A table with one undated price per model (tests). Every model is
+    /// Anthropic's: web searches at 0.01 $, and 1.1x in the US unless listed.
+    public init(prices: [String: Price], longPrices: [String: Price] = [:], longPromptThresholds: [String: Int] = [:],
+                fastModels: Set<String> = [], noGeoSurchargeModels: Set<String> = []) {
+        var models: [String: ModelPrices] = [:]
+        var rules = PriceRules()
+        for (id, price) in prices {
+            let pricing = Pricing(price: price, long: longPrices[id], threshold: longPromptThresholds[id])
+            models[id] = ModelPrices(provider: "anthropic", released: nil,
+                                     points: [PricePoint(since: nil, pricing: pricing, origin: "test", checked: nil)], seen: [:])
+            rules.region[id] = !noGeoSurchargeModels.contains(id)
+            if fastModels.contains(id) { rules.modes[id] = ["fast": [ModeStep(since: nil, factor: 2, long: true)]] }
+        }
+        self.init(models: models, rules: rules)
+    }
+
+    /// The table that ships with the app.
+    public static let standard: PriceTable = PriceSources.bundled()
 
     /// The model id as the table knows it: as is, else without a trailing
-    /// `-YYYYMMDD`. nil when the table has neither. (`claude-haiku-4-5-20251001`
-    /// is found as `claude-haiku-4-5`.)
+    /// date (`-YYYYMMDD` or `-YYYY-MM-DD`). nil when the table has neither.
+    /// (`claude-haiku-4-5-20251001` is found as `claude-haiku-4-5`.)
     func resolve(_ model: String) -> String? {
-        if prices[model] != nil { return model }
-        let parts = model.split(separator: "-", omittingEmptySubsequences: false)
-        if let last = parts.last, last.count == 8, last.allSatisfy({ $0 >= "0" && $0 <= "9" }) {
-            let bare = parts.dropLast().joined(separator: "-")
-            if prices[bare] != nil { return bare }
+        if models[model] != nil || corrections[model] != nil { return model }
+        for suffix in [9, 11] where model.count > suffix {
+            let cut = model.index(model.endIndex, offsetBy: -suffix)
+            let tail = model[cut...]
+            let isDate = suffix == 9
+                ? tail.first == "-" && tail.dropFirst().allSatisfy(\.isNumber)
+                : tail.first == "-" && tail.dropFirst().split(separator: "-").map(\.count) == [4, 2, 2]
+                    && tail.dropFirst().allSatisfy { $0.isNumber || $0 == "-" }
+            let bare = String(model[..<cut])
+            if isDate, models[bare] != nil || corrections[bare] != nil { return bare }
         }
         return nil
     }
 
-    /// The base price of a model (no fast mode, no geo), nil when unknown.
-    /// `longPrompt` picks the tier of models that have one.
-    public func price(for model: String, longPrompt: Bool) -> Price? {
+    /// The price of a model at a moment: the hand correction first, else the
+    /// table's price of that moment. nil when unknown.
+    public func pricing(for model: String, at date: Date = Date()) -> Pricing? {
         guard let id = resolve(model) else { return nil }
-        if longPrompt, let high = longPrices[id] { return high }
-        return prices[id]
+        if let correction = corrections[id] { return correction.pricing }
+        return models[id]?.point(at: date)?.pricing
     }
 
-    /// Dollars for tokens of one model (one response, or a sum of responses
-    /// sharing model, speed, geo and tier). nil = unknown price, never 0.
-    public func cost(_ tokens: TokenCounts, model: String, isFast: Bool, inferenceGeo: String?, longPrompt: Bool) -> Double? {
-        guard let id = resolve(model), var price = price(for: model, longPrompt: longPrompt) else { return nil }
-        if isFast, fastModels.contains(id) { price = price.scaled(by: 2) }
-        if inferenceGeo == "us", !noGeoSurchargeModels.contains(id) { price = price.scaled(by: 1.1) }
-        let perMillion = Double(tokens.input) * price.input
-            + Double(tokens.cacheWrite5m) * price.cacheWrite5m
-            + Double(tokens.cacheWrite1h) * price.cacheWrite1h
-            + Double(tokens.cacheRead) * price.cacheRead
-            + Double(tokens.output) * price.output
-        return perMillion / 1_000_000 + Double(tokens.webSearches) * Self.webSearchPrice
+    /// The point of the table that gives a model's price at a moment (not the correction).
+    public func point(for model: String, at date: Date = Date()) -> PricePoint? {
+        resolve(model).flatMap { models[$0]?.point(at: date) }
     }
 
-    /// Dollars for tokens in a service mode: nil (standard) and "fast" are
-    /// known; any other mode has no price yet, so the cost is unknown, never
-    /// a guess (ticket 05 adds Codex's modes).
-    public func cost(_ tokens: TokenCounts, model: String, mode: String?, inferenceGeo: String?, longPrompt: Bool) -> Double? {
-        switch mode {
-        case nil: cost(tokens, model: model, isFast: false, inferenceGeo: inferenceGeo, longPrompt: longPrompt)
-        case "fast": cost(tokens, model: model, isFast: true, inferenceGeo: inferenceGeo, longPrompt: longPrompt)
-        default: nil
-        }
+    /// The base price of a model (standard mode, no region), nil when unknown.
+    /// `longPrompt` picks the tier of models that have one.
+    public func price(for model: String, longPrompt: Bool, at date: Date = Date()) -> Price? {
+        guard let pricing = pricing(for: model, at: date) else { return nil }
+        if longPrompt, let high = pricing.long { return high }
+        return pricing.price
     }
 
     /// The prompt length above which a model's whole response takes its
     /// higher tier; nil when the model has a single price. Asked when totals
     /// are computed, never stored, so a new threshold applies to the past too.
-    public func longPromptThreshold(for model: String) -> Int? {
-        guard let id = resolve(model), longPrices[id] != nil else { return nil }
-        return longPromptThresholds[id] ?? Self.longPromptThreshold
+    public func longPromptThreshold(for model: String, at date: Date = Date()) -> Int? {
+        guard let pricing = pricing(for: model, at: date), pricing.long != nil else { return nil }
+        return pricing.threshold ?? Self.longPromptThreshold
     }
 
     /// True when a prompt of that length takes the model's higher tier.
-    public func isLongPrompt(model: String, promptLength: Int) -> Bool {
-        guard let threshold = longPromptThreshold(for: model) else { return false }
+    public func isLongPrompt(model: String, promptLength: Int, at date: Date = Date()) -> Bool {
+        guard let threshold = longPromptThreshold(for: model, at: date) else { return false }
         return promptLength > threshold
     }
 
-    /// The cost of one response; the tier comes from its own tokens.
+    /// Dollars for tokens of one model at a moment (one response, or a sum of
+    /// responses sharing model, mode, geo, tier and 15-minute slot). nil =
+    /// unknown price, never 0. `mode`: nil is standard; any other mode needs
+    /// its price in the rules ("fast", "flex", "ultrafast"), else unknown.
+    public func cost(_ tokens: TokenCounts, model: String, mode: String?, inferenceGeo: String?, longPrompt: Bool,
+                     at date: Date = Date()) -> Double? {
+        guard let id = resolve(model), let pricing = pricing(for: id, at: date) else { return nil }
+        let entry = models[id]
+        let provider = entry?.provider ?? "anthropic"
+        let isLong = longPrompt && pricing.long != nil
+        var price = isLong ? pricing.long! : pricing.price
+        if let mode {
+            if let factor = rules.modeFactor(model: id, mode: mode, at: date, long: isLong) {
+                price = price.scaled(by: factor)
+            } else if !(mode == "fast" && provider == "anthropic" && !rules.hasMode(model: id, mode: mode)) {
+                // A mode without a price: unknown. Claude's speed on a model
+                // that has no fast price changes nothing (docs/REGLES.md).
+                return nil
+            }
+        }
+        if inferenceGeo == "us", rules.hasRegionSurcharge(model: id, provider: provider, released: entry?.released) {
+            price = price.scaled(by: 1.1)
+        }
+        if let peak = rules.peakHours[provider], peak.contains(date) { price = price.scaled(by: peak.factor) }
+        var searches = 0.0
+        if tokens.webSearches > 0 {
+            guard let each = rules.webSearch[provider] else { return nil }
+            searches = Double(tokens.webSearches) * each
+        }
+        let perMillion = Double(tokens.input) * price.input
+            + Double(tokens.cacheWrite5m) * price.cacheWrite5m
+            + Double(tokens.cacheWrite1h) * price.cacheWrite1h
+            + Double(tokens.cacheRead) * price.cacheRead
+            + Double(tokens.output) * price.output
+        return perMillion / 1_000_000 + searches
+    }
+
+    /// The same, with Claude's speed: fast or standard.
+    public func cost(_ tokens: TokenCounts, model: String, isFast: Bool, inferenceGeo: String?, longPrompt: Bool,
+                     at date: Date = Date()) -> Double? {
+        cost(tokens, model: model, mode: isFast ? "fast" : nil, inferenceGeo: inferenceGeo, longPrompt: longPrompt, at: date)
+    }
+
+    /// The cost of one response, at the price of its moment; the tier comes from its own tokens.
     public func cost(of response: Response) -> Double? {
         cost(response.tokens, model: response.model, mode: response.mode, inferenceGeo: response.inferenceGeo,
-             longPrompt: isLongPrompt(model: response.model, promptLength: response.tokens.promptLength))
+             longPrompt: isLongPrompt(model: response.model, promptLength: response.tokens.promptLength, at: response.timestamp),
+             at: response.timestamp)
+    }
+
+    /// Ids of `models` that have no price at all (« Prix inconnu »), dated suffixes folded.
+    public func unpriced(_ ids: some Sequence<String>) -> [String] {
+        Set(ids.filter { resolve($0) == nil }).sorted()
     }
 }

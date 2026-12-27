@@ -43,6 +43,7 @@ enum SelfTest {
                 await activityChecks()
                 await inspectorAfterNarrowWindowCheck(model)
                 await historyChecks()
+                await priceChecks(model)
                 // Choices the second launch must find again (S-010, S-015).
                 model.sidebar = .modeles
                 model.usage.period = .months12
@@ -767,6 +768,29 @@ enum SelfTest {
         check("S-003 unreadable journals keep the banner", reader.banner == .finished(sessions: 20) && reader.unreadable.count == 3)
         reader.dismissBanner()
         check("S-003 the banner can be closed", reader.banner == .hidden)
+    }
+
+    /// P-014: the prices are the bundled table in test runs (never the
+    /// network), every model of the journals has a confirmed price, and an
+    /// abnormal table is refused.
+    private static func priceChecks(_ model: AppModel) async {
+        check("P-014 test runs keep no price updater: they never go on the network", model.prices == nil)
+        let table = model.engine.priceTable
+        check("P-014 the prices in use are the bundled table", table.source == "bundled",
+              "\(table.source) \(table.date)")
+        let models = ["claude-opus-4-1", "claude-sonnet-4-5", "claude-haiku-4-5-20251001", "claude-opus-4-6", "claude-opus-5-6",
+                      "claude-sonnet-5-6", "gpt-5.1-codex-mini", "gpt-5.6-luna"]
+        let unconfirmed = models.filter { table.point(for: $0)?.checked == nil }
+        check("P-014 Claude 4 to 5.6 and the GPT of Codex have a price confirmed on the publisher's page", unconfirmed.isEmpty,
+              unconfirmed.joined(separator: ", "))
+        let folder = URL(fileURLWithPath: Store.url.path + "-prices", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let updater = PriceUpdater(folder: folder, fetch: { _ in Data("{}".utf8) }, isEnabled: { true })
+        let result = await updater.refresh()
+        var refused = false
+        if case .refused = result { refused = true }
+        let kept = await updater.table()
+        check("P-014 an empty table is refused and the bundled one stays", refused && kept.models == PriceTable.standard.models, "\(result)")
     }
 
     private static func check(_ name: String, _ ok: Bool, _ detail: String = "") {

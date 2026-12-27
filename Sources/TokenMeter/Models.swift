@@ -69,6 +69,10 @@ final class AppModel {
     @ObservationIgnored let widget: WidgetFeed
     /// « Ouvrir Token Meter à la connexion » (S-026).
     let loginItem = LoginItem()
+    /// The prices (P-014): the table kept beside the database, refreshed once a
+    /// day from models.dev (LiteLLM if it fails). nil for test and snapshot
+    /// runs, which use the bundled table and never go on the network.
+    @ObservationIgnored let prices: PriceUpdater?
 
     /// The database was damaged and replaced (P-015): said above every page until closed.
     var repairNotice: RepairNotice?
@@ -88,6 +92,9 @@ final class AppModel {
     init() {
         let engine = Store.makeEngine()
         self.engine = engine
+        prices = Store.isOverridden ? nil : PriceUpdater(folder: Store.pricesFolder, isEnabled: {
+            UserDefaults.standard.object(forKey: PriceUpdater.enabledKey) as? Bool ?? true
+        })
         activity = ActivityModel(engine: engine, today: Store.today)
         usage = UsageModel(engine: engine, activity: activity)
         sidebar = Preferences.Page.load()
@@ -106,6 +113,20 @@ final class AppModel {
         }
         // The engine starts here, not with the window: started at login, there is none (S-026).
         activity.start()
+        if let prices { keepPricesCurrent(prices, engine: engine) }
+    }
+
+    /// The kept table at launch, then a look every hour: the updater goes on
+    /// the network only when its day has passed (and the switch is on).
+    private func keepPricesCurrent(_ prices: PriceUpdater, engine: LogEngine) {
+        Task.detached(priority: .utility) {
+            let kept = await prices.table()
+            if kept.models != engine.priceTable.models || !kept.corrections.isEmpty { await engine.setPrices(kept) }
+            while !Task.isCancelled {
+                if case .updated = await prices.refreshIfDue() { await engine.setPrices(await prices.table()) }
+                try? await Task.sleep(for: .seconds(3600))
+            }
+        }
     }
 
     /// Asks the engine whether the database was replaced since the person last closed the banner.

@@ -1,0 +1,1599 @@
+{
+ "checked": "2026-12-27",
+ "models": {
+  "claude-fable-5": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 1.0,
+    "cacheWrite1h": 20.0,
+    "cacheWrite5m": 12.5,
+    "input": 10.0,
+    "output": 50.0
+   },
+   "provider": "anthropic",
+   "region": true,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-fable-5-1": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.25,
+    "cacheWrite1h": 20.0,
+    "cacheWrite5m": 12.5,
+    "input": 10.0,
+    "output": 50.0
+   },
+   "provider": "anthropic",
+   "region": true,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-fable-5-2": {
+   "date": "2026-12-27",
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.2,
+    "cacheWrite1h": 16.0,
+    "cacheWrite5m": 10.0,
+    "input": 8.0,
+    "output": 40.0
+   },
+   "provider": "anthropic",
+   "region": true,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-haiku-4-5": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.1,
+    "cacheWrite1h": 2.0,
+    "cacheWrite5m": 1.25,
+    "input": 1.0,
+    "output": 5.0
+   },
+   "provider": "anthropic",
+   "region": false,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-haiku-5-5": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 0.05,
+    "cacheWrite1h": 1.0,
+    "cacheWrite5m": 0.625,
+    "input": 0.5,
+    "output": 2.5
+   },
+   "price": {
+    "cacheRead": 0.01,
+    "cacheWrite1h": 0.2,
+    "cacheWrite5m": 0.125,
+    "input": 0.1,
+    "output": 0.5
+   },
+   "provider": "anthropic",
+   "region": true,
+   "threshold": 100000,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-mythos-5": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 1.0,
+    "cacheWrite1h": 20.0,
+    "cacheWrite5m": 12.5,
+    "input": 10.0,
+    "output": 50.0
+   },
+   "provider": "anthropic",
+   "region": true,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-mythos-5-1": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.25,
+    "cacheWrite1h": 20.0,
+    "cacheWrite5m": 12.5,
+    "input": 10.0,
+    "output": 50.0
+   },
+   "provider": "anthropic",
+   "region": true,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-mythos-5-2": {
+   "date": "2026-12-27",
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.2,
+    "cacheWrite1h": 16.0,
+    "cacheWrite5m": 10.0,
+    "input": 8.0,
+    "output": 40.0
+   },
+   "provider": "anthropic",
+   "region": true,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-opus-4": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 1.5,
+    "cacheWrite1h": 30.0,
+    "cacheWrite5m": 18.75,
+    "input": 15.0,
+    "output": 75.0
+   },
+   "provider": "anthropic",
+   "region": false,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-opus-4-1": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 1.5,
+    "cacheWrite1h": 30.0,
+    "cacheWrite5m": 18.75,
+    "input": 15.0,
+    "output": 75.0
+   },
+   "provider": "anthropic",
+   "region": false,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-opus-4-5": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.5,
+    "cacheWrite1h": 10.0,
+    "cacheWrite5m": 6.25,
+    "input": 5.0,
+    "output": 25.0
+   },
+   "provider": "anthropic",
+   "region": false,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-opus-4-6": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.5,
+    "cacheWrite1h": 10.0,
+    "cacheWrite5m": 6.25,
+    "input": 5.0,
+    "output": 25.0
+   },
+   "provider": "anthropic",
+   "region": true,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-opus-4-7": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.5,
+    "cacheWrite1h": 10.0,
+    "cacheWrite5m": 6.25,
+    "input": 5.0,
+    "output": 25.0
+   },
+   "provider": "anthropic",
+   "region": true,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-opus-4-8": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.5,
+    "cacheWrite1h": 10.0,
+    "cacheWrite5m": 6.25,
+    "input": 5.0,
+    "output": 25.0
+   },
+   "provider": "anthropic",
+   "region": true,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-opus-5": {
+   "date": "2026-12-27",
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.5,
+    "cacheWrite1h": 10.0,
+    "cacheWrite5m": 6.25,
+    "input": 5.0,
+    "output": 25.0
+   },
+   "provider": "anthropic",
+   "region": true,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-opus-5-5": {
+   "date": "2026-12-27",
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.2,
+    "cacheWrite1h": 8.0,
+    "cacheWrite5m": 5.0,
+    "input": 4.0,
+    "output": 20.0
+   },
+   "provider": "anthropic",
+   "region": true,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-opus-5-6": {
+   "date": "2026-12-27",
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.2,
+    "cacheWrite1h": 8.0,
+    "cacheWrite5m": 5.0,
+    "input": 4.0,
+    "output": 20.0
+   },
+   "provider": "anthropic",
+   "region": true,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-sonnet-4": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.3,
+    "cacheWrite1h": 6.0,
+    "cacheWrite5m": 3.75,
+    "input": 3.0,
+    "output": 15.0
+   },
+   "provider": "anthropic",
+   "region": false,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-sonnet-4-5": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.3,
+    "cacheWrite1h": 6.0,
+    "cacheWrite5m": 3.75,
+    "input": 3.0,
+    "output": 15.0
+   },
+   "provider": "anthropic",
+   "region": false,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-sonnet-4-6": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.3,
+    "cacheWrite1h": 6.0,
+    "cacheWrite5m": 3.75,
+    "input": 3.0,
+    "output": 15.0
+   },
+   "provider": "anthropic",
+   "region": true,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-sonnet-5": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.2,
+    "cacheWrite1h": 4.0,
+    "cacheWrite5m": 2.5,
+    "input": 2.0,
+    "output": 10.0
+   },
+   "provider": "anthropic",
+   "region": true,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-sonnet-5-5": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.1,
+    "cacheWrite1h": 4.0,
+    "cacheWrite5m": 2.5,
+    "input": 2.0,
+    "output": 10.0
+   },
+   "provider": "anthropic",
+   "region": true,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-sonnet-5-6": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.1,
+    "cacheWrite1h": 4.0,
+    "cacheWrite5m": 2.5,
+    "input": 2.0,
+    "output": 10.0
+   },
+   "provider": "anthropic",
+   "region": true,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "gpt-4.1": {
+   "date": "2026-12-27",
+   "modes": {
+    "fast": [
+     {
+      "factor": 1.75,
+      "long": false
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.5,
+    "input": 2.0,
+    "output": 8.0
+   },
+   "provider": "openai",
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-4.1-mini": {
+   "date": "2026-12-27",
+   "modes": {
+    "fast": [
+     {
+      "factor": 1.75,
+      "long": false
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.1,
+    "input": 0.4,
+    "output": 1.6
+   },
+   "provider": "openai",
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-4o": {
+   "date": "2026-12-27",
+   "modes": {
+    "fast": [
+     {
+      "factor": 1.7,
+      "long": false
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 1.25,
+    "input": 2.5,
+    "output": 10.0
+   },
+   "provider": "openai",
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-4o-mini": {
+   "date": "2026-12-27",
+   "modes": {
+    "fast": [
+     {
+      "factor": 1.6667,
+      "long": false
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.075,
+    "input": 0.15,
+    "output": 0.6
+   },
+   "provider": "openai",
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-5": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.125,
+    "input": 1.25,
+    "output": 10.0
+   },
+   "provider": "openai",
+   "status": "Shut down",
+   "url": "https://developers.openai.com/api/docs/models/gpt-5"
+  },
+  "gpt-5-chat-latest": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.125,
+    "input": 1.25,
+    "output": 10.0
+   },
+   "provider": "openai",
+   "status": "Shut down",
+   "url": "https://developers.openai.com/api/docs/models/gpt-5-chat-latest"
+  },
+  "gpt-5-codex": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.125,
+    "input": 1.25,
+    "output": 10.0
+   },
+   "provider": "openai",
+   "status": "Shut down",
+   "url": "https://developers.openai.com/api/docs/models/gpt-5-codex"
+  },
+  "gpt-5-mini": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.025,
+    "input": 0.25,
+    "output": 2.0
+   },
+   "provider": "openai",
+   "status": "Shut down",
+   "url": "https://developers.openai.com/api/docs/models/gpt-5-mini"
+  },
+  "gpt-5-nano": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.005,
+    "input": 0.05,
+    "output": 0.4
+   },
+   "provider": "openai",
+   "status": "Shut down",
+   "url": "https://developers.openai.com/api/docs/models/gpt-5-nano"
+  },
+  "gpt-5-pro": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": null,
+    "input": 15.0,
+    "output": 120.0
+   },
+   "provider": "openai",
+   "status": "Shut down",
+   "url": "https://developers.openai.com/api/docs/models/gpt-5-pro"
+  },
+  "gpt-5-search-api": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.125,
+    "input": 1.25,
+    "output": 10.0
+   },
+   "provider": "openai",
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-5.1": {
+   "date": "2026-12-27",
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": false
+     }
+    ],
+    "flex": [
+     {
+      "factor": 0.5,
+      "long": false
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.125,
+    "input": 1.25,
+    "output": 10.0
+   },
+   "provider": "openai",
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-5.1-chat-latest": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.125,
+    "input": 1.25,
+    "output": 10.0
+   },
+   "provider": "openai",
+   "status": "Shut down",
+   "url": "https://developers.openai.com/api/docs/models/gpt-5.1-chat-latest"
+  },
+  "gpt-5.1-codex": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.125,
+    "input": 1.25,
+    "output": 10.0
+   },
+   "provider": "openai",
+   "status": "Shut down",
+   "url": "https://developers.openai.com/api/docs/models/gpt-5.1-codex"
+  },
+  "gpt-5.1-codex-max": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.125,
+    "input": 1.25,
+    "output": 10.0
+   },
+   "provider": "openai",
+   "status": "Shut down",
+   "url": "https://developers.openai.com/api/docs/models/gpt-5.1-codex-max"
+  },
+  "gpt-5.1-codex-mini": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.025,
+    "input": 0.25,
+    "output": 2.0
+   },
+   "provider": "openai",
+   "status": "Shut down",
+   "url": "https://developers.openai.com/api/docs/models/gpt-5.1-codex-mini"
+  },
+  "gpt-5.2": {
+   "date": "2026-12-27",
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": false
+     }
+    ],
+    "flex": [
+     {
+      "factor": 0.5,
+      "long": false
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.175,
+    "input": 1.75,
+    "output": 14.0
+   },
+   "provider": "openai",
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-5.2-chat-latest": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.175,
+    "input": 1.75,
+    "output": 14.0
+   },
+   "provider": "openai",
+   "status": "Shut down",
+   "url": "https://developers.openai.com/api/docs/models/gpt-5.2-chat-latest"
+  },
+  "gpt-5.2-codex": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.175,
+    "input": 1.75,
+    "output": 14.0
+   },
+   "provider": "openai",
+   "status": "Shut down",
+   "url": "https://developers.openai.com/api/docs/models/gpt-5.2-codex"
+  },
+  "gpt-5.2-pro": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": null,
+    "input": 21.0,
+    "output": 168.0
+   },
+   "provider": "openai",
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-5.3-chat-latest": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.175,
+    "input": 1.75,
+    "output": 14.0
+   },
+   "provider": "openai",
+   "status": "Shut down",
+   "url": "https://developers.openai.com/api/docs/models/gpt-5.3-chat-latest"
+  },
+  "gpt-5.3-codex": {
+   "date": "2026-12-27",
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": false
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.175,
+    "input": 1.75,
+    "output": 14.0
+   },
+   "provider": "openai",
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-5.4": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 0.5,
+    "cacheWrite1h": null,
+    "cacheWrite5m": null,
+    "input": 5.0,
+    "output": 22.5
+   },
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": false
+     }
+    ],
+    "flex": [
+     {
+      "factor": 0.5,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.25,
+    "cacheWrite1h": null,
+    "cacheWrite5m": null,
+    "input": 2.5,
+    "output": 15.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-5.4-mini": {
+   "date": "2026-12-27",
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": false
+     }
+    ],
+    "flex": [
+     {
+      "factor": 0.5,
+      "long": false
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.075,
+    "input": 0.75,
+    "output": 4.5
+   },
+   "provider": "openai",
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-5.4-nano": {
+   "date": "2026-12-27",
+   "modes": {
+    "flex": [
+     {
+      "factor": 0.5,
+      "long": false
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.02,
+    "input": 0.2,
+    "output": 1.25
+   },
+   "provider": "openai",
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-5.4-pro": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": null,
+    "cacheWrite1h": null,
+    "cacheWrite5m": null,
+    "input": 60.0,
+    "output": 270.0
+   },
+   "modes": {
+    "flex": [
+     {
+      "factor": 0.5,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": null,
+    "cacheWrite1h": null,
+    "cacheWrite5m": null,
+    "input": 30.0,
+    "output": 180.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-5.5": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 1.0,
+    "cacheWrite1h": null,
+    "cacheWrite5m": null,
+    "input": 10.0,
+    "output": 45.0
+   },
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.5,
+      "long": false
+     }
+    ],
+    "flex": [
+     {
+      "factor": 0.5,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.5,
+    "cacheWrite1h": null,
+    "cacheWrite5m": null,
+    "input": 5.0,
+    "output": 30.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-5.5-cyber-preview": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 1.25,
+    "input": 12.5,
+    "output": 75.0
+   },
+   "provider": "openai",
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-5.5-pro": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": null,
+    "cacheWrite1h": null,
+    "cacheWrite5m": null,
+    "input": 60.0,
+    "output": 270.0
+   },
+   "modes": {
+    "flex": [
+     {
+      "factor": 0.5,
+      "long": false
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": null,
+    "cacheWrite1h": null,
+    "cacheWrite5m": null,
+    "input": 30.0,
+    "output": 180.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-5.6": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 1.0,
+    "input": 10.0,
+    "output": 45.0
+   },
+   "price": {
+    "cacheRead": 0.5,
+    "input": 5.0,
+    "output": 30.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/models/gpt-5.6"
+  },
+  "gpt-5.6-cyber": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 1.25,
+    "cacheWrite1h": 31.25,
+    "cacheWrite5m": 15.625,
+    "input": 12.5,
+    "output": 75.0
+   },
+   "provider": "openai",
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-5.6-luna": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 0.04,
+    "cacheWrite1h": 1.0,
+    "cacheWrite5m": 0.5,
+    "input": 0.4,
+    "output": 1.8
+   },
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ],
+    "flex": [
+     {
+      "factor": 0.5,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.02,
+    "cacheWrite1h": 0.5,
+    "cacheWrite5m": 0.25,
+    "input": 0.2,
+    "output": 1.2
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-5.6-sol": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 1.0,
+    "cacheWrite1h": 25.0,
+    "cacheWrite5m": 12.5,
+    "input": 10.0,
+    "output": 45.0
+   },
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ],
+    "flex": [
+     {
+      "factor": 0.5,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.5,
+    "cacheWrite1h": 12.5,
+    "cacheWrite5m": 6.25,
+    "input": 5.0,
+    "output": 30.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-5.6-terra": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 0.4,
+    "cacheWrite1h": 10.0,
+    "cacheWrite5m": 5.0,
+    "input": 4.0,
+    "output": 18.0
+   },
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ],
+    "flex": [
+     {
+      "factor": 0.5,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.2,
+    "cacheWrite1h": 5.0,
+    "cacheWrite5m": 2.5,
+    "input": 2.0,
+    "output": 12.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6-astra": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 2.0,
+    "cacheWrite1h": 50.0,
+    "cacheWrite5m": 25.0,
+    "input": 20.0,
+    "output": 75.0
+   },
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ],
+    "flex": [
+     {
+      "factor": 0.5,
+      "long": true
+     }
+    ],
+    "ultrafast": [
+     {
+      "factor": 6.0,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 1.0,
+    "cacheWrite1h": 25.0,
+    "cacheWrite5m": 12.5,
+    "input": 10.0,
+    "output": 50.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6-astra-healthcare": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 2.0,
+    "input": 20.0,
+    "output": 75.0
+   },
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 1.0,
+    "input": 10.0,
+    "output": 50.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6-astra-law": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 2.0,
+    "input": 20.0,
+    "output": 75.0
+   },
+   "price": {
+    "cacheRead": 1.0,
+    "input": 10.0,
+    "output": 50.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6-cyber": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 4.0,
+    "cacheWrite1h": 100.0,
+    "cacheWrite5m": 50.0,
+    "input": 40.0,
+    "output": 150.0
+   },
+   "price": {
+    "cacheRead": 2.0,
+    "cacheWrite1h": 50.0,
+    "cacheWrite5m": 25.0,
+    "input": 20.0,
+    "output": 100.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6-luna": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 0.02,
+    "cacheWrite1h": 0.5,
+    "cacheWrite5m": 0.25,
+    "input": 0.2,
+    "output": 0.75
+   },
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ],
+    "flex": [
+     {
+      "factor": 0.5,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.01,
+    "cacheWrite1h": 0.25,
+    "cacheWrite5m": 0.125,
+    "input": 0.1,
+    "output": 0.5
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6-luna-healthcare": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 0.02,
+    "cacheWrite1h": 0.5,
+    "cacheWrite5m": 0.25,
+    "input": 0.2,
+    "output": 0.75
+   },
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.01,
+    "cacheWrite1h": 0.25,
+    "cacheWrite5m": 0.125,
+    "input": 0.1,
+    "output": 0.5
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6-rosalind": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 2.0,
+    "cacheWrite1h": 50.0,
+    "cacheWrite5m": 25.0,
+    "input": 20.0,
+    "output": 75.0
+   },
+   "price": {
+    "cacheRead": 1.0,
+    "cacheWrite1h": 25.0,
+    "cacheWrite5m": 12.5,
+    "input": 10.0,
+    "output": 50.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6-sol": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 0.4,
+    "cacheWrite1h": 10.0,
+    "cacheWrite5m": 5.0,
+    "input": 4.0,
+    "output": 15.0
+   },
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ],
+    "flex": [
+     {
+      "factor": 0.5,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.2,
+    "cacheWrite1h": 5.0,
+    "cacheWrite5m": 2.5,
+    "input": 2.0,
+    "output": 10.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6.1-sol": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 0.2,
+    "cacheWrite1h": 10.0,
+    "cacheWrite5m": 5.0,
+    "input": 4.0,
+    "output": 15.0
+   },
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ],
+    "flex": [
+     {
+      "factor": 0.5,
+      "long": true
+     }
+    ],
+    "ultrafast": [
+     {
+      "factor": 6.0,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.1,
+    "cacheWrite1h": 5.0,
+    "cacheWrite5m": 2.5,
+    "input": 2.0,
+    "output": 10.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6.1-sol-healthcare": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 0.2,
+    "input": 4.0,
+    "output": 15.0
+   },
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.1,
+    "input": 2.0,
+    "output": 10.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6.1-terra": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 0.1,
+    "cacheWrite1h": 5.0,
+    "cacheWrite5m": 2.5,
+    "input": 2.0,
+    "output": 7.5
+   },
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ],
+    "flex": [
+     {
+      "factor": 0.5,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.05,
+    "cacheWrite1h": 2.5,
+    "cacheWrite5m": 1.25,
+    "input": 1.0,
+    "output": 5.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6.1-terra-healthcare": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 0.1,
+    "cacheWrite1h": 5.0,
+    "cacheWrite5m": 2.5,
+    "input": 2.0,
+    "output": 7.5
+   },
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.05,
+    "cacheWrite1h": 2.5,
+    "cacheWrite5m": 1.25,
+    "input": 1.0,
+    "output": 5.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6.2-astra": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 0.8,
+    "cacheWrite1h": 40.0,
+    "cacheWrite5m": 20.0,
+    "input": 16.0,
+    "output": 60.0
+   },
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ],
+    "ultrafast": [
+     {
+      "factor": 3.0,
+      "long": true
+     },
+     {
+      "factor": 6.0,
+      "long": true,
+      "since": "2027-03-01T08:00:00Z"
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.4,
+    "cacheWrite1h": 20.0,
+    "cacheWrite5m": 10.0,
+    "input": 8.0,
+    "output": 40.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6.2-astra-healthcare": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 0.8,
+    "cacheWrite1h": 40.0,
+    "cacheWrite5m": 20.0,
+    "input": 16.0,
+    "output": 60.0
+   },
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.4,
+    "cacheWrite1h": 20.0,
+    "cacheWrite5m": 10.0,
+    "input": 8.0,
+    "output": 40.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6.2-astra-law": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 0.8,
+    "cacheWrite1h": 40.0,
+    "cacheWrite5m": 20.0,
+    "input": 16.0,
+    "output": 60.0
+   },
+   "price": {
+    "cacheRead": 0.4,
+    "cacheWrite1h": 20.0,
+    "cacheWrite5m": 10.0,
+    "input": 8.0,
+    "output": 40.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6.2-cyber": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 4.0,
+    "cacheWrite1h": 200.0,
+    "cacheWrite5m": 100.0,
+    "input": 80.0,
+    "output": 300.0
+   },
+   "price": {
+    "cacheRead": 2.0,
+    "cacheWrite1h": 100.0,
+    "cacheWrite5m": 50.0,
+    "input": 40.0,
+    "output": 200.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6.2-sol": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 0.2,
+    "cacheWrite1h": 10.0,
+    "cacheWrite5m": 5.0,
+    "input": 4.0,
+    "output": 15.0
+   },
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ],
+    "ultrafast": [
+     {
+      "factor": 3.0,
+      "long": true
+     },
+     {
+      "factor": 6.0,
+      "long": true,
+      "since": "2027-03-01T08:00:00Z"
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.1,
+    "cacheWrite1h": 5.0,
+    "cacheWrite5m": 2.5,
+    "input": 2.0,
+    "output": 10.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6.2-sol-healthcare": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 0.2,
+    "cacheWrite1h": 10.0,
+    "cacheWrite5m": 5.0,
+    "input": 4.0,
+    "output": 15.0
+   },
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.1,
+    "cacheWrite1h": 5.0,
+    "cacheWrite5m": 2.5,
+    "input": 2.0,
+    "output": 10.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6.3-astra": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 0.8,
+    "cacheWrite1h": 40.0,
+    "cacheWrite5m": 20.0,
+    "input": 16.0,
+    "output": 60.0
+   },
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.4,
+    "cacheWrite1h": 20.0,
+    "cacheWrite5m": 10.0,
+    "input": 8.0,
+    "output": 40.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6.3-astra-healthcare": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 0.8,
+    "cacheWrite1h": 40.0,
+    "cacheWrite5m": 20.0,
+    "input": 16.0,
+    "output": 60.0
+   },
+   "modes": {
+    "fast": [
+     {
+      "factor": 2.0,
+      "long": true
+     }
+    ]
+   },
+   "price": {
+    "cacheRead": 0.4,
+    "cacheWrite1h": 20.0,
+    "cacheWrite5m": 10.0,
+    "input": 8.0,
+    "output": 40.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-6.3-astra-law": {
+   "date": "2026-12-27",
+   "long": {
+    "cacheRead": 0.8,
+    "cacheWrite1h": 40.0,
+    "cacheWrite5m": 20.0,
+    "input": 16.0,
+    "output": 60.0
+   },
+   "price": {
+    "cacheRead": 0.4,
+    "cacheWrite1h": 20.0,
+    "cacheWrite5m": 10.0,
+    "input": 8.0,
+    "output": 40.0
+   },
+   "provider": "openai",
+   "threshold": 272000,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-rosalind-discovery": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.5,
+    "input": 5.0,
+    "output": 25.0
+   },
+   "provider": "openai",
+   "url": "https://developers.openai.com/api/docs/pricing"
+  },
+  "gpt-rosalind-research": {
+   "date": "2026-12-27",
+   "price": {
+    "cacheRead": 0.5,
+    "input": 5.0,
+    "output": 25.0
+   },
+   "provider": "openai",
+   "url": "https://developers.openai.com/api/docs/pricing"
+  }
+ },
+ "notConfirmed": [
+  "gpt-5-chat",
+  "gpt-5.5-cyber",
+  "gpt-daybreak-blue-latest",
+  "gpt-daybreak-red-latest"
+ ],
+ "regionOpenAI": {
+  "date": "2026-12-27",
+  "factor": 1.1,
+  "releasedOnOrAfter": "2026-03-05",
+  "url": "https://developers.openai.com/api/docs/pricing"
+ },
+ "sources": [
+  "https://platform.claude.com/docs/en/about-claude/pricing",
+  "https://developers.openai.com/api/docs/pricing"
+ ],
+ "webSearch": {
+  "anthropic": {
+   "date": "2026-12-27",
+   "price": 0.01,
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "openai": {
+   "date": "2026-12-27",
+   "price": 0.01,
+   "url": "https://developers.openai.com/api/docs/pricing"
+  }
+ }
+}

@@ -20,19 +20,23 @@ FIX = os.path.join(os.path.dirname(HERE), "Fixtures", "claude")
 
 # $ par million de tokens : entrée, écriture 5 min, écriture 1 h, lecture cache, sortie
 PRICES = {
+    "claude-opus-5-6": (4, 5, 8, 0.20, 20),
     "claude-opus-5-5": (4, 5, 8, 0.20, 20),
     "claude-opus-5": (5, 6.25, 10, 0.50, 25),
     "claude-opus-4-8": (5, 6.25, 10, 0.50, 25),
     "claude-fable-5-2": (8, 10, 16, 0.20, 40),
     "claude-fable-5-1": (10, 12.5, 20, 0.25, 50),
     "claude-fable-5": (10, 12.5, 20, 1, 50),
+    "claude-sonnet-5-6": (2, 2.5, 4, 0.10, 10),
     "claude-sonnet-5-5": (2, 2.5, 4, 0.10, 10),
     "claude-sonnet-5": (2, 2.5, 4, 0.20, 10),
     "claude-haiku-5-5": (0.10, 0.125, 0.20, 0.01, 0.50),
     "claude-haiku-4-5-20251001": (1, 1.25, 2, 0.10, 5),
 }
 HAIKU_HIGH = (0.50, 0.625, 1, 0.05, 2.50)
-FAST_MODELS = ("claude-opus-5-5", "claude-opus-5", "claude-fable-5-2")
+# Prix du mode rapide publiés par Anthropic (page des prix, relevée le 2026-12-27) : deux fois le prix
+# standard. Sur un autre modèle Claude, la vitesse ne change rien.
+FAST_MODELS = ("claude-opus-5-6", "claude-opus-5-5", "claude-opus-5", "claude-fable-5-2")
 LONG_PROMPT = 100000
 SEARCH = 0.01
 

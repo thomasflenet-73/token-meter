@@ -23,6 +23,14 @@ func importARealCopyOfCompteur() async throws {
     let second = try await engine.importCompteur(from: copy)
     let after = try await engine.rawTotals().responses
     print("REAL logs read: \(read) responses; Compteur: \(result.read) read, \(result.added) added, \(result.server) of the server; again: \(second.added) added; total \(after)")
+    // P-014: the totals with the prices of the bundled table, each day at its own price.
+    let days = try await engine.dailyUsage()
+    let cost = days.values.reduce(0) { $0 + $1.cost }
+    let unknown = days.values.reduce(0) { $0 + $1.unknownPriceResponses }
+    print("REAL days: \(days.count), cost \(String(format: "%.6f", cost)) $, unknown-price responses \(unknown)")
+    for (day, usage) in days.sorted(by: { $0.key < $1.key }) {
+        print("REAL day \(day) \(usage.responses) \(usage.tokens) \(String(format: "%.6f", usage.cost)) \(usage.unknownPriceResponses)")
+    }
     #expect(second.added == 0)
     #expect(after == read + result.added)
     #expect(try Data(contentsOf: copy) == before)
