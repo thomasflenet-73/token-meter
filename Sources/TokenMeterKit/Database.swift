@@ -50,6 +50,12 @@ struct JournalWrite: Sendable {
     /// that holds several (an agent's database): only the sessions its
     /// responses name get a row.
     var isOneSession = true
+    /// What the file says about its session as a whole, when it knows
+    /// (format 4): `.incomplete` for a Codex session with no token reading,
+    /// which then shows as incomplete, never at zero. nil: as its responses say.
+    var sessionPrecision: Precision? = nil
+    /// The reader can tell (Codex): `sessionPrecision` is written, nil included.
+    var knowsSessionPrecision = false
 }
 
 /// Totals of one group of responses: same 15-minute slot, provider, model,
@@ -85,6 +91,10 @@ struct AgentRow: Sendable, Equatable {
     var responses: Int
     var unrecognized: Int
     var lastUnrecognized: Double?
+    /// Sessions marked incomplete (format 4).
+    var incompleteSessions: Int = 0
+    /// Sessions the agent has, with or without responses.
+    var sessions: Int = 0
 }
 
 struct DatabaseError: Error, CustomStringConvertible {
@@ -124,8 +134,11 @@ struct DatabaseError: Error, CustomStringConvertible {
 ///   also gave it never takes it away.
 /// - `machines` (format 3): the name of every machine other than this Mac
 ///   (`serveur`, « Serveur », for the server Compteur copied). Ticket 21 adds the rest.
+/// - `sessions.precision` (format 4): what a reader says of a session as a
+///   whole, NULL when its responses say it. `incomplete`: a Codex session
+///   with no token reading (ticket 06), shown as incomplete, never at zero.
 actor Database {
-    static let schemaVersion: Int32 = 3
+    static let schemaVersion: Int32 = 4
     /// A slot is 15 minutes: every real time zone offset is a multiple of it,
     /// so a slot never straddles midnight.
     static let slotSeconds = 900.0
@@ -346,6 +359,9 @@ actor Database {
             name TEXT NOT NULL);
         ALTER TABLE responses ADD COLUMN import_id INTEGER;
         """),
+        (4, """
+        ALTER TABLE sessions ADD COLUMN precision TEXT;
+        """),
     ]
 
     /// Brings the database to `target`, one format at a time, each in its own
@@ -461,7 +477,9 @@ actor Database {
         SELECT ids.id, COALESCE(a.enabled, 1),
                (SELECT COUNT(*) FROM responses r WHERE r.agent = ids.id),
                (SELECT COUNT(*) FROM unrecognized u WHERE u.agent = ids.id),
-               (SELECT MAX(ts) FROM unrecognized u WHERE u.agent = ids.id)
+               (SELECT MAX(ts) FROM unrecognized u WHERE u.agent = ids.id),
+               (SELECT COUNT(*) FROM sessions s WHERE s.agent = ids.id AND s.precision = 'incomplete'),
+               (SELECT COUNT(*) FROM sessions s WHERE s.agent = ids.id)
         FROM ids LEFT JOIN agents a ON a.id = ids.id ORDER BY ids.id
         """)
         defer { sqlite3_reset(s) }
@@ -469,7 +487,8 @@ actor Database {
         while sqlite3_step(s) == SQLITE_ROW {
             rows.append(AgentRow(id: AgentID(text(s, 0)!), enabled: sqlite3_column_int(s, 1) != 0,
                                  responses: Int(sqlite3_column_int64(s, 2)), unrecognized: Int(sqlite3_column_int64(s, 3)),
-                                 lastUnrecognized: sqlite3_column_type(s, 4) == SQLITE_NULL ? nil : sqlite3_column_double(s, 4)))
+                                 lastUnrecognized: sqlite3_column_type(s, 4) == SQLITE_NULL ? nil : sqlite3_column_double(s, 4),
+                                 incompleteSessions: Int(sqlite3_column_int64(s, 5)), sessions: Int(sqlite3_column_int64(s, 6))))
         }
         return rows
     }
@@ -576,6 +595,11 @@ actor Database {
                 bind(p, 1, cwd); bind(p, 2, w.agent.rawValue); bind(p, 3, w.session)
                 try stepDone(p)
             }
+        }
+        if w.knowsSessionPrecision && w.isOneSession {
+            let p = try statement("UPDATE sessions SET precision=? WHERE agent=? AND id=?")
+            bind(p, 1, w.sessionPrecision?.rawValue); bind(p, 2, w.agent.rawValue); bind(p, 3, w.session)
+            try stepDone(p)
         }
         var others: [String: (machine: String, cwd: String?)] = [:]
         var order: [String] = []

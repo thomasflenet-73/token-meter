@@ -2309,6 +2309,16 @@
         }
       }
     },
+    "Unknown model" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèle inconnu"
+          }
+        }
+      }
+    },
     "Unknown price" : {
       "localizations" : {
         "fr" : {

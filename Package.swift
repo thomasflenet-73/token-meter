@@ -6,7 +6,11 @@ let package = Package(
     platforms: [.macOS(.v26)],
     targets: [
         // Rules and data logic with no SwiftUI, so tests run without the app.
-        .target(name: "TokenMeterKit"),
+        .target(name: "TokenMeterKit", dependencies: ["CZstd"]),
+        // The official Zstandard decoder (decoding only), for Codex's compressed
+        // journals. Sources/CZstd/README.md says where it comes from.
+        .target(name: "CZstd", exclude: ["README.md", "LICENSE"],
+                cSettings: [.unsafeFlags(["-w"])]),
         // Drawing shared by the app and the widget: the map's palette and the widget's views.
         .target(name: "TokenMeterUI", dependencies: ["TokenMeterKit"]),
         .executableTarget(

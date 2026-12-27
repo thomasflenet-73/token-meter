@@ -130,6 +130,18 @@ struct GrowingLog: Sendable {
     /// for the next read. Never holds more than a block and one line in memory.
     func read(_ file: SourceFile, state: JournalState?, info: AgentInfo,
               parse: (_ line: Data, _ offset: Int) -> LineOutcome) throws -> JournalWrite {
+        try read(file, state: state, info: info, fresh: NoMemory(), parse: { line, offset, _ in parse(line, offset) })
+    }
+
+    /// Reads what is new in one journal, for a reader that remembers things
+    /// from one line to the next (Codex: cumulative counters, the model
+    /// announced higher up). The memory is kept in the journal's `cursor`
+    /// (JSON) and handed back at the next read. A journal read from its start
+    /// (first read, rewritten file, or a cursor this version cannot read)
+    /// starts from `fresh`. `finish` sees the memory after the last line.
+    func read<Memory: Codable>(_ file: SourceFile, state: JournalState?, info: AgentInfo, fresh: Memory,
+                               parse: (_ line: Data, _ offset: Int, _ memory: inout Memory) -> LineOutcome,
+                               finish: (_ memory: Memory, _ write: inout JournalWrite) -> Void = { _, _ in }) throws -> JournalWrite {
         let fd = open(file.path, O_RDONLY | O_CLOEXEC)
         guard fd >= 0 else { throw ReadError(path: file.path) }
         defer { close(fd) }
@@ -137,21 +149,35 @@ struct GrowingLog: Sendable {
         guard fstat(fd, &st) == 0 else { throw ReadError(path: file.path) }
         let mtime = Self.seconds(st.st_mtimespec)
         let size = Int(st.st_size)
+        let remembers = Memory.self != NoMemory.self
 
-        // Where to start: the saved position, unless the file was rewritten.
+        // Where to start: the saved position, unless the file was rewritten
+        // or its memory cannot be read back.
         var start = 0
         var replace = false
+        var memory = fresh
         if let state {
             let intact = size >= state.size
                 && Self.fingerprints(fd, position: state.position).map { $0.head == state.headHash && $0.tail == state.tailHash } == true
-            if intact { start = state.position } else { replace = true }
+            if intact, remembers, state.position > 0 {
+                if let saved = state.cursor.flatMap({ try? JSONDecoder().decode(Memory.self, from: Data($0.utf8)) }) {
+                    memory = saved
+                    start = state.position
+                } else {
+                    replace = true
+                }
+            } else if intact {
+                start = state.position
+            } else {
+                replace = true
+            }
         }
 
         var responses: [ReadResponse] = []
         var unrecognized: [UnrecognizedLine] = []
         var firstCwd: String?
         let position = scan(fd: fd, from: start) { line, offset in
-            switch parse(line, offset) {
+            switch parse(line, offset, &memory) {
             case .response(let r):
                 if firstCwd == nil { firstCwd = r.cwd }
                 responses.append(ReadResponse(response: r, offset: offset))
@@ -164,14 +190,75 @@ struct GrowingLog: Sendable {
         // `position` never goes past what was read; size is what we saw.
         let seen = max(position.end, position.position)
         let prints = Self.fingerprints(fd, position: position.position) ?? (Data(), Data())
-        return JournalWrite(
+        var write = JournalWrite(
             agent: info.id, readerVersion: info.readerVersion,
             path: file.path, session: file.session, folder: file.folder, isSubagent: file.isSubagent,
             replace: replace, setsProject: !file.isSubagent && start == 0, firstCwd: firstCwd,
             size: seen, position: position.position, mtime: mtime,
-            headHash: prints.head, tailHash: prints.tail, cursor: nil,
+            headHash: prints.head, tailHash: prints.tail,
+            cursor: remembers ? (try? JSONEncoder().encode(memory)).map { String(decoding: $0, as: UTF8.self) } : nil,
             responses: responses, unrecognized: unrecognized)
+        finish(memory, &write)
+        return write
     }
+
+    /// Reads a Zstandard-compressed journal (`.jsonl.zst`) whole, decompressed
+    /// in pieces (`Zstd`). Such a file is finished: it is read again whole
+    /// only when it changes (`replace`), and its last line counts even with
+    /// no newline. Offsets are positions in the decompressed text; `size` and
+    /// `position` are the compressed size, the fingerprints those of the
+    /// compressed bytes.
+    func readCompressed<Memory: Codable>(_ file: SourceFile, state: JournalState?, info: AgentInfo, fresh: Memory,
+                                         parse: (_ line: Data, _ offset: Int, _ memory: inout Memory) -> LineOutcome,
+                                         finish: (_ memory: Memory, _ write: inout JournalWrite) -> Void = { _, _ in }) throws -> JournalWrite {
+        let fd = open(file.path, O_RDONLY | O_CLOEXEC)
+        guard fd >= 0 else { throw ReadError(path: file.path) }
+        defer { close(fd) }
+        var st = Darwin.stat()
+        guard fstat(fd, &st) == 0 else { throw ReadError(path: file.path) }
+        let mtime = Self.seconds(st.st_mtimespec)
+        let size = Int(st.st_size)
+        let prints = Self.fingerprints(fd, position: size) ?? (Data(), Data())
+        if let state, state.size == size, state.position == size, state.headHash == prints.head, state.tailHash == prints.tail {
+            // Unchanged (only its date moved): nothing new.
+            return JournalWrite(
+                agent: info.id, readerVersion: info.readerVersion, path: file.path, session: file.session,
+                folder: file.folder, isSubagent: file.isSubagent, replace: false, setsProject: false, firstCwd: nil,
+                size: size, position: size, mtime: mtime, headHash: prints.head, tailHash: prints.tail,
+                cursor: state.cursor, responses: [])
+        }
+        var memory = fresh
+        var responses: [ReadResponse] = []
+        var unrecognized: [UnrecognizedLine] = []
+        var firstCwd: String?
+        do {
+            try Zstd.lines(of: fd, path: file.path, compressedRead: { bytesRead.add($0) }) { line, offset in
+                switch parse(line, offset, &memory) {
+                case .response(let r):
+                    if firstCwd == nil { firstCwd = r.cwd }
+                    responses.append(ReadResponse(response: r, offset: offset))
+                case .unrecognized(let reason, let at):
+                    unrecognized.append(UnrecognizedLine(offset: offset, at: at, reason: reason))
+                case .skipped:
+                    break
+                }
+            }
+        } catch is Zstd.DecodeError {
+            throw ReadError(path: file.path)
+        }
+        var write = JournalWrite(
+            agent: info.id, readerVersion: info.readerVersion,
+            path: file.path, session: file.session, folder: file.folder, isSubagent: file.isSubagent,
+            replace: state != nil, setsProject: !file.isSubagent, firstCwd: firstCwd,
+            size: size, position: size, mtime: mtime, headHash: prints.head, tailHash: prints.tail,
+            cursor: (try? JSONEncoder().encode(memory)).map { String(decoding: $0, as: UTF8.self) },
+            responses: responses, unrecognized: unrecognized)
+        finish(memory, &write)
+        return write
+    }
+
+    /// The memory of a reader that needs none (Claude Code): its cursor stays empty.
+    struct NoMemory: Codable {}
 
     /// Reads lines from `from` to the end of the file in blocks. A last line
     /// with no newline is left alone: the position stops before it.

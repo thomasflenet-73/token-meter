@@ -430,6 +430,10 @@ public struct UsageReport: Sendable {
 // MARK: Model names
 
 public enum ModelName {
+    /// The id kept for a response whose journal names no model (Codex's
+    /// oldest journals): shown as « Modèle inconnu », and it has no price.
+    public static let unknown = "unknown"
+
     /// The id without a trailing `-YYYYMMDD`: "claude-haiku-4-5-20251001" -> "claude-haiku-4-5".
     public static func key(_ id: String) -> String {
         let parts = id.split(separator: "-", omittingEmptySubsequences: false)
@@ -439,7 +443,8 @@ public enum ModelName {
 
     /// "claude-opus-5-5" -> "Opus 5.5", "claude-haiku-4-5" -> "Haiku 4.5",
     /// "claude-nova-1" -> "Nova 1". Any other shape stays as it is.
-    public static func display(_ key: String) -> String {
+    public static func display(_ key: String, lang: Lang = .current) -> String {
+        if key == unknown { return lang.text("Unknown model", comment: "A response whose log names no model") }
         guard key.hasPrefix("claude-") else { return key }
         let parts = key.dropFirst("claude-".count).split(separator: "-").map(String.init)
         guard let family = parts.first, !family.isEmpty, family.allSatisfy(\.isLetter),

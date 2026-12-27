@@ -1,0 +1,161 @@
+{
+ "days": {
+  "2025-09-10": {
+   "cost": 0.0,
+   "responses": 2,
+   "tokens": 15970,
+   "unknownPriceResponses": 2
+  },
+  "2026-10-14": {
+   "cost": 0.00654,
+   "responses": 3,
+   "tokens": 49500,
+   "unknownPriceResponses": 0
+  },
+  "2026-11-02": {
+   "cost": 0.01008,
+   "responses": 5,
+   "tokens": 78400,
+   "unknownPriceResponses": 0
+  },
+  "2026-11-03": {
+   "cost": 0.01246,
+   "responses": 3,
+   "tokens": 78400,
+   "unknownPriceResponses": 0
+  },
+  "2026-11-10": {
+   "cost": 0.02229,
+   "responses": 6,
+   "tokens": 216750,
+   "unknownPriceResponses": 0
+  },
+  "2026-11-12": {
+   "cost": 0.01074,
+   "responses": 3,
+   "tokens": 188700,
+   "unknownPriceResponses": 0
+  },
+  "2026-11-14": {
+   "cost": 0.00228,
+   "responses": 1,
+   "tokens": 18700,
+   "unknownPriceResponses": 0
+  },
+  "2026-11-18": {
+   "cost": 0.0068,
+   "responses": 6,
+   "tokens": 77250,
+   "unknownPriceResponses": 2
+  },
+  "2026-11-19": {
+   "cost": 0.04102,
+   "responses": 4,
+   "tokens": 237100,
+   "unknownPriceResponses": 0
+  },
+  "2026-11-20": {
+   "cost": 0.00202,
+   "responses": 2,
+   "tokens": 17650,
+   "unknownPriceResponses": 0
+  },
+  "2026-11-21": {
+   "cost": 0.0382,
+   "responses": 1,
+   "tokens": 304000,
+   "unknownPriceResponses": 0
+  },
+  "2026-11-22": {
+   "cost": 0.008575,
+   "responses": 3,
+   "tokens": 42800,
+   "unknownPriceResponses": 1
+  },
+  "2026-11-25": {
+   "cost": 0.0007,
+   "responses": 1,
+   "tokens": 5200,
+   "unknownPriceResponses": 0
+  },
+  "2026-11-26": {
+   "cost": 0.00078,
+   "responses": 1,
+   "tokens": 6250,
+   "unknownPriceResponses": 0
+  }
+ },
+ "incompleteSessions": [
+  "c0de0009-0000-4000-8000-000000000009"
+ ],
+ "knownCost": 0.162485,
+ "models": {
+  "codex-auto-review": {
+   "cost": 0.0,
+   "responses": 1,
+   "tokens": 6200,
+   "unknownPriceResponses": 1
+  },
+  "gpt-5.1-codex-mini": {
+   "cost": 0.008575,
+   "responses": 2,
+   "tokens": 36600,
+   "unknownPriceResponses": 0
+  },
+  "gpt-5.6-luna": {
+   "cost": 0.15391,
+   "responses": 36,
+   "tokens": 1277900,
+   "unknownPriceResponses": 2
+  },
+  "unknown": {
+   "cost": 0.0,
+   "responses": 2,
+   "tokens": 15970,
+   "unknownPriceResponses": 2
+  }
+ },
+ "projects": {
+  "/Users/demo/Documents/Claude_Code/Agenda": {
+   "responses": 9,
+   "tokens": 139900
+  },
+  "/Users/demo/Documents/Claude_Code/Newsletter": {
+   "responses": 13,
+   "tokens": 509150
+  },
+  "/Users/demo/Projets/api": {
+   "responses": 19,
+   "tokens": 687620
+  }
+ },
+ "responses": 41,
+ "sessionProjects": {
+  "c0de0001-0000-4000-8000-000000000001": "/Users/demo/Documents/Claude_Code/Agenda",
+  "c0de0002-0000-4000-8000-000000000002": "/Users/demo/Documents/Claude_Code/Newsletter",
+  "c0de0003-0000-4000-8000-000000000003": "/Users/demo/Projets/api",
+  "c0de0004-0000-4000-8000-000000000004": "/Users/demo/Projets/api",
+  "c0de0005-0000-4000-8000-000000000005": "/Users/demo/Projets/api",
+  "c0de0006-0000-4000-8000-000000000006": "/Users/demo/Documents/Claude_Code/Newsletter",
+  "c0de0007-0000-4000-8000-000000000007": "/Users/demo/Documents/Claude_Code/Agenda",
+  "c0de0008-0000-4000-8000-000000000008": "/Users/demo/Projets/api",
+  "c0de0009-0000-4000-8000-000000000009": "/Users/demo/Documents/Claude_Code/Agenda",
+  "c0de000a-0000-4000-8000-00000000000a": "/Users/demo/Documents/Claude_Code/Newsletter",
+  "c0de000b-0000-4000-8000-00000000000b": "/Users/demo/Projets/api",
+  "c0de000c-0000-4000-8000-00000000000c": "/Users/demo/Projets/api",
+  "c0de000d-0000-4000-8000-00000000000d": "/Users/demo/Documents/Claude_Code/Newsletter",
+  "c0de000e-0000-4000-8000-00000000000e": "/Users/demo/Documents/Claude_Code/Agenda",
+  "c0de000f-0000-4000-8000-00000000000f": "/Users/demo/Projets/api"
+ },
+ "sessions": 15,
+ "tokens": {
+  "cacheRead": 874000,
+  "cacheWrite": 38000,
+  "input": 390200,
+  "output": 34470,
+  "reasoning": 8800,
+  "total": 1336670
+ },
+ "unknownPriceResponses": 5,
+ "unrecognizedLines": 3
+}

@@ -1,0 +1,346 @@
+{
+  "daily": [
+    {
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 6500,
+      "costUSD": 0.019387500000000002,
+      "date": "2025-09-10",
+      "inputTokens": 8700,
+      "models": {
+        "gpt-5": {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 6500,
+          "inputTokens": 8700,
+          "isFallback": true,
+          "outputTokens": 770,
+          "reasoningOutputTokens": 190,
+          "totalTokens": 15970
+        }
+      },
+      "outputTokens": 770,
+      "reasoningOutputTokens": 190,
+      "totalTokens": 15970
+    },
+    {
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 27000,
+      "costUSD": 0.006539999999999999,
+      "date": "2026-10-14",
+      "inputTokens": 21000,
+      "models": {
+        "gpt-5.6-luna": {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 27000,
+          "inputTokens": 21000,
+          "isFallback": false,
+          "outputTokens": 1500,
+          "reasoningOutputTokens": 450,
+          "totalTokens": 49500
+        }
+      },
+      "outputTokens": 1500,
+      "reasoningOutputTokens": 450,
+      "totalTokens": 49500
+    },
+    {
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 50000,
+      "costUSD": 0.010079999999999999,
+      "date": "2026-11-02",
+      "inputTokens": 25000,
+      "models": {
+        "gpt-5.6-luna": {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 50000,
+          "inputTokens": 25000,
+          "isFallback": false,
+          "outputTokens": 3400,
+          "reasoningOutputTokens": 1100,
+          "totalTokens": 78400
+        }
+      },
+      "outputTokens": 3400,
+      "reasoningOutputTokens": 1100,
+      "totalTokens": 78400
+    },
+    {
+      "cacheCreationTokens": 28000,
+      "cacheReadTokens": 39000,
+      "costUSD": 0.012459999999999999,
+      "date": "2026-11-03",
+      "inputTokens": 9000,
+      "models": {
+        "gpt-5.6-luna": {
+          "cacheCreationTokens": 28000,
+          "cacheReadTokens": 39000,
+          "inputTokens": 9000,
+          "isFallback": false,
+          "outputTokens": 2400,
+          "reasoningOutputTokens": 1100,
+          "totalTokens": 78400
+        }
+      },
+      "outputTokens": 2400,
+      "reasoningOutputTokens": 1100,
+      "totalTokens": 78400
+    },
+    {
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 154500,
+      "costUSD": 0.022289999999999997,
+      "date": "2026-11-10",
+      "inputTokens": 55500,
+      "models": {
+        "gpt-5.6-luna": {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 154500,
+          "inputTokens": 55500,
+          "isFallback": false,
+          "outputTokens": 6750,
+          "reasoningOutputTokens": 2600,
+          "totalTokens": 216750
+        }
+      },
+      "outputTokens": 6750,
+      "reasoningOutputTokens": 2600,
+      "totalTokens": 216750
+    },
+    {
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 165000,
+      "costUSD": 0.01074,
+      "date": "2026-11-12",
+      "inputTokens": 21000,
+      "models": {
+        "gpt-5.6-luna": {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 165000,
+          "inputTokens": 21000,
+          "isFallback": false,
+          "outputTokens": 2700,
+          "reasoningOutputTokens": 900,
+          "totalTokens": 188700
+        }
+      },
+      "outputTokens": 2700,
+      "reasoningOutputTokens": 900,
+      "totalTokens": 188700
+    },
+    {
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 12000,
+      "costUSD": 0.00228,
+      "date": "2026-11-14",
+      "inputTokens": 6000,
+      "models": {
+        "gpt-5.6-luna": {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 12000,
+          "inputTokens": 6000,
+          "isFallback": false,
+          "outputTokens": 700,
+          "reasoningOutputTokens": 250,
+          "totalTokens": 18700
+        }
+      },
+      "outputTokens": 700,
+      "reasoningOutputTokens": 250,
+      "totalTokens": 18700
+    },
+    {
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 61000,
+      "costUSD": 0.00864,
+      "date": "2026-11-18",
+      "inputTokens": 14000,
+      "models": {
+        "gpt-5.6-luna": {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 61000,
+          "inputTokens": 14000,
+          "isFallback": false,
+          "outputTokens": 2250,
+          "reasoningOutputTokens": 150,
+          "tierBreakdowns": [
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 15000,
+              "inputTokens": 6000,
+              "outputTokens": 900,
+              "tier": "fast"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 10000,
+              "inputTokens": 2000,
+              "outputTokens": 600,
+              "tier": "flex"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 11000,
+              "inputTokens": 2000,
+              "outputTokens": 300,
+              "tier": "standard"
+            },
+            {
+              "cacheCreationTokens": 0,
+              "cacheReadTokens": 25000,
+              "inputTokens": 4000,
+              "outputTokens": 450,
+              "tier": "unknown"
+            }
+          ],
+          "totalTokens": 77250
+        }
+      },
+      "outputTokens": 2250,
+      "reasoningOutputTokens": 150,
+      "totalTokens": 77250
+    },
+    {
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 75000,
+      "costUSD": 0.04102,
+      "date": "2026-11-19",
+      "inputTokens": 155000,
+      "models": {
+        "gpt-5.6-luna": {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 75000,
+          "inputTokens": 155000,
+          "isFallback": false,
+          "outputTokens": 7100,
+          "reasoningOutputTokens": 400,
+          "totalTokens": 237100
+        }
+      },
+      "outputTokens": 7100,
+      "reasoningOutputTokens": 400,
+      "totalTokens": 237100
+    },
+    {
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 17000,
+      "costUSD": 0.0032040000000000003,
+      "date": "2026-11-20",
+      "inputTokens": 8500,
+      "models": {
+        "gpt-5.6-luna": {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 17000,
+          "inputTokens": 8500,
+          "isFallback": false,
+          "outputTokens": 970,
+          "reasoningOutputTokens": 160,
+          "totalTokens": 26470
+        }
+      },
+      "outputTokens": 970,
+      "reasoningOutputTokens": 160,
+      "totalTokens": 26470
+    },
+    {
+      "cacheCreationTokens": 10000,
+      "cacheReadTokens": 250000,
+      "costUSD": 0.038200000000000005,
+      "date": "2026-11-21",
+      "inputTokens": 40000,
+      "models": {
+        "gpt-5.6-luna": {
+          "cacheCreationTokens": 10000,
+          "cacheReadTokens": 250000,
+          "inputTokens": 40000,
+          "isFallback": false,
+          "outputTokens": 4000,
+          "reasoningOutputTokens": 1000,
+          "totalTokens": 304000
+        }
+      },
+      "outputTokens": 4000,
+      "reasoningOutputTokens": 1000,
+      "totalTokens": 304000
+    },
+    {
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 15000,
+      "costUSD": 0.010015,
+      "date": "2026-11-22",
+      "inputTokens": 26000,
+      "models": {
+        "gpt-5.1-codex-mini": {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 15000,
+          "inputTokens": 20000,
+          "isFallback": false,
+          "outputTokens": 1600,
+          "reasoningOutputTokens": 500,
+          "totalTokens": 36600
+        },
+        "gpt-5.6-luna": {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 0,
+          "inputTokens": 6000,
+          "isFallback": true,
+          "outputTokens": 200,
+          "reasoningOutputTokens": 50,
+          "totalTokens": 6200
+        }
+      },
+      "outputTokens": 1800,
+      "reasoningOutputTokens": 550,
+      "totalTokens": 42800
+    },
+    {
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 3000,
+      "costUSD": 0.0006999999999999999,
+      "date": "2026-11-25",
+      "inputTokens": 2000,
+      "models": {
+        "gpt-5.6-luna": {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 3000,
+          "inputTokens": 2000,
+          "isFallback": false,
+          "outputTokens": 200,
+          "reasoningOutputTokens": 0,
+          "totalTokens": 5200
+        }
+      },
+      "outputTokens": 200,
+      "reasoningOutputTokens": 0,
+      "totalTokens": 5200
+    },
+    {
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 4000,
+      "costUSD": 0.0007799999999999999,
+      "date": "2026-11-26",
+      "inputTokens": 2000,
+      "models": {
+        "gpt-5.6-luna": {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 4000,
+          "inputTokens": 2000,
+          "isFallback": false,
+          "outputTokens": 250,
+          "reasoningOutputTokens": 0,
+          "totalTokens": 6250
+        }
+      },
+      "outputTokens": 250,
+      "reasoningOutputTokens": 0,
+      "totalTokens": 6250
+    }
+  ],
+  "totals": {
+    "cacheCreationTokens": 38000,
+    "cacheReadTokens": 879000,
+    "costUSD": 0.18633650000000002,
+    "inputTokens": 393700,
+    "outputTokens": 34790,
+    "reasoningOutputTokens": 8850,
+    "totalTokens": 1345490
+  }
+}

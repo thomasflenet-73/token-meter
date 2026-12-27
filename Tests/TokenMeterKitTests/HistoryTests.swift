@@ -603,7 +603,7 @@ struct HistoryTests {
         let log2 = EventLog(migrated.start())
         #expect(await log2.waitForFinished())
         #expect(log2.readingCount == 0)                       // the journals' places came along: nothing read again
-        #expect(try await migrated.writer.userVersionValue() == 3)
+        #expect(try await migrated.writer.userVersionValue() == Database.schemaVersion)
         #expect(try await migrated.dailyUsage() == expected)
         sameDays(try await migrated.dailyUsage(), reference.days, "format 3")
         // The same rows, sessions and hours (SQL gives no order: compared as sets).
@@ -615,7 +615,7 @@ struct HistoryTests {
         #expect(after.responses == raw.responses && after.tokens == raw.tokens)
         #expect(Set(try await migrated.writer.allResponses().map(\.key)) == keys)
         // The copy made before the change is a whole database of format 2.
-        let before = formatTwo.deletingLastPathComponent().appendingPathComponent("Backups/TokenMeter-before-format3.sqlite")
+        let before = formatTwo.deletingLastPathComponent().appendingPathComponent("Backups/TokenMeter-before-format\(Database.schemaVersion).sqlite")
         let file = try SQLiteFile(path: before.path, readOnly: true)
         #expect(try file.int("PRAGMA user_version") == 2)
         #expect(try file.int("SELECT COUNT(*) FROM responses") == Int64(raw.responses))
@@ -645,7 +645,7 @@ struct HistoryTests {
         let again = LogEngine(logsFolder: ws.logs, databaseURL: formatTwo, timeZone: paris)
         let log2 = EventLog(again.start())
         #expect(await log2.waitForFinished())
-        #expect(try await again.writer.userVersionValue() == 3)
+        #expect(try await again.writer.userVersionValue() == Database.schemaVersion)
         #expect(try await again.dailyUsage() == expected)
         again.stop()
     }

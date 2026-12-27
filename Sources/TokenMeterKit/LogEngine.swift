@@ -57,16 +57,28 @@ public final class LogEngine: UsageEngine, Sendable {
     }
 
     /// Every agent Token Meter knows, in its usual folders and those the
-    /// person's environment names (`CLAUDE_CONFIG_DIR`…). The folders are
-    /// looked up when the engine starts.
+    /// person's environment names (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`). The
+    /// folders are looked up when the engine starts.
     public static func standard(databaseURL: URL, prices: PriceTable = .standard,
                                 timeZone: TimeZone = .autoupdatingCurrent) -> LogEngine {
         let home = URL.homeDirectory
         let first = home.appending(path: ".claude/projects", directoryHint: .isDirectory)
         return LogEngine(makeReaders: {
-            let environment = ShellEnvironment.completed(ProcessInfo.processInfo.environment, names: ["CLAUDE_CONFIG_DIR"])
-            return [ClaudeCodeReader(roots: ClaudeCodeReader.folders(environment: environment, home: home))]
+            let environment = ShellEnvironment.completed(ProcessInfo.processInfo.environment,
+                                                         names: ["CLAUDE_CONFIG_DIR", "CODEX_HOME"])
+            return [ClaudeCodeReader(roots: ClaudeCodeReader.folders(environment: environment, home: home)),
+                    CodexReader(roots: CodexReader.folders(environment: environment, home: home))]
         }, firstFolder: first, databaseURL: databaseURL, prices: prices, timeZone: timeZone)
+    }
+
+    /// Claude Code's journals in one folder and Codex's in one home (its
+    /// `sessions` and `archived_sessions`): the self-test and snapshots, when
+    /// they read the fake Codex logs too (`APP_CODEX_HOME`).
+    public convenience init(logsFolder: URL, codexHome: URL, databaseURL: URL,
+                            prices: PriceTable = .standard, timeZone: TimeZone = .autoupdatingCurrent) {
+        self.init(readers: [ClaudeCodeReader(roots: [logsFolder]),
+                            CodexReader(roots: CodexReader.folders(environment: ["CODEX_HOME": codexHome.path], home: codexHome))],
+                  databaseURL: databaseURL, prices: prices, timeZone: timeZone)
     }
 
     convenience init(readers: [any AgentReader], databaseURL: URL,
@@ -113,7 +125,8 @@ public final class LogEngine: UsageEngine, Sendable {
             let info = reader?.info ?? AgentInfo(id: row.id, name: row.id.rawValue, form: .growingLog, precision: .exact, readerVersion: 0)
             out.append(AgentStatus(info: info, enabled: row.enabled, folders: reader?.roots.map(\.path) ?? [],
                                    responses: row.responses, unrecognizedLines: row.unrecognized,
-                                   lastUnrecognized: row.lastUnrecognized.map(Date.init(timeIntervalSince1970:))))
+                                   lastUnrecognized: row.lastUnrecognized.map(Date.init(timeIntervalSince1970:)),
+                                   sessions: row.sessions, incompleteSessions: row.incompleteSessions))
         }
         return out
     }

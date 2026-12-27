@@ -23,3 +23,12 @@ PriceSources.swift | not JSON | an internal reason code of a refused price table
 PriceUpdater.swift | too big | an internal reason code of a refused price table, never shown as is
 PriceUpdater.swift | HTTP status | an internal reason code of a failed download, never shown as is
 PriceUpdater.swift | Accept | the name of an HTTP header of the price request, not a sentence
+CodexReader.swift | Codex | the name of an agent: a proper name, the same in every language
+CodexReader.swift | broken JSON | an internal reason code of an unrecognized line, never shown as is
+Zstd.swift | no memory | an internal error of the Zstandard decoder, never shown as is
+Zstd.swift | cannot start | an internal error of the Zstandard decoder, never shown as is
+Zstd.swift | read error | an internal error of the Zstandard decoder, never shown as is
+Zstd.swift | not valid Zstandard | an internal error of the Zstandard decoder, never shown as is
+Zstd.swift | cut file | an internal error of the Zstandard decoder, never shown as is
+Zstd.swift | empty file | an internal error of the Zstandard decoder, never shown as is
+Zstd.swift | cannot open | an internal error of the Zstandard decoder, never shown as is

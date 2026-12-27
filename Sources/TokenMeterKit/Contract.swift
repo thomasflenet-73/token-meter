@@ -16,6 +16,7 @@ public struct AgentID: RawRepresentable, Hashable, Comparable, Sendable, Express
     public static func < (a: AgentID, b: AgentID) -> Bool { a.rawValue < b.rawValue }
 
     public static let claudeCode: AgentID = "claude-code"
+    public static let codex: AgentID = "codex"
     /// A small fake agent the tests use to prove two readers never mix.
     public static let testAgent: AgentID = "test-agent"
 }
@@ -83,14 +84,22 @@ public struct AgentStatus: Sendable, Equatable {
     public var unrecognizedLines: Int
     /// Date of the newest unrecognized line that has one.
     public var lastUnrecognized: Date?
+    /// Sessions the agent has on disk or in the history, with or without responses.
+    public var sessions: Int
+    /// Sessions whose journal has no token reading at all (Codex): shown as
+    /// « Incomplet », never at zero, and in no total (the Agents page, ticket 08).
+    public var incompleteSessions: Int
 
-    public init(info: AgentInfo, enabled: Bool, folders: [String], responses: Int, unrecognizedLines: Int, lastUnrecognized: Date?) {
+    public init(info: AgentInfo, enabled: Bool, folders: [String], responses: Int, unrecognizedLines: Int, lastUnrecognized: Date?,
+                sessions: Int = 0, incompleteSessions: Int = 0) {
         self.info = info
         self.enabled = enabled
         self.folders = folders
         self.responses = responses
         self.unrecognizedLines = unrecognizedLines
         self.lastUnrecognized = lastUnrecognized
+        self.sessions = sessions
+        self.incompleteSessions = incompleteSessions
     }
 }
 
@@ -133,7 +142,9 @@ public struct Response: Sendable, Hashable {
     public var cwd: String?
     public var tokens: TokenCounts
     /// The service mode when it changes the price: "fast" for Claude's
-    /// `usage.speed == "fast"`; Codex has others (ticket 06). nil = standard.
+    /// `usage.speed == "fast"`; Codex also records "flex" and "ultrafast"
+    /// (its old "priority" is read as "fast"). nil = standard. Any other
+    /// value is kept as it is and has no price.
     public var mode: String?
     /// `message.usage.inference_geo` ("us" costs 1.1x on 4.6+ models).
     public var inferenceGeo: String?

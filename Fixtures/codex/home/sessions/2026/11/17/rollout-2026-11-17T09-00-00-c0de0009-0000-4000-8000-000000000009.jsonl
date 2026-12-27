@@ -1,0 +1,4 @@
+{"timestamp":"2026-11-17T09:00:00.000Z","type":"session_meta","payload":{"id":"c0de0009-0000-4000-8000-000000000009","timestamp":"2026-11-17T09:00:00.000Z","cwd":"/Users/demo/Documents/Claude_Code/Agenda","originator":"codex_cli_rs","cli_version":"0.180.0","source":"cli","model_provider":"openai"}}
+{"timestamp":"2026-11-17T09:00:01.000Z","type":"turn_context","payload":{"cwd":"/Users/demo/Documents/Claude_Code/Agenda","model":"gpt-5.1-codex-mini","approval_policy":"on-request"}}
+{"timestamp":"2026-11-17T09:00:01.000Z","type":"event_msg","payload":{"type":"user_message","message":"Texte neutre inventé."}}
+{"timestamp":"2026-11-17T09:00:20.000Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Texte neutre inventé."}]}}

@@ -162,10 +162,20 @@ enum Store {
         return URL(fileURLWithPath: path, isDirectory: true)
     }
 
-    /// The engine: Claude Code in APP_LOGS for tests and snapshots, else
-    /// every agent in its usual folders.
+    /// APP_CODEX_HOME, with a test store only: the fake Codex home the
+    /// self-test and snapshots also read when it is set (not yet: ticket 08).
+    static var customCodexHome: URL? {
+        guard isOverridden, let path = env["APP_CODEX_HOME"], !path.isEmpty else { return nil }
+        return URL(fileURLWithPath: path, isDirectory: true)
+    }
+
+    /// The engine: Claude Code in APP_LOGS (and Codex in APP_CODEX_HOME) for
+    /// tests and snapshots, else every agent in its usual folders.
     static func makeEngine() -> LogEngine {
-        if let logs = customLogs { return LogEngine(logsFolder: logs, databaseURL: url) }
+        if let logs = customLogs {
+            if let codex = customCodexHome { return LogEngine(logsFolder: logs, codexHome: codex, databaseURL: url) }
+            return LogEngine(logsFolder: logs, databaseURL: url)
+        }
         return LogEngine.standard(databaseURL: url)
     }
 
