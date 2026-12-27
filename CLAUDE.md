@@ -5,8 +5,11 @@ this Mac use, what that would cost at API prices, and where it goes. It reads
 each agent's files (read only, never written) into its own SQLite database
 (system `SQLite3`, no SwiftData). Today only Claude Code has a reader, in
 `~/.claude/projects`, `~/.config/claude/projects` and the folders of
-`CLAUDE_CONFIG_DIR`. Other agents come one by one. The app never goes on the
-network.
+`CLAUDE_CONFIG_DIR`. Other agents come one by one. The app goes on the
+network for one thing: once a day it downloads the price table from models.dev
+(LiteLLM if that fails), a bare request with fixed headers and nothing about the
+person; the `prices.autoUpdate` preference turns it off. Tests, snapshots and the
+self-test never do. The app speaks English and French.
 
 This repository is public. Nothing personal goes in: no name, no e-mail
 address, no home folder other than `/Users/demo`, no real project names.
@@ -22,26 +25,32 @@ address, no home folder other than `/Users/demo`, no real project names.
 - `Package.swift` a Swift package. There is no Xcode project.
 - `build.sh` builds, signs ad hoc (never with a certificate), and installs `~/Applications/Token Meter.app` (program `Contents/MacOS/TokenMeter`, bundle id `org.tokenmeter.app`). It strips the debug map so the program keeps no build folder.
 - `Icon/AppIcon.icon` the app icon, an Icon Composer file (JSON plus SVG layers). Today a gray placeholder. `build.sh` compiles it with `tools/make_icon.sh`; `tools/icon_review.sh` renders every look into one PNG.
-- `docs/` `BRIEF.md` the why, `REGLES.md` the counting rules, prices, periods and what is left out, `GLOSSARY.md` one French name per thing.
+- `docs/` `BRIEF.md` the why, `REGLES.md` the counting rules, prices, periods and what is left out, `GLOSSARY.md` one name per thing in French and English, `LANGUES.md` how to add a text in both languages and rename a word.
+- `Localization/Localizable.xcstrings` every text of the app, English (the keys) and French, in Apple's format. `build.sh` compiles it into `en.lproj` and `fr.lproj`. `tools/strings.py` keeps it in step with the code. `Localization/not-text.txt` lists the literals that look like words but are never shown.
+- `Sources/TokenMeterKit/Lang.swift` the language (words) and the region (numbers, dates, first day of the week) every text is written with. `Formats.swift` writes every number and date with Apple's formats.
 - `Sources/TokenMeterKit/Contract.swift` the types every part shares. The rules behind them are in `docs/REGLES.md`; change both together.
 - `Sources/TokenMeterKit/AgentReader.swift` the interface every agent's reader follows (where it looks, the form of its files, how it reads them, its precision, what it did not understand), and `GrowingLog`, the shared reading of journals that only grow. One file per reader: `ClaudeCodeReader.swift`, and `TestAgentReader.swift`, a fake agent for tests only. `LogEngine` runs the readers; it never knows a file format. `Database.swift` says what every table keeps.
-- `Fixtures/<agent>/` fake logs of each agent, same format as the real ones, with their totals in `reference.json`, computed outside the app. `Fixtures/claude/projects/` is made by `tools/make-fixtures.py` (fixed seed) and `tools/reference.py`; `Fixtures/claude/README.md` lists every special case. `Fixtures/test-agent/` is made by `tools/make-test-agent.py`.
+- `Sources/TokenMeterKit/Backups.swift` the daily backups (seven kept, in `Backups/` next to the database) and the repair of a damaged or lost database. `CompteurImport.swift` imports the history of Compteur, the app this one comes from. A change of database format is a new step in the `migrations` list of `Database.swift`, with its test.
+- Prices: `Pricing.swift` (dated prices, our rules on top), `PriceSources.swift`, `PriceUpdater.swift` (the daily update, which refuses an abnormal table), `BundledPrices.swift` (the table shipped with the app, made by `tools/make-prices.py`, never edited by hand). `tools/official-prices.py` and `tools/prices/official.json` hold the prices read on the publishers' own pages, each with its address and date. Prices live in files in `Prices/`, next to the database, and the database stores no cost.
+- `Fixtures/<agent>/` fake logs of each agent, same format as the real ones, with their totals in `reference.json`, computed outside the app. `Fixtures/claude/projects/` is made by `tools/make-fixtures.py` (fixed seed) and `tools/reference.py`; `Fixtures/claude/README.md` lists every special case. `Fixtures/test-agent/` is made by `tools/make-test-agent.py`, `Fixtures/compteur/` (a fake Compteur database) by `tools/make-compteur-fixture.py`, `Fixtures/prices/` (recorded price tables) by `tools/make-price-fixtures.py`.
 - `LICENSE` MIT. `CREDITS.md` the projects Token Meter builds on; add one there when you take its rules or its test files.
 
 ## Build and check
 
 - Build and install: `./build.sh`. Add `--open` to restart the app with the new build. The build shows warnings; fix them.
-- Unit tests: `tools/test.sh` (extra arguments go to `swift test`, e.g. `tools/test.sh --filter Pricing`). They open no window.
-- Self-test (the app's real functions on a /tmp store): `tools/selftest.sh`. Exit 0 when every check passes. Add a check for every story with logic in `SelfTest.swift`.
+- Unit tests: `tools/test.sh` (extra arguments go to `swift test`, e.g. `tools/test.sh --filter Pricing`). They open no window and never use the network. Each test names its language and region (`Langs.fr`, `Langs.enUS`, `Langs.enFR`), never the Mac's.
+- Words: `python3 tools/strings.py check` prints `STRINGS PASS` when every text of the code is in the catalog with its French, with the same holes, without a dash, and no text is written in the code. `docs/LANGUES.md` says how to add one.
+- Self-test (the app's real functions on a /tmp store): `tools/selftest.sh`. Exit 0 when every check passes. It runs `strings.py check`, then the app in French (fr, fr_FR), then again in English with a French region (en, en_FR). Add a check for every story with logic in `SelfTest.swift`.
 - After every UI change, take snapshots with sample data and look at them: `tools/snap.sh`.
-  It writes `/tmp/TokenMeter-shots/<page>-light.png` and `-dark.png` for every sidebar page, and `settings-<tab>-light.png` and `-dark.png` for every Settings tab, then quits. `APP_SNAPSHOT_PAGES=all,settings tools/snap.sh` limits the pages.
+  It writes `/tmp/TokenMeter-shots/<locale>/<page>-light.png` and `-dark.png` for every sidebar page, and `settings-<tab>-light.png` and `-dark.png` for every Settings tab, in `fr_FR` and `en_US` (and Overview and Activity in `en_FR`). Then it reads the text of every picture back (`tools/read-shots.swift`, Vision): it lists the lines cut by "…" and, with `strings.py shown`, the texts left the same in both languages. `APP_SNAPSHOT_PAGES=all,settings tools/snap.sh` limits the pages, `APP_SNAPSHOT_LOCALES=fr_FR` the languages.
   Without the Screen Recording permission for the terminal, snap.sh falls back to drawing the window itself: the sidebar and glass come out blank (empty in light, a white block in dark). Judge the sidebar in the real app then, not in those pictures.
   For a panel, sheet, or popover, add a capture to `Snapshot.swift` like the Settings loop.
-- Snapshots and the self-test read the fake logs (`APP_LOGS=Fixtures/claude/projects`, Claude Code only), with today set to 2026-12-01 (`APP_TODAY`) in Paris time, so pictures do not change from day to day. They refuse to run without `APP_STORE` in /tmp. They never take the focus: the app runs without a Dock icon.
+- Snapshots and the self-test read the fake logs (`APP_LOGS=Fixtures/claude/projects`, Claude Code only), with today set to 2026-12-01 (`APP_TODAY`) in Paris time, so pictures do not change from day to day. They refuse to run without `APP_STORE` in /tmp. They never take the focus: the app runs without a Dock icon. They choose the language with `APP_LANGUAGE=en APP_REGION=en_FR` (read only with `APP_STORE`): `-AppleLanguages` on the command line keeps SwiftUI from opening the window.
+- A test store keeps its own backups in `/tmp/Backups/`. Delete them with it: otherwise the next run restores the old store instead of starting from nothing.
 - Never test against the real database in `~/Library/Application Support/Token Meter/`, and never write anything in an agent's folder (`~/.claude`…). Reading the real logs is allowed for speed measurements and for comparing totals with another tool, into a /tmp store, and without printing what the conversations say (`TOKENMETER_BENCH=1`, `TOKENMETER_REAL_STORE=/tmp/….sqlite`).
-- Then check the grid: `tools/grid-lint.sh` and `swift tools/check-layout.swift /tmp/TokenMeter-shots/*-layout.json`. Both print PASS.
+- Then check the grid: `tools/grid-lint.sh` and `swift tools/check-layout.swift /tmp/TokenMeter-shots/*/*-layout.json`. Both print PASS.
 - Personal traces: `python3 tools/traces.py` searches every file of the repo, file names, the git history, and the built app byte by byte (the program included). Exit 0 and `TRACES PASS` when there is none. The list of forbidden words is itself personal, so it stays outside this repo: `$TRACES_FILE`, by default `../Compteur/docs/traces-interdites.txt`. Run it before every commit that adds text, and on every app you build to share.
-- A change is done when the build has no errors, the tests and the grid checks pass, you looked at the light and dark snapshots, and `tools/traces.py` passes.
+- A change is done when the build has no errors, the tests, `strings.py check` and the grid checks pass, you looked at the light and dark snapshots in both languages, and `tools/traces.py` passes.
 
 ## Lots: two tickets at once
 
@@ -64,6 +73,7 @@ Work is cut into tickets, one per session, and two tickets may run side by side.
 - Window chrome (title bar, toolbar, sidebar, menus, sheets) stays system. Buttons use system styles, like `.borderedProminent`.
 - Colors: `.primary`, `.secondary`, `.tint`, and system colors. Never fixed grays or white for text.
 - Every action has a menu bar item and a keyboard shortcut.
+- Every text people read goes through the catalog, in English and French, as a whole sentence with holes (`docs/LANGUES.md`). Every number and date goes through `Formats`. English titles, buttons and menus in Title Case; French with one capital.
 - `Label` for icon and text pairs. SF Symbols for icons.
 - `ContentUnavailableView` for empty states.
 - Liquid Glass belongs to floating controls only, never to content.
