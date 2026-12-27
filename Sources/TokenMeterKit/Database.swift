@@ -625,14 +625,19 @@ actor Database {
         // The responses. On a key that exists, the same rule as `Dedup.merge`:
         // the preferred line (has a stop_reason, else more output) gives
         // tokens, stop_reason, mode, geo, model, provider and announced cost;
-        // the timestamp is the oldest; agent, machine and session stay those
-        // of the first line read.
+        // the timestamp is the oldest; agent and machine stay those of the
+        // first line read. The session (and whether it is a subagent's) goes
+        // with the oldest timestamp, so that a copy dated later (a Codex
+        // fork) never takes its parent's responses, whatever the reading
+        // order; on equal dates it stays the first one read.
         let ins = try statement("""
         INSERT INTO responses(key,agent,machine,provider,model,ts,slot,session,is_subagent,input,output,cache_write_5m,
                               cache_write_1h,cache_read,web_searches,reasoning,reported_cost,mode,geo,stop_reason,precision,
                               reader_version)
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(key) DO UPDATE SET
+            session = CASE WHEN excluded.ts < ts THEN excluded.session ELSE session END,
+            is_subagent = CASE WHEN excluded.ts < ts THEN excluded.is_subagent ELSE is_subagent END,
             ts = MIN(ts, excluded.ts),
             slot = MIN(slot, excluded.slot),
             provider = CASE WHEN \(Self.prefers) THEN excluded.provider ELSE provider END,
@@ -651,9 +656,15 @@ actor Database {
         RETURNING id
         """)
         let line = try statement("INSERT OR REPLACE INTO lines(journal_id, offset, response_id) VALUES(?,?,?)")
+        // A response that changes session leaves its old one: its range is recomputed too.
+        let previous = try statement("SELECT agent, session FROM responses WHERE key=? AND ts>? AND session<>?")
         var count = 0
         for item in w.responses {
             let r = item.response
+            sqlite3_reset(previous)
+            bind(previous, 1, r.key); sqlite3_bind_double(previous, 2, r.timestamp.timeIntervalSince1970); bind(previous, 3, r.sessionID)
+            if sqlite3_step(previous) == SQLITE_ROW { touched.insert(SessionRef(agent: text(previous, 0)!, id: text(previous, 1)!)) }
+            sqlite3_reset(previous)
             sqlite3_reset(ins)
             bind(ins, 1, r.key); bind(ins, 2, r.agent.rawValue); bind(ins, 3, r.machine); bind(ins, 4, r.provider); bind(ins, 5, r.model)
             let seconds = r.timestamp.timeIntervalSince1970

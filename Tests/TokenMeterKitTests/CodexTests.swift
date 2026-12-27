@@ -205,6 +205,31 @@ struct CodexTests {
         engine.stop()
     }
 
+    @Test func aForkReadBeforeItsParentGivesItBackItsResponses() async throws {
+        let ws = try Workspace(copyFixtures: false)
+        let home = try ws.copyCodex()
+        let parent = home.appendingPathComponent("sessions/2026/11/10/rollout-2026-11-10T08-00-00-\(sid(3)).jsonl")
+        let aside = ws.root.appendingPathComponent("parent.jsonl")
+        try FileManager.default.moveItem(at: parent, to: aside)
+        let engine = ws.codexEngine(home)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        func count(_ session: String) async throws -> Int {
+            try await engine.writer.allResponses().filter { $0.sessionID == session }.count
+        }
+        #expect(try await count(sid(4)) == 7)                     // alone, the fork holds its parent's history
+        let spans = try await engine.usageSnapshot().sessions.count
+        try FileManager.default.moveItem(at: aside, to: parent)
+        #expect(await log.wait(seconds: 10) { $0.filter { $0 == .updated }.count >= 1 })
+        await engine.refresh()
+        let parentCount = try await count(sid(3)), forkCount = try await count(sid(4))
+        #expect(parentCount == 4 && forkCount == 3)                // the parent, older, takes its own back
+        #expect(try await engine.usageSnapshot().sessions.count == spans + 1)
+        let ref = try Reference(agent: "codex")
+        #expect(try await engine.writer.allResponses().count == ref.int("responses"))
+        engine.stop()
+    }
+
     // MARK: [unit] Where the reader looks, and which files it takes
 
     @Test func codexHomeReplacesTheUsualFolder() {
@@ -528,4 +553,58 @@ struct CodexTests {
         #expect(try await engine.writer.allResponses().count == before + 1)
         engine.stop()
     }
+}
+
+/// Codex arrives in a real database: `TOKENMETER_REAL_COPY` names a copy in
+/// /tmp of a database the previous version filled from the real journals.
+/// Read only on the journals; prints counts only, never what they say.
+@Test(.enabled(if: ProcessInfo.processInfo.environment["TOKENMETER_REAL_COPY"] != nil))
+func codexArrivesInACopyOfARealDatabase() async throws {
+    let path = try #require(ProcessInfo.processInfo.environment["TOKENMETER_REAL_COPY"])
+    try #require(path.hasPrefix("/tmp/") || path.hasPrefix("/private/tmp/"), "TOKENMETER_REAL_COPY must be in /tmp")
+    let before: (version: Int64, claude: [String: [String?]], journals: [String: [Int64]])
+    do {
+        let file = try SQLiteFile(path: path, readOnly: true)
+        defer { file.close() }
+        let version = try file.int("PRAGMA user_version")
+        var claude: [String: [String?]] = [:], journals: [String: [Int64]] = [:]
+        if version >= 2 {
+            for row in try file.rows("SELECT key, input, output, cache_write_5m, cache_write_1h, cache_read, CAST(ts AS INTEGER), session FROM responses WHERE agent = 'claude-code'") {
+                claude[row[0] ?? ""] = Array(row.dropFirst())
+            }
+            for row in try file.rows("SELECT path, position, size FROM journals WHERE agent = 'claude-code'") {
+                journals[row[0] ?? ""] = [Int64(row[1] ?? "") ?? -1, Int64(row[2] ?? "") ?? -1]
+            }
+        }
+        before = (version, claude, journals)
+    }
+    let engine = LogEngine.standard(databaseURL: URL(fileURLWithPath: path))
+    let log = EventLog(engine.start())
+    #expect(await log.waitForFinished(seconds: 900))
+    let claudeBytes = engine.readers.first { $0.info.id == .claudeCode }?.bytesRead ?? -1
+    let agents = try await engine.agents()
+    engine.stop()
+    await engine.close()
+
+    let file = try SQLiteFile(path: path, readOnly: true)
+    defer { file.close() }
+    #expect(try file.int("PRAGMA user_version") == Int64(Database.schemaVersion))
+    var changed = 0, missing = 0
+    for row in try file.rows("SELECT key, input, output, cache_write_5m, cache_write_1h, cache_read, CAST(ts AS INTEGER), session FROM responses WHERE agent = 'claude-code'") {
+        guard let old = before.claude[row[0] ?? ""] else { continue }
+        if Array(row.dropFirst()) != old { changed += 1 }
+    }
+    let keys = Set(try file.rows("SELECT key FROM responses WHERE agent = 'claude-code'").map { $0[0] ?? "" })
+    missing = before.claude.keys.filter { !keys.contains($0) }.count
+    var rewound = 0
+    for row in try file.rows("SELECT path, position FROM journals WHERE agent = 'claude-code'") {
+        if let old = before.journals[row[0] ?? ""], (Int64(row[1] ?? "") ?? -1) < old[0] { rewound += 1 }
+    }
+    let codex = agents.first { $0.info.id == .codex }
+    let journalBytes = before.journals.values.reduce(Int64(0)) { $0 + $1[1] }
+    print("REALCOPY format \(before.version) -> \(try file.int("PRAGMA user_version")), claude responses before \(before.claude.count), changed \(changed), missing \(missing), journals rewound \(rewound), claude bytes read \(claudeBytes) of \(journalBytes) known, codex sessions \(codex?.sessions ?? -1), incomplete \(codex?.incompleteSessions ?? -1), codex responses \(codex?.responses ?? -1)")
+    if before.version >= 2 {
+        #expect(changed == 0 && missing == 0 && rewound == 0)
+    }
+    #expect(codex != nil && codex?.incompleteSessions == codex?.sessions)
 }

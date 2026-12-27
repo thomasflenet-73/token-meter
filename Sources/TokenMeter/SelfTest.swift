@@ -49,6 +49,7 @@ enum SelfTest {
                 await activityChecks()
                 await projectDetailWindowChecks(model, rounds: 1)
                 await historyChecks()
+                await codexChecks()
                 await priceChecks(model)
                 // Choices the second launch must find again (S-010, S-015).
                 model.sidebar = .modeles
@@ -352,6 +353,82 @@ enum SelfTest {
             // The first pass added two answers (S-008, and S-025 with the widget) and deleted a journal (S-009).
             let added = Features.widgetAndLogin ? 2 : 1
             check("S-009 nothing was lost after the deleted journal", total.responses == ref.responses + added, "\(total.responses) vs \(ref.responses + added)")
+        }
+    }
+
+    /// P-012 on a store of its own, next to the test store: Codex's fake
+    /// journals (Fixtures/codex), against their totals computed outside the
+    /// app and against ccusage 20.1.4's output recorded next to them. The
+    /// main store stays Claude Code's only, so its reference totals hold.
+    private static func codexChecks() async {
+        let fm = FileManager.default
+        guard let referencePath = ProcessInfo.processInfo.environment["APP_REFERENCE"] else {
+            check("P-012 Fixtures/ is found (APP_REFERENCE)", false)
+            return
+        }
+        let fixtures = URL(fileURLWithPath: referencePath).deletingLastPathComponent().deletingLastPathComponent()
+        let work = URL(fileURLWithPath: Store.url.path + "-codex", isDirectory: true)
+        try? fm.removeItem(at: work)
+        defer { try? fm.removeItem(at: work) }
+        let home = work.appending(path: "codex"), claude = work.appending(path: "projects")
+        let store = work.appending(path: "store/TokenMeter.sqlite")
+        func json(_ name: String) -> [String: Any]? {
+            fm.contents(atPath: fixtures.appending(path: "codex/\(name)").path)
+                .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        }
+        guard let ref = json("reference.json"), let days = ref["days"] as? [String: [String: Any]],
+              let ccusage = json("ccusage-20.1.4-daily.json"), let theirs = ccusage["daily"] as? [[String: Any]] else {
+            check("P-012 Fixtures/codex/reference.json and ccusage-20.1.4-daily.json are readable", false)
+            return
+        }
+        do {
+            try fm.createDirectory(at: claude, withIntermediateDirectories: true)
+            try fm.copyItem(at: fixtures.appending(path: "codex/home"), to: home)
+        } catch {
+            check("P-012 Codex's fake journals are copied to /tmp", false, "\(error)")
+            return
+        }
+        func n(_ any: Any?) -> Double { (any as? NSNumber)?.doubleValue ?? -1 }
+        let engine = LogEngine(logsFolder: claude, codexHome: home, databaseURL: store, timeZone: TimeZone(identifier: "Europe/Paris")!)
+        for await event in engine.start() { if case .finished = event { break } }
+        defer { engine.stop() }
+        do {
+            let usage = try await engine.dailyUsage()
+            var wrong: [String] = []
+            for (day, r) in days {
+                let u = usage.first { $0.key.description == day }?.value
+                if Double(u?.responses ?? -1) != n(r["responses"]) || Double(u?.tokens ?? -1) != n(r["tokens"])
+                    || Double(u?.unknownPriceResponses ?? -1) != n(r["unknownPriceResponses"]) || abs((u?.cost ?? -1) - n(r["cost"])) > 1e-9 {
+                    wrong.append(day)
+                }
+            }
+            check("P-012 Codex's fake journals give reference.json's totals, every day", wrong.isEmpty && usage.count == days.count,
+                  "\(wrong.prefix(5)) \(usage.count) vs \(days.count) days")
+            let agents = try await engine.agents()
+            let codex = agents.first { $0.info.id == .codex }
+            let spans = try await engine.usageSnapshot().sessions.count
+            check("P-012 the session with no token reading is incomplete, and in no page",
+                  codex?.incompleteSessions == 1 && codex?.sessions == ref["sessions"] as? Int && spans == (ref["sessions"] as? Int ?? 0) - 1,
+                  "\(codex?.incompleteSessions ?? -1) incomplete, \(spans) sessions shown")
+            check("P-012 Codex's lines not understood are counted apart", codex?.unrecognizedLines == ref["unrecognizedLines"] as? Int)
+
+            // ccusage: the same tokens every day but 2026-11-20 (Fixtures/codex/README.md, case 11),
+            // the same cost wherever both know the price.
+            var ours = 0.0, other = 0.0
+            var tokenDays: [String] = [], costDays: [String] = []
+            for d in theirs {
+                guard let day = d["date"] as? String else { continue }
+                let u = usage.first { $0.key.description == day }?.value
+                ours += Double(u?.tokens ?? 0); other += n(d["totalTokens"])
+                if Double(u?.tokens ?? -1) != n(d["totalTokens"]) { tokenDays.append(day) }
+                if u?.unknownPriceResponses == 0, abs((u?.cost ?? -1) - n(d["costUSD"])) > 1e-9 { costDays.append(day) }
+            }
+            let gap = String(format: "%.2f %%", abs(other - ours) / ours * 100)
+            check("P-012 ccusage 20.1.4 counts the same tokens every day but the one explained (\(gap) in all)",
+                  tokenDays == ["2026-11-20"] && theirs.count == days.count, "\(tokenDays)")
+            check("P-012 ccusage 20.1.4 gives the same cost wherever both know the price", costDays == ["2026-11-20"], "\(costDays)")
+        } catch {
+            check("P-012 Codex's fake journals are read", false, "\(error)")
         }
     }
 
