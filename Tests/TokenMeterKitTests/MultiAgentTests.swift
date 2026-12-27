@@ -337,7 +337,8 @@ struct MultiAgentTests {
         let stubborn = dir.appendingPathComponent("stubborn-shell")
         try "#!/bin/sh\ntrap '' TERM\necho $$ > \"\(dir.path)/pid\"\nwhile :; do sleep 1; done\n".write(to: stubborn, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stubborn.path)
-        #expect(ShellEnvironment.completed([:], names: ["CLAUDE_CONFIG_DIR"], shell: stubborn.path, timeout: 0.5).isEmpty)
+        // Two seconds: on a busy Mac, half a second could stop the shell before it wrote its number.
+        #expect(ShellEnvironment.completed([:], names: ["CLAUDE_CONFIG_DIR"], shell: stubborn.path, timeout: 2).isEmpty)
         let pid = Int32(try String(contentsOf: dir.appendingPathComponent("pid"), encoding: .utf8)
             .trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
         #expect(pid > 0 && kill(pid, 0) != 0)
