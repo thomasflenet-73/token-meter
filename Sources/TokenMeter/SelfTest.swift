@@ -685,6 +685,7 @@ enum SelfTest {
             check("T-03b the main window is open for the window checks", false)
             return
         }
+        projectColumnsChecks()
         let projects = model.usage.projects.map(\.id)
         guard projects.count >= 2 else {
             check("T-03b there are projects to choose", false, "\(projects.count)")
@@ -697,7 +698,12 @@ enum SelfTest {
         // The smallest the window allows (App.swift), the widths of the crash, the start size, the screen.
         let widths: [CGFloat] = [760, 800, 860, 920, 980, 1040, 1100, 1280, widest]
         let delays: [Double] = [0, 0.05, 0.3]
-        var pathA = 0, pathB = 0, shownA = 0, shownB = 0, beside = 0
+        var pathA = 0, pathB = 0, shownA = 0, shownB = 0, beside = 0, linked = 0, sized = 0, escaped = 0
+        func resize(_ width: CGFloat) async {
+            window.setContentSize(NSSize(width: width, height: height))
+            await wait(0.2)
+            if abs((window.contentView?.bounds.width ?? 0) - width) < 0.5 { sized += 1 }
+        }
         for round in 0..<rounds {
             for (index, width) in widths.enumerated() {
                 let delay = delays[(round + index) % delays.count]
@@ -705,8 +711,7 @@ enum SelfTest {
                 model.usage.selectedProject = nil
                 model.sidebar = .activite
                 await wait(0.1)
-                window.setContentSize(NSSize(width: width, height: height))
-                await wait(0.2)
+                await resize(width)
                 model.sidebar = .projets
                 await wait(delay)
                 model.usage.selectedProject = projects[(round + index) % projects.count]
@@ -717,20 +722,24 @@ enum SelfTest {
                 }
                 model.usage.selectedProject = projects[(round + index + 1) % projects.count]
                 await wait(0.3)
-                window.setContentSize(NSSize(width: widths[(index + 3) % widths.count], height: height))
-                await wait(0.3)
+                await resize(widths[(index + 3) % widths.count])
+                await wait(0.1)
+                // Escape closes the detail, beside the list or in its place.
+                if pressEscape(in: window) {
+                    await wait(0.2)
+                    if model.usage.selectedProject == nil { escaped += 1 }
+                }
                 model.usage.selectedProject = nil
                 await wait(0.2)
                 pathA += 1
 
                 // Path of ticket 01: a project chosen, another page in a narrow window,
-                // then back to Projets at another width (the start size first).
+                // then back to Projets at another width.
                 model.usage.selectedProject = projects[index % projects.count]
                 await wait(0.2)
                 model.sidebar = .activite
                 await wait(0.2)
-                window.setContentSize(NSSize(width: 760, height: height))
-                await wait(0.2)
+                await resize(760)
                 window.setContentSize(NSSize(width: width, height: height))
                 await wait(delay)
                 model.sidebar = .projets
@@ -742,6 +751,7 @@ enum SelfTest {
                 model.usage.selectedProject = projects[(index + 1) % projects.count]
                 model.sidebar = .projets
                 await wait(0.4)
+                if detailShown(model, in: window) { linked += 1 }
                 model.usage.selectedProject = nil
                 pathB += 1
             }
@@ -751,6 +761,9 @@ enum SelfTest {
         check("T-03b choosing a project at \(widths.count) widths from 760 to \(Int(widest)), \(rounds)×, in \(lang): the app keeps running and the detail shows",
               pathA == total && shownA == total && beside > 0 && beside < total,
               "\(pathA) runs, detail shown \(shownA) of \(total), beside the list \(beside)")
+        check("T-03b the window took every width asked (\(3 * total) resizes)", sized == 3 * total, "\(sized)")
+        check("T-03b Escape closes the detail, beside the list or in its place", escaped == total, "\(escaped) of \(total)")
+        check("T-03b the Overview's link opens the project's detail", linked == total, "\(linked) of \(total)")
         print("INFO T-03b the detail was beside the list \(beside) times and in its place \(shownA - beside) times")
         check("T-03 back on Projets with a project chosen after a narrow window, at \(widths.count) widths, \(rounds)×, in \(lang): the app keeps running and the detail shows",
               pathB == total && shownB == total, "\(pathB) runs, detail shown \(shownB) of \(total)")
@@ -759,11 +772,34 @@ enum SelfTest {
         await wait(0.5)
     }
 
-    /// The project's detail is on screen (DetailPane): beside the list at its
-    /// full panel width, or in the list's place.
+    /// The project's detail is on screen (DetailPane), whole, inside the
+    /// window: beside the list at its full panel width, or in the list's place.
     private static func detailShown(_ model: AppModel, in window: NSWindow) -> Bool {
-        model.usage.selectedProject != nil
-            && (DetailPaneProbe.beside ? DetailPaneProbe.width == DetailPane<EmptyView, EmptyView>.panelWidth : DetailPaneProbe.width >= 280)
+        let frame = DetailPaneProbe.frame
+        let inside = (window.contentView?.bounds.width).map { frame.minX >= 0 && frame.maxX <= $0 + 0.5 } ?? false
+        let wide = DetailPaneProbe.beside ? abs(frame.width - DetailPane<EmptyView, EmptyView>.panelWidth) < 0.5 : frame.width >= 280
+        return model.usage.selectedProject != nil && inside && wide && frame.height > 0
+    }
+
+    /// Escape, as the keyboard sends it, to the window's controls (no focus taken).
+    private static func pressEscape(in window: NSWindow) -> Bool {
+        guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                           windowNumber: window.windowNumber, context: nil, characters: "\u{1b}",
+                                           charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53) else { return false }
+        return window.performKeyEquivalent(with: event)
+    }
+
+    /// Ticket 03b: the columns of the projects' table that fit, the sorted one first.
+    private static func projectColumnsChecks() {
+        let narrow = ProjectColumns(width: ProjectColumns.base)
+        let wide = ProjectColumns(width: 1000)
+        check("T-03b a narrow table keeps Project, Cost and Last Used only, a wide one shows every column",
+              !narrow.tokens && !narrow.responses && !narrow.sessions && wide.tokens && wide.responses && wide.sessions)
+        let one = ProjectColumns(width: ProjectColumns.base + ProjectColumns.more)
+        let sorted = ProjectColumns(width: ProjectColumns.base + ProjectColumns.more, sortedBy: \ProjectUsage.sessions)
+        let forced = ProjectColumns(width: ProjectColumns.base, sortedBy: \ProjectUsage.responses)
+        check("T-03b the column the table is sorted by shows first, even with no room",
+              one.tokens && !one.sessions && sorted.sessions && !sorted.tokens && forced.responses && !forced.tokens)
     }
 
     private static func activityChecks() async {

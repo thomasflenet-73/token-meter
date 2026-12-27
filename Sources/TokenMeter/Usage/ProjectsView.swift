@@ -28,7 +28,7 @@ struct ProjectsView: View {
                                backTitle: String(localized: "All Projects", comment: "Back button above a project’s detail, in a narrow window"),
                                closeHelp: String(localized: "Close the project’s detail (Escape)", comment: "Help of the button that closes a project’s detail"),
                                close: { usage.selectedProject = nil }) { width in
-                        table(ProjectColumns(width: width))
+                        table(ProjectColumns(width: width, sortedBy: usage.projectOrder.first?.keyPath))
                     } detail: {
                         ProjectDetailView()
                     }
@@ -102,25 +102,36 @@ struct ProjectsView: View {
 }
 
 /// Which columns of the projects' table fit in its width (ticket 03b). Project,
-/// Cost and Last Used always show; Tokens, then Responses, then Sessions join
-/// as the table gets wider. A narrow window, or the detail open beside the
-/// list, drops them instead of hiding Last Used past the table's edge. The
-/// detail shows them for the chosen project.
+/// Cost and Last Used always show. Tokens, then Responses, then Sessions join
+/// as the table gets wider, the column the table is sorted by first: a list is
+/// never sorted by a column that cannot be seen. A narrow window, or the detail
+/// open beside the list, drops them instead of hiding Last Used past the
+/// table's edge. The detail shows them for the chosen project.
 struct ProjectColumns {
     /// Project, Cost and Last Used at their ideal widths, with the table's spacing.
     static let base: CGFloat = 460
-    static let tokensFrom: CGFloat = base + 88
-    static let responsesFrom: CGFloat = tokensFrom + 92
-    static let sessionsFrom: CGFloat = responsesFrom + 88
+    /// What each more column needs, with its spacing.
+    static let more: CGFloat = 92
 
-    let tokens: Bool
-    let responses: Bool
-    let sessions: Bool
+    private(set) var tokens = false
+    private(set) var responses = false
+    private(set) var sessions = false
 
-    init(width: CGFloat) {
-        tokens = width >= Self.tokensFrom
-        responses = width >= Self.responsesFrom
-        sessions = width >= Self.sessionsFrom
+    init(width: CGFloat, sortedBy: PartialKeyPath<ProjectUsage>? = nil) {
+        var order: [PartialKeyPath<ProjectUsage>] = [\.tokenTotal, \.responses, \.sessions]
+        if let sortedBy, let index = order.firstIndex(of: sortedBy) {
+            order.insert(order.remove(at: index), at: 0)
+        }
+        let room = max(0, Int(((width - Self.base) / Self.more).rounded(.down)))
+        // The sorted column shows even when there is no room for any: one column scrolls, the sort stays visible.
+        let count = min(order.count, max(room, order.first == sortedBy ? 1 : 0))
+        for key in order.prefix(count) {
+            switch key {
+            case \ProjectUsage.tokenTotal: tokens = true
+            case \ProjectUsage.responses: responses = true
+            default: sessions = true
+            }
+        }
     }
 }
 

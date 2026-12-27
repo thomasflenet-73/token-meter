@@ -100,23 +100,23 @@ struct DetailPane<Main: View, Detail: View>: View {
     }
 }
 
-/// What the self-test reads to know the detail is on screen: its width and
-/// whether it sits beside the list. Written on every layout of the detail,
-/// cleared when it goes away.
+/// What the self-test reads to know the detail is on screen: its frame in
+/// the window and whether it sits beside the list. Written on every layout of
+/// the detail, cleared when it goes away.
 @MainActor
 enum DetailPaneProbe {
-    static var width: CGFloat = 0
+    static var frame: CGRect = .zero
     static var beside = false
 
     struct Measure: ViewModifier {
         let beside: Bool
         func body(content: Content) -> some View {
             content
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-                    DetailPaneProbe.width = width
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                    DetailPaneProbe.frame = frame
                     DetailPaneProbe.beside = beside
                 }
-                .onDisappear { if DetailPaneProbe.beside == beside { DetailPaneProbe.width = 0 } }
+                .onDisappear { if DetailPaneProbe.beside == beside { DetailPaneProbe.frame = .zero } }
         }
     }
 }

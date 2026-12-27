@@ -1077,6 +1077,16 @@
         }
       }
     },
+    "Close Project Detail" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermer le détail du projet"
+          }
+        }
+      }
+    },
     "Close the day’s detail (Escape)" : {
       "localizations" : {
         "fr" : {

@@ -66,6 +66,9 @@ struct TokenMeterApp: App {
                     model.activity.toggleDetail(model.activity.focusDay ?? DayKey(Store.today))
                 }
                 .keyboardShortcut("d", modifiers: .command)
+                // Ticket 03b: the project's detail also closes from the menu bar (Escape in the page).
+                Button("Close Project Detail") { model.usage.selectedProject = nil }
+                    .disabled(model.usage.selectedProject == nil || model.sidebar != .projets)
                 Divider()
                 // P-015: the banner of a replaced database also closes from the menu bar.
                 Button("Hide Repair Notice") { model.dismissRepairNotice() }
