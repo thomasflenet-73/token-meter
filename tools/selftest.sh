@@ -25,7 +25,7 @@ echo "first launch, in French"
 APP_LANGUAGE=fr APP_REGION=fr_FR APP_EXPECT_LANGUAGE=fr APP_EXPECT_REGION=fr_FR APP_STORE=$store $app --selftest &
 pid=$!
 "$repo/tools/skip-reopen.sh" $pid &
-( sleep 900; kill $pid 2>/dev/null && echo "stopped: no answer after 900 s" ) &
+( sleep 900 >/dev/null 2>&1; kill $pid 2>/dev/null && echo "stopped: no answer after 900 s" ) &
 watchdog=$!
 wait $pid
 result=$?
@@ -36,7 +36,7 @@ rm -rf ~/Library/Saved\ Application\ State/org.tokenmeter.app.savedState
 APP_LANGUAGE=en APP_REGION=en_FR APP_EXPECT_LANGUAGE=en APP_EXPECT_REGION=en_FR APP_STORE=$store $app --selftest --second-launch &
 pid=$!
 "$repo/tools/skip-reopen.sh" $pid &
-( sleep 900; kill $pid 2>/dev/null && echo "stopped: no answer after 900 s" ) &
+( sleep 900 >/dev/null 2>&1; kill $pid 2>/dev/null && echo "stopped: no answer after 900 s" ) &
 watchdog=$!
 wait $pid
 result=$?

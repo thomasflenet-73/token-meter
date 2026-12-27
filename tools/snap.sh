@@ -36,7 +36,7 @@ for locale in $locales; do
     APP_STORE=$store APP_SEED=1 APP_SNAPSHOT=$shots/$locale $app "$@" &
   pid=$!
   "$repo/tools/skip-reopen.sh" $pid &
-  ( sleep 1500; kill $pid 2>/dev/null && echo "stopped: no answer after 1500 s" ) &
+  ( sleep 1500 >/dev/null 2>&1; kill $pid 2>/dev/null && echo "stopped: no answer after 1500 s" ) &
   watchdog=$!
   wait $pid || code=1
   kill $watchdog 2>/dev/null

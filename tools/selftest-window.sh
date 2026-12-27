@@ -22,7 +22,7 @@ for pair in "fr fr_FR" "en en_US"; do
   APP_LANGUAGE=${parts[1]} APP_REGION=${parts[2]} APP_SELFTEST_WINDOW_ONLY=$rounds APP_STORE=$store $app --selftest &
   pid=$!
   "$repo/tools/skip-reopen.sh" $pid &
-  ( sleep $(( 120 + rounds * 90 )); kill $pid 2>/dev/null && echo "stopped: no answer" ) &
+  ( sleep $(( 120 + rounds * 90 )) >/dev/null 2>&1; kill $pid 2>/dev/null && echo "stopped: no answer" ) &
   watchdog=$!
   wait $pid
   result=$?
