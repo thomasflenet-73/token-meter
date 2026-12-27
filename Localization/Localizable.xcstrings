@@ -877,6 +877,17 @@
         }
       }
     },
+    "All Projects" : {
+      "comment" : "Back button above a project’s detail, in a narrow window",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les projets"
+          }
+        }
+      }
+    },
     "Allow it in System Settings > General > Login Items & Extensions" : {
       "localizations" : {
         "fr" : {
@@ -1056,11 +1067,22 @@
       }
     },
     "Close" : {
+      "comment" : "Closes a detail panel",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fermer"
+          }
+        }
+      }
+    },
+    "Close Project Detail" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermer le détail du projet"
           }
         }
       }
@@ -1071,6 +1093,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fermer le détail du jour (Échap)"
+          }
+        }
+      }
+    },
+    "Close the project’s detail (Escape)" : {
+      "comment" : "Help of the button that closes a project’s detail",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermer le détail du projet (Échap)"
           }
         }
       }

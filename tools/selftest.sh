@@ -21,7 +21,24 @@ rm -rf $logs && cp -R "$APP_LOGS" $logs
 export APP_REFERENCE="$repo/Fixtures/claude/reference.json"
 export APP_LOGS=$logs
 echo "first launch, in French"
-APP_LANGUAGE=fr APP_REGION=fr_FR APP_EXPECT_LANGUAGE=fr APP_EXPECT_REGION=fr_FR APP_STORE=$store $app --selftest || exit 1
+# After a crash, macOS asks at the next launch whether to reopen the windows: skip-reopen.sh answers.
+APP_LANGUAGE=fr APP_REGION=fr_FR APP_EXPECT_LANGUAGE=fr APP_EXPECT_REGION=fr_FR APP_STORE=$store $app --selftest &
+pid=$!
+"$repo/tools/skip-reopen.sh" $pid &
+( sleep 900; kill $pid 2>/dev/null && echo "stopped: no answer after 900 s" ) &
+watchdog=$!
+wait $pid
+result=$?
+kill $watchdog 2>/dev/null
+(( result == 0 )) || exit 1
 echo "second launch, same database, in English with a French region"
 rm -rf ~/Library/Saved\ Application\ State/org.tokenmeter.app.savedState
-APP_LANGUAGE=en APP_REGION=en_FR APP_EXPECT_LANGUAGE=en APP_EXPECT_REGION=en_FR APP_STORE=$store $app --selftest --second-launch
+APP_LANGUAGE=en APP_REGION=en_FR APP_EXPECT_LANGUAGE=en APP_EXPECT_REGION=en_FR APP_STORE=$store $app --selftest --second-launch &
+pid=$!
+"$repo/tools/skip-reopen.sh" $pid &
+( sleep 900; kill $pid 2>/dev/null && echo "stopped: no answer after 900 s" ) &
+watchdog=$!
+wait $pid
+result=$?
+kill $watchdog 2>/dev/null
+exit $result

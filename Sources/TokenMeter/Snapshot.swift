@@ -42,6 +42,8 @@ enum Snapshot {
             model.usage.period = .standard
             await model.usage.refreshNow()
             await writeDataWords(model, dir: dir)
+            // The window's start size (App.swift), whatever size an earlier run left behind.
+            NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }?.setContentSize(NSSize(width: 1100, height: 720))
             for mode in ["light", "dark"] {
                 NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
                 for page in SidebarItem.allCases where only?.contains(page.rawValue) ?? true {
@@ -94,8 +96,22 @@ enum Snapshot {
         model.usage.period = .months12
         await settle()
         capture(to: "\(dir)/projets-12m-\(mode).png")
-        model.usage.selectedProject = nil
         model.usage.period = .standard
+        // Ticket 03b: the detail in a small window. At 1000 it stays beside the
+        // list, at the narrowest (760) it takes the list's place.
+        if let window = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }) {
+            let original = window.contentView?.bounds.size ?? NSSize(width: 1100, height: 720)
+            for (name, width) in [("1000", 1000.0), ("etroit", 760.0)] {
+                window.setContentSize(NSSize(width: width, height: original.height))
+                await settle()
+                capture(to: "\(dir)/projets-detail-\(name)-\(mode).png")
+            }
+            model.usage.selectedProject = nil
+            await settle()
+            capture(to: "\(dir)/projets-etroit-\(mode).png")
+            window.setContentSize(original)
+        }
+        model.usage.selectedProject = nil
         await settle()
     }
 

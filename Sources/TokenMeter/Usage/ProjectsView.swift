@@ -3,16 +3,10 @@ import TokenMeterKit
 import SwiftUI
 
 /// Projets (S-012): every project of the period, the most expensive first,
-/// sortable by any column. A click opens its detail on the right (S-013).
+/// sortable by any column. A click opens its detail (S-013): beside the list,
+/// or in its place when the window is narrow (`DetailPane`, ticket 03b).
 struct ProjectsView: View {
     @Environment(AppModel.self) private var model
-    /// The inspector opens one turn after the page is on screen, never in the
-    /// same pass. A project stays chosen while another page shows: coming back
-    /// to Projets with it would build the page and its inspector at once, and
-    /// after a narrow window SwiftUI's split view then never settles on a width
-    /// (AppKit stops the app: "more Update Constraints in Window passes than
-    /// there are views"). SelfTest checks this path (T-03).
-    @State private var onScreen = false
 
     var body: some View {
         @Bindable var usage = model.usage
@@ -29,20 +23,20 @@ struct ProjectsView: View {
                         .padding(Space.margin)
                         .gridProbe("header", area: "page")
                     Divider()
-                    table
+                    DetailPane(isPresented: usage.selectedProject != nil,
+                               listMinimum: ProjectColumns.base,
+                               backTitle: String(localized: "All Projects", comment: "Back button above a project’s detail, in a narrow window"),
+                               closeHelp: String(localized: "Close the project’s detail (Escape)", comment: "Help of the button that closes a project’s detail"),
+                               close: { usage.selectedProject = nil }) { width in
+                        table(ProjectColumns(width: width, sortedBy: usage.projectOrder.first?.keyPath))
+                    } detail: {
+                        ProjectDetailView()
+                    }
                 }
                 .gridArea("page", inset: 0)
             }
         }
         .navigationTitle(SidebarItem.projets.title)
-        .onAppear { DispatchQueue.main.async { onScreen = true } }
-        .onDisappear { onScreen = false }
-        .inspector(isPresented: Binding(
-            get: { onScreen && usage.selectedProject != nil },
-            set: { if !$0 { usage.selectedProject = nil } })) {
-            ProjectDetailView()
-                .inspectorColumnWidth(min: 280, ideal: 320, max: 520)
-        }
     }
 
     private func header(_ usage: UsageModel) -> some View {
@@ -54,7 +48,7 @@ struct ProjectsView: View {
         }
     }
 
-    private var table: some View {
+    private func table(_ columns: ProjectColumns) -> some View {
         @Bindable var usage = model.usage
         let most = usage.projects.map(\.cost).max() ?? 0
         return Table(usage.sortedProjects, selection: $usage.selectedProject, sortOrder: $usage.projectOrder) {
@@ -73,30 +67,71 @@ struct ProjectsView: View {
             }
             .width(min: 136, ideal: 148)
             .alignment(.numeric)
-            TableColumn("Tokens", value: \.tokenTotal) { project in
-                Text(Formats.tokenCount(project.tokenTotal)).monospacedDigit()
+            if columns.tokens {
+                TableColumn("Tokens", value: \.tokenTotal) { project in
+                    Text(Formats.tokenCount(project.tokenTotal)).monospacedDigit()
+                }
+                .width(min: 56, ideal: 72)
+                .alignment(.numeric)
             }
-            .width(min: 56, ideal: 72)
-            .alignment(.numeric)
-            TableColumn("Responses", value: \.responses) { project in
-                Text(Formats.integer(project.responses)).monospacedDigit()
+            if columns.responses {
+                TableColumn("Responses", value: \.responses) { project in
+                    Text(Formats.integer(project.responses)).monospacedDigit()
+                }
+                .width(min: 64, ideal: 76)
+                .alignment(.numeric)
             }
-            .width(min: 64, ideal: 76)
-            .alignment(.numeric)
-            TableColumn("Sessions", value: \.sessions) { project in
-                Text(Formats.integer(project.sessions)).monospacedDigit()
+            if columns.sessions {
+                TableColumn("Sessions", value: \.sessions) { project in
+                    Text(Formats.integer(project.sessions)).monospacedDigit()
+                }
+                .width(min: 60, ideal: 72)
+                .alignment(.numeric)
             }
-            .width(min: 60, ideal: 72)
-            .alignment(.numeric)
             TableColumn("Last Used", value: \.lastUsedSort) { project in
                 Text(project.lastUsed.map { Formats.shortDate(DayKey($0)) } ?? "")
                     .monospacedDigit()
             }
-            .width(min: 96, ideal: 132)
+            // Wide enough for its French title, « Dernière utilisation », with the sort arrow.
+            .width(min: 140, ideal: 140)
         }
         .alternatingRowBackgrounds(.disabled)
         .environment(\.defaultMinListRowHeight, ChartStyle.rowHeight)
         .onExitCommand { usage.selectedProject = nil }
+    }
+}
+
+/// Which columns of the projects' table fit in its width (ticket 03b). Project,
+/// Cost and Last Used always show. Tokens, then Responses, then Sessions join
+/// as the table gets wider, the column the table is sorted by first: a list is
+/// never sorted by a column that cannot be seen. A narrow window, or the detail
+/// open beside the list, drops them instead of hiding Last Used past the
+/// table's edge. The detail shows them for the chosen project.
+struct ProjectColumns {
+    /// Project, Cost and Last Used at their ideal widths, with the table's spacing.
+    static let base: CGFloat = 460
+    /// What each more column needs, with its spacing.
+    static let more: CGFloat = 92
+
+    private(set) var tokens = false
+    private(set) var responses = false
+    private(set) var sessions = false
+
+    init(width: CGFloat, sortedBy: PartialKeyPath<ProjectUsage>? = nil) {
+        var order: [PartialKeyPath<ProjectUsage>] = [\.tokenTotal, \.responses, \.sessions]
+        if let sortedBy, let index = order.firstIndex(of: sortedBy) {
+            order.insert(order.remove(at: index), at: 0)
+        }
+        let room = max(0, Int(((width - Self.base) / Self.more).rounded(.down)))
+        // The sorted column shows even when there is no room for any: one column scrolls, the sort stays visible.
+        let count = min(order.count, max(room, order.first == sortedBy ? 1 : 0))
+        for key in order.prefix(count) {
+            switch key {
+            case \ProjectUsage.tokenTotal: tokens = true
+            case \ProjectUsage.responses: responses = true
+            default: sessions = true
+            }
+        }
     }
 }
 
