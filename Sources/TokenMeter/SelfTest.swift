@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import CryptoKit
 import TokenMeterKit
 import TokenMeterUI
@@ -34,14 +35,19 @@ enum SelfTest {
             check("the logs are a copy of the fake logs in /tmp", Store.logsFolder.path.hasPrefix("/tmp") || Store.logsFolder.path.hasPrefix("/private/tmp"))
             languageChecks()
 
-            if CommandLine.arguments.contains("--second-launch") {
+            // tools/selftest-window.sh: only the window checks of ticket 03b, many rounds.
+            if let rounds = ProcessInfo.processInfo.environment["APP_SELFTEST_WINDOW_ONLY"].flatMap(Int.init) {
+                await engineReady(model)
+                await projectDetailWindowChecks(model, rounds: rounds)
+            } else if CommandLine.arguments.contains("--second-launch") {
                 await secondLaunchChecks(model.activity)
                 rememberedChoicesChecks(model)
+                await projectDetailWindowChecks(model, rounds: 1)
             } else {
                 await engineChecks(model.activity, usage: model.usage)
                 await agentChecks(model.engine, activity: model.activity)
                 await activityChecks()
-                await inspectorAfterNarrowWindowCheck(model)
+                await projectDetailWindowChecks(model, rounds: 1)
                 await historyChecks()
                 await priceChecks(model)
                 // Choices the second launch must find again (S-010, S-015).
@@ -660,53 +666,99 @@ enum SelfTest {
         check("T-03 dates follow the region, in the language's words", date == longDate, date)
     }
 
-    /// Ticket 01 found it, ticket 03 fixed it: a project chosen, the Activité
-    /// page in a narrow window, then back to Projets at the starting size.
-    /// The page and its inspector used to be built in one pass and SwiftUI's
-    /// split view never settled: AppKit stopped the app. A crash here ends the
-    /// self-test with an error.
-    private static func inspectorAfterNarrowWindowCheck(_ model: AppModel) async {
-        func settle() async { try? await Task.sleep(for: .seconds(1)) }
+    /// Waits until the figures are read, so Projets has projects to choose.
+    private static func engineReady(_ model: AppModel) async {
+        for _ in 0..<100 where model.usage.projects.isEmpty {
+            try? await Task.sleep(for: .seconds(0.1))
+        }
+    }
+
+    /// Ticket 03b: choosing a project in a narrow window stopped the app
+    /// ("more Update Constraints in Window passes than there are views"), and
+    /// the path of ticket 01 (back on Projets with a project chosen, after a
+    /// narrow window) did too, now and then. Both gestures, at every width
+    /// from the smallest to the screen's, with several delays: the crash
+    /// depended on the moment as much as on the width. A crash ends the run.
+    static func projectDetailWindowChecks(_ model: AppModel, rounds: Int) async {
+        func wait(_ seconds: Double) async { if seconds > 0 { try? await Task.sleep(for: .seconds(seconds)) } }
         guard let window = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }) else {
-            check("T-03 the main window is open for the inspector check", false)
+            check("T-03b the main window is open for the window checks", false)
+            return
+        }
+        let projects = model.usage.projects.map(\.id)
+        guard projects.count >= 2 else {
+            check("T-03b there are projects to choose", false, "\(projects.count)")
             return
         }
         let original = window.contentView?.bounds.size ?? NSSize(width: 1100, height: 720)
-        let start = NSSize(width: 1100, height: 720)   // the window's default size (App.swift)
-        window.setContentSize(start)
-        model.sidebar = .projets
-        await settle()
-        model.usage.selectedProject = model.usage.projects.first?.id
-        await settle()
-        model.sidebar = .activite
-        await settle()
-        window.setContentSize(NSSize(width: 760, height: start.height))
-        await settle()
-        window.setContentSize(start)
-        await settle()
-        model.sidebar = .projets
-        try? await Task.sleep(for: .seconds(1.5))
-        check("T-03 back on Projets with a project chosen after a narrow window, its detail opens and the app keeps running",
-              model.usage.selectedProject != nil && inspectorWidth(in: window) >= 280, "inspector \(Int(inspectorWidth(in: window))) pt")
-        model.usage.selectedProject = nil
+        let height: CGFloat = 720
+        let screen = window.screen?.visibleFrame.width ?? 1440
+        let widest = max(1100, (screen - 40).rounded(.down))
+        // The smallest the window allows (App.swift), the widths of the crash, the start size, the screen.
+        let widths: [CGFloat] = [760, 800, 860, 920, 980, 1040, 1100, 1280, widest]
+        let delays: [Double] = [0, 0.05, 0.3]
+        var pathA = 0, pathB = 0, shownA = 0, shownB = 0
+        for round in 0..<rounds {
+            for (index, width) in widths.enumerated() {
+                let delay = delays[(round + index) % delays.count]
+                // Path of ticket 03b: a narrow window, Projets, choose a project, then another.
+                model.usage.selectedProject = nil
+                model.sidebar = .activite
+                await wait(0.1)
+                window.setContentSize(NSSize(width: width, height: height))
+                await wait(0.2)
+                model.sidebar = .projets
+                await wait(delay)
+                model.usage.selectedProject = projects[(round + index) % projects.count]
+                await wait(0.5)
+                if detailShown(model, in: window) { shownA += 1 }
+                model.usage.selectedProject = projects[(round + index + 1) % projects.count]
+                await wait(0.3)
+                window.setContentSize(NSSize(width: widths[(index + 3) % widths.count], height: height))
+                await wait(0.3)
+                model.usage.selectedProject = nil
+                await wait(0.2)
+                pathA += 1
+
+                // Path of ticket 01: a project chosen, another page in a narrow window,
+                // then back to Projets at another width (the start size first).
+                model.usage.selectedProject = projects[index % projects.count]
+                await wait(0.2)
+                model.sidebar = .activite
+                await wait(0.2)
+                window.setContentSize(NSSize(width: 760, height: height))
+                await wait(0.2)
+                window.setContentSize(NSSize(width: width, height: height))
+                await wait(delay)
+                model.sidebar = .projets
+                await wait(0.6)
+                if detailShown(model, in: window) { shownB += 1 }
+                // The Overview's link: choose and change page in one go.
+                model.sidebar = .vueEnsemble
+                await wait(0.2)
+                model.usage.selectedProject = projects[(index + 1) % projects.count]
+                model.sidebar = .projets
+                await wait(0.4)
+                model.usage.selectedProject = nil
+                pathB += 1
+            }
+        }
+        let total = rounds * widths.count
+        let lang = Bundle.main.preferredLocalizations.first ?? ""
+        check("T-03b choosing a project at \(widths.count) widths from 760 to \(Int(widest)), \(rounds)×, in \(lang): the app keeps running and the detail shows",
+              pathA == total && shownA == total, "\(pathA) runs, detail shown \(shownA) of \(total)")
+        check("T-03 back on Projets with a project chosen after a narrow window, at \(widths.count) widths, \(rounds)×, in \(lang): the app keeps running and the detail shows",
+              pathB == total && shownB == total, "\(pathB) runs, detail shown \(shownB) of \(total)")
         model.sidebar = .activite
         window.setContentSize(original)
-        await settle()
+        await wait(0.5)
     }
 
-    /// The width of the open inspector: the second column of the innermost
-    /// split view (the outer one holds the sidebar), 0 when it is hidden.
-    private static func inspectorWidth(in window: NSWindow) -> CGFloat {
-        var deepest = (depth: -1, width: CGFloat(0))
-        func walk(_ view: NSView, _ depth: Int) {
-            if let split = view as? NSSplitView, split.isVertical, split.arrangedSubviews.count == 2,
-               let side = split.arrangedSubviews.last, depth > deepest.depth {
-                deepest = (depth, side.isHidden ? 0 : side.frame.width)
-            }
-            for sub in view.subviews { walk(sub, depth + 1) }
-        }
-        if let root = window.contentView { walk(root, 0) }
-        return deepest.width
+    /// The project's detail is on screen (DetailPane): beside the list at its
+    /// full panel width, or in the list's place.
+    private static func detailShown(_ model: AppModel, in window: NSWindow) -> Bool {
+        model.usage.selectedProject != nil
+            && (DetailPaneProbe.beside ? DetailPaneProbe.width == DetailPane<EmptyView, EmptyView>.panelWidth : DetailPaneProbe.width >= 280)
     }
 
     private static func activityChecks() async {
