@@ -697,7 +697,7 @@ enum SelfTest {
         // The smallest the window allows (App.swift), the widths of the crash, the start size, the screen.
         let widths: [CGFloat] = [760, 800, 860, 920, 980, 1040, 1100, 1280, widest]
         let delays: [Double] = [0, 0.05, 0.3]
-        var pathA = 0, pathB = 0, shownA = 0, shownB = 0
+        var pathA = 0, pathB = 0, shownA = 0, shownB = 0, beside = 0
         for round in 0..<rounds {
             for (index, width) in widths.enumerated() {
                 let delay = delays[(round + index) % delays.count]
@@ -711,7 +711,10 @@ enum SelfTest {
                 await wait(delay)
                 model.usage.selectedProject = projects[(round + index) % projects.count]
                 await wait(0.5)
-                if detailShown(model, in: window) { shownA += 1 }
+                if detailShown(model, in: window) {
+                    shownA += 1
+                    if DetailPaneProbe.beside { beside += 1 }
+                }
                 model.usage.selectedProject = projects[(round + index + 1) % projects.count]
                 await wait(0.3)
                 window.setContentSize(NSSize(width: widths[(index + 3) % widths.count], height: height))
@@ -746,7 +749,9 @@ enum SelfTest {
         let total = rounds * widths.count
         let lang = Bundle.main.preferredLocalizations.first ?? ""
         check("T-03b choosing a project at \(widths.count) widths from 760 to \(Int(widest)), \(rounds)×, in \(lang): the app keeps running and the detail shows",
-              pathA == total && shownA == total, "\(pathA) runs, detail shown \(shownA) of \(total)")
+              pathA == total && shownA == total && beside > 0 && beside < total,
+              "\(pathA) runs, detail shown \(shownA) of \(total), beside the list \(beside)")
+        print("INFO T-03b the detail was beside the list \(beside) times and in its place \(shownA - beside) times")
         check("T-03 back on Projets with a project chosen after a narrow window, at \(widths.count) widths, \(rounds)×, in \(lang): the app keeps running and the detail shows",
               pathB == total && shownB == total, "\(pathB) runs, detail shown \(shownB) of \(total)")
         model.sidebar = .activite
