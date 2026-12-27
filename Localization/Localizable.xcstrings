@@ -1281,6 +1281,16 @@
         }
       }
     },
+    "Hide Repair Notice" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer l’avis de réparation"
+          }
+        }
+      }
+    },
     "Indigo" : {
       "comment" : "Accent color",
       "localizations" : {

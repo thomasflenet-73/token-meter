@@ -140,7 +140,7 @@ struct HistoryTests {
         engine.stop()
     }
 
-    @Test func aBackupDoesNotStopReadingOrWriting() async throws {
+    @Test func aReadHeldOpenOrABackupUnderWayDoesNotStopReadingOrWriting() async throws {
         let ws = try Workspace()
         let engine = ws.engineAt(1)
         let log = EventLog(engine.start())
@@ -281,6 +281,162 @@ struct HistoryTests {
         again.stop()
     }
 
+    @Test(arguments: ["empty", "missing"])
+    func anEmptiedOrMissingDatabaseIsRestoredFromTheBackup(how: String) async throws {
+        let ws = try Workspace()
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        #expect(await waitForFile(ws.backups.appendingPathComponent("TokenMeter-2026-12-01.sqlite")))
+        // After the copy, Claude Code deletes a journal: its answers are only in the copy now.
+        let victim = try #require(ClaudeCodeReader(roots: [ws.logs]).discover().first { !$0.isSubagent && $0.size > 0 })
+        try FileManager.default.removeItem(atPath: victim.path)
+        await engine.refresh()
+        let expected = try await engine.dailyUsage()
+        await closeAll(engine)
+        // SQLite would take an empty or absent file for a new database.
+        if how == "empty" {
+            try Data().write(to: ws.database)
+        } else {
+            for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: ws.database.path + suffix) }
+        }
+        let again = ws.engineAt(2)
+        let log2 = EventLog(again.start())
+        #expect(await log2.waitForFinished())
+        #expect(try await again.dailyUsage() == expected, "the deleted journal's answers come back from the copy")
+        #expect(await again.repairNotice()?.backupDay == "2026-12-01")
+        again.stop()
+    }
+
+    @Test(arguments: [Int64(0), Int64(0x55555555)])
+    func aWipedFormatNumberIsRepaired(version: Int64) async throws {
+        let ws = try Workspace()
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        #expect(await waitForFile(ws.backups.appendingPathComponent("TokenMeter-2026-12-01.sqlite")))
+        let expected = try await engine.dailyUsage()
+        await closeAll(engine)
+        let file = try SQLiteFile(path: ws.database.path, readOnly: false)
+        try file.exec("PRAGMA user_version = \(version)")
+        file.close()
+        let again = ws.engineAt(2)
+        let log2 = EventLog(again.start())
+        #expect(await log2.waitForFinished())
+        #expect(try await again.dailyUsage() == expected)
+        #expect(await again.repairNotice()?.backupDay == "2026-12-01")
+        again.stop()
+    }
+
+    @Test func withoutABackupACutBeforeTheNewDatabaseStillTellsThePerson() async throws {
+        let ws = try Workspace()
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        let expected = try await engine.dailyUsage()
+        await closeAll(engine)
+        try FileManager.default.removeItem(at: ws.backups)
+        try scribble(ws.database, at: 0, count: 100)
+        // The replacement stops right after the damaged file went aside: no database at all.
+        try Repair.replace(ws.database, now: december(2))
+        #expect(!FileManager.default.fileExists(atPath: ws.database.path))
+        let again = ws.engineAt(2)
+        let log2 = EventLog(again.start())
+        #expect(await log2.waitForFinished())
+        #expect(try await again.dailyUsage() == expected)
+        #expect(await again.repairNotice()?.backupDay == nil)
+        #expect(await again.repairNotice() != nil)
+        #expect(!FileManager.default.fileExists(atPath: Repair.pendingNoticeURL(ws.database).path))
+        again.stop()
+    }
+
+    @Test func pagesAskingDuringARepairAtLaunchWaitForIt() async throws {
+        for attempt in 0..<12 {
+            let ws = try Workspace()
+            let engine = ws.engineAt(1)
+            let log = EventLog(engine.start())
+            #expect(await log.waitForFinished())
+            #expect(await waitForFile(ws.backups.appendingPathComponent("TokenMeter-2026-12-01.sqlite")))
+            let expected = try await engine.dailyUsage()
+            await closeAll(engine)
+            let size = try #require(try FileManager.default.attributesOfItem(atPath: ws.database.path)[.size] as? Int)
+            try scribble(ws.database, at: size / 2, count: 64 * 1024)
+            // As the app does at launch: the run opens the database while the
+            // pages ask for totals and the banner asks for its notice.
+            let again = ws.engineAt(2)
+            let log2 = EventLog(again.start())
+            if attempt > 0 { try? await Task.sleep(for: .milliseconds(attempt * 3)) }
+            await withTaskGroup(of: Void.self) { group in
+                for _ in 0..<3 {
+                    group.addTask { _ = try? await again.dailyUsage() }
+                    group.addTask { _ = try? await again.rawTotals() }
+                    group.addTask { _ = await again.repairNotice() }
+                }
+            }
+            #expect(await log2.waitForFinished())
+            #expect(try await again.dailyUsage() == expected, "attempt \(attempt)")
+            #expect(await again.repairNotice()?.backupDay == "2026-12-01", "attempt \(attempt)")
+            // The engine still writes what comes next, and the pages see it.
+            let before = try await again.rawTotals().responses
+            try ws.write("proj/after-repair.jsonl", [answerLine("after-repair-\(attempt)")])
+            await again.refresh()
+            #expect(try await again.rawTotals().responses == before + 1, "attempt \(attempt)")
+            #expect(try await again.writer.quickCheck())
+            again.stop()
+        }
+    }
+
+    @Test func totalsKeptFromAFileThatWasReplacedAreNeverShown() async throws {
+        let ws = try Workspace()
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        await closeAll(engine)
+        let older = ws.root.appendingPathComponent("older.sqlite")
+        try FileManager.default.copyItem(at: ws.database, to: older)
+        let more = ws.engineAt(1)
+        let log2 = EventLog(more.start())
+        #expect(await log2.waitForFinished())
+        try ws.write("proj/one-more.jsonl", [answerLine("one-more")])
+        await more.refresh()
+        await closeAll(more)
+        // One reading connection, closed and opened again on another file
+        // (what a repair does): its totals are those of the new file.
+        let reader = ws.engineAt(1).readerDB
+        try await reader.open()
+        let first = try await reader.usageGroups().reduce(0) { $0 + $1.responses }
+        await reader.close()
+        try FileManager.default.removeItem(at: ws.database)
+        try FileManager.default.copyItem(at: older, to: ws.database)
+        try await reader.open()
+        let second = try await reader.usageGroups().reduce(0) { $0 + $1.responses }
+        await reader.close()
+        #expect(second == first - 1)
+    }
+
+    @Test func copiesCutByACrashAreCleanedUp() async throws {
+        let ws = try Workspace()
+        let engine = ws.engineAt(1)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        #expect(await waitForFile(ws.backups.appendingPathComponent("TokenMeter-2026-12-01.sqlite")))
+        // What a forced quit leaves: a copy and its journal, an hour old; and one under way.
+        let fm = FileManager.default
+        let old = ws.backups.appendingPathComponent("TokenMeter-2026-12-01.sqlite.OLD.partial")
+        let oldJournal = ws.backups.appendingPathComponent("TokenMeter-2026-12-01.sqlite.OLD.partial-journal")
+        let fresh = ws.backups.appendingPathComponent("TokenMeter-2026-12-02.sqlite.NEW.partial")
+        for url in [old, oldJournal, fresh] { try Data(repeating: 1, count: 4096).write(to: url) }
+        for url in [old, oldJournal] {
+            try fm.setAttributes([.modificationDate: Date().addingTimeInterval(-3600)], ofItemAtPath: url.path)
+        }
+        engine.setClock { december(2) }
+        #expect(try await engine.backUpToday() != nil)
+        #expect(!fm.fileExists(atPath: old.path) && !fm.fileExists(atPath: oldJournal.path))
+        #expect(fm.fileExists(atPath: fresh.path), "a copy under way is left alone")
+        #expect(engine.backups().count == 2)
+        engine.stop()
+    }
+
     @Test func aReplacementCutBetweenItsTwoMovesIsFinished() async throws {
         let ws = try Workspace()
         let engine = ws.engineAt(1)
@@ -308,7 +464,7 @@ struct HistoryTests {
         third.stop()
     }
 
-    @Test func aWriteCutInTheMiddleLeavesTheDatabaseWhole() async throws {
+    @Test func aWriteThatFailsBeforeItsEndLeavesNothingHalfDone() async throws {
         let ws = try Workspace()
         let engine = ws.engineAt(1)
         let log = EventLog(engine.start())

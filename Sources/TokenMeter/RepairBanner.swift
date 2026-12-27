@@ -14,8 +14,8 @@ struct RepairBanner: View {
             Label(notice.message(), systemImage: "externaldrive.badge.checkmark")
                 .lineLimit(nil)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            // No Return key: the banner is on every page, and Return belongs to them.
             Button("OK", action: dismiss)
-                .keyboardShortcut(.defaultAction)
         }
         .font(.callout)
         .padding(Space.md)

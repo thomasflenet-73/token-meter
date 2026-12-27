@@ -15,6 +15,8 @@ rm -rf ~/Library/Saved\ Application\ State/org.tokenmeter.app.savedState
 store=/tmp/$tag-self.store
 logs=/tmp/$tag-self-logs
 rm -f $store $store-shm $store-wal
+# Its backups and repair files too: with a healthy backup, a missing store is restored, not new.
+rm -f $store.damaged*(N) $store.restoring $store.repair-notice /tmp/Backups/${store:t:r}-*(N)
 rm -rf $logs && cp -R "$APP_LOGS" $logs
 export APP_REFERENCE="$repo/Fixtures/claude/reference.json"
 export APP_LOGS=$logs

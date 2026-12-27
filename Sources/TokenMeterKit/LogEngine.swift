@@ -35,8 +35,13 @@ public final class LogEngine: UsageEngine, Sendable {
     private let pending = Pending()
     /// What time it is: the day of a backup, the date of a repair. Tests set it.
     private let clock = Mutex<@Sendable () -> Date>({ Date() })
-    /// The day of the last daily backup this engine made or found.
+    /// The day of the last daily backup this engine made, found, or refused.
     private let lastBackupDay = Mutex<DayKey?>(nil)
+    /// The opening or repair under way: one at a time, everyone else waits
+    /// for it (the run, the pages asking for totals, the banner).
+    private let gate = Mutex<Task<Void, Error>?>(nil)
+    /// The writer is open and checked: no need to go through the gate.
+    private let ready = Mutex(false)
 
     struct Control {
         var task: Task<Void, Never>?
@@ -153,8 +158,11 @@ public final class LogEngine: UsageEngine, Sendable {
         let task = control.withLock { $0.task }
         task?.cancel()
         await task?.value
-        await writer.close()
-        await readerDB.close()
+        try? await exclusive { [self] in
+            ready.withLock { $0 = false }
+            await writer.close()
+            await readerDB.close()
+        }
     }
 
     /// Runs a catch-up read of every journal now and returns when it is over.
@@ -168,18 +176,21 @@ public final class LogEngine: UsageEngine, Sendable {
     }
 
     public func dailyUsage() async throws -> [DayKey: DayUsage] {
+        await settled()
         guard try await readerDB.open() else { return [:] }
         let groups = try await readerDB.usageGroups()
         return Self.days(from: groups, prices: prices, timeZone: timeZone)
     }
 
     public func usageSnapshot() async throws -> UsageSnapshot {
+        await settled()
         guard try await readerDB.open() else { return .empty }
         let (groups, spans) = try await readerDB.projectGroups()
         return Self.snapshot(from: groups, spans: spans, prices: prices, timeZone: timeZone)
     }
 
     public func totals(since: Date) async throws -> Totals {
+        await settled()
         guard try await readerDB.open() else { return Totals() }
         var totals = Totals()
         for g in try await readerDB.groups(since: since.timeIntervalSince1970) {
@@ -262,6 +273,7 @@ public final class LogEngine: UsageEngine, Sendable {
 
     /// Raw token sums over everything stored, for checks.
     func rawTotals() async throws -> (responses: Int, tokens: TokenCounts) {
+        await settled()
         guard try await readerDB.open() else { return (0, TokenCounts()) }
         let groups = try await readerDB.usageGroups()
         return (groups.reduce(0) { $0 + $1.responses }, groups.reduce(TokenCounts()) { $0 + $1.tokens })
@@ -322,6 +334,8 @@ public final class LogEngine: UsageEngine, Sendable {
             lastBackupDay.withLock { $0 = day }
             return Backups(database: databaseURL).dailyURL(day)
         case .skippedSmaller:
+            // Not tried again after every pass today: the check of the last copy costs.
+            lastBackupDay.withLock { $0 = day }
             return nil
         }
     }
@@ -379,13 +393,51 @@ public final class LogEngine: UsageEngine, Sendable {
 
     /// Replaces the damaged database by the newest healthy backup (or a new
     /// one when there is none) and opens it; the next pass completes it
-    /// from the logs.
+    /// from the logs. Called inside the gate.
     private func repair() async throws {
         await writer.close()
         await readerDB.close()
-        let notice = try Repair.replace(databaseURL, now: now)
+        try Repair.replace(databaseURL, now: now)
         try await writer.open()
-        if notice.backupDay == nil { try await writer.setMeta(RepairNotice.metaKey, notice.json) }
+        try await keepPendingNotice()
+        // A page that opened the old file meanwhile reads the new one from now on.
+        await readerDB.close()
+    }
+
+    /// A damaged database found by a pass: repaired through the gate, so
+    /// nothing reads or writes the file while it is replaced.
+    private func repairNow() async throws {
+        try await exclusive { [self] in
+            ready.withLock { $0 = false }
+            try await repair()
+            ready.withLock { $0 = true }
+        }
+    }
+
+    /// The notice of a database rebuilt without a backup waits in a file
+    /// next to it until the new database holds it: a cut in between loses nothing.
+    private func keepPendingNotice() async throws {
+        let file = Repair.pendingNoticeURL(databaseURL)
+        guard let data = FileManager.default.contents(atPath: file.path) else { return }
+        try await writer.setMeta(RepairNotice.metaKey, String(decoding: data, as: UTF8.self))
+        try? FileManager.default.removeItem(at: file)
+    }
+
+    /// Runs `work` after every opening or repair before it, never two at once.
+    private func exclusive(_ work: @escaping @Sendable () async throws -> Void) async throws {
+        let task = gate.withLock { previous -> Task<Void, Error> in
+            let before = previous
+            let next = Task { _ = try? await before?.value; try await work() }
+            previous = next
+            return next
+        }
+        try await task.value
+    }
+
+    /// Waits for an opening or repair under way, if any.
+    private func settled() async {
+        let task = gate.withLock { $0 }
+        _ = try? await task?.value
     }
 
     // MARK: The run
@@ -437,7 +489,11 @@ public final class LogEngine: UsageEngine, Sendable {
             if !initialFlagSet { try await writer.setMeta(Self.initialReadKey, "1"); initialFlagSet = true }
         } catch {
             if Task.isCancelled { return }
-            if Self.isDamage(error) { try? await repair() }
+            if Self.isDamage(error) {
+                // The copy put in place is completed at once, then shown.
+                try? await repairNow()
+                pending.wake()
+            }
             needsRetry = true
         }
         events.yield(.finished(sessions: sessions, unreadable: unreadable))
@@ -457,7 +513,10 @@ public final class LogEngine: UsageEngine, Sendable {
                     changed = outcome.changed
                 } catch {
                     if Task.isCancelled { break }
-                    if Self.isDamage(error) { try? await repair() }
+                    if Self.isDamage(error) {
+                        try? await repairNow()
+                        pending.wake()
+                    }
                     needsRetry = true
                 }
                 await backUpIfDue()
@@ -482,17 +541,35 @@ public final class LogEngine: UsageEngine, Sendable {
     /// the next pass completes from the logs, and the app says so
     /// (`repairNotice`). A database of the first format is imported.
     private func openWriter() async throws {
-        if await writer.isOpen { return }
-        Repair.finishInterrupted(databaseURL)
-        var damaged = false
-        do {
-            try await writer.open()
-            damaged = try !(await writer.quickCheck())
-        } catch {
-            guard Self.isDamage(error) else { throw error }
-            damaged = true
+        if ready.withLock({ $0 }) { return }
+        try await exclusive { [self] in
+            if ready.withLock({ $0 }) { return }
+            try await openWriterNow()
+            ready.withLock { $0 = true }
         }
-        if damaged { try await repair() }
+    }
+
+    private func openWriterNow() async throws {
+        Repair.finishInterrupted(databaseURL)
+        Backups(database: databaseURL).sweepPartials()
+        // Emptied, gone, or with a header no format writes, while a healthy
+        // copy waits: SQLite would take it for a new database and the
+        // history would be lost in silence.
+        var damaged = Repair.looksLost(databaseURL)
+        if !damaged {
+            do {
+                try await writer.open()
+                damaged = try !(await writer.quickCheck())
+            } catch {
+                guard Self.isDamage(error) else { throw error }
+                damaged = true
+            }
+        }
+        if damaged {
+            try await repair()
+        } else {
+            try await keepPendingNotice()
+        }
         // Never in the way of the reading: a first-format file that cannot be
         // imported stays where it is, and is tried again at the next launch.
         if let aside = await writer.setAsideFirstFormatURL ?? existingFirstFormat(),

@@ -165,6 +165,7 @@ struct Backups: Sendable {
     /// place, so a copy cut in the middle never takes the place of a good one.
     func copy(to url: URL) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        sweepPartials()
         // A name of its own: two copies of the same day at once never mix.
         let partial = url.path + ".\(UUID().uuidString).partial"
         let source = try SQLiteFile(path: database.path, readOnly: true)
@@ -178,6 +179,19 @@ struct Backups: Sendable {
         } catch {
             try? FileManager.default.removeItem(atPath: partial)
             throw error
+        }
+    }
+
+    /// Copies cut in the middle by a crash or a forced quit (`.partial`, and
+    /// their `-journal`) would stay forever. A copy takes well under a
+    /// minute: an older one is left over, never one under way.
+    func sweepPartials(olderThan age: TimeInterval = 60, now: Date = Date()) {
+        let fm = FileManager.default
+        let names = (try? fm.contentsOfDirectory(atPath: folder.path)) ?? []
+        for name in names where name.contains(".partial") {
+            let path = folder.appendingPathComponent(name).path
+            let date = (try? fm.attributesOfItem(atPath: path)[.modificationDate] as? Date) ?? .distantPast
+            if now.timeIntervalSince(date) > age { try? fm.removeItem(atPath: path) }
         }
     }
 
@@ -226,6 +240,33 @@ struct Backups: Sendable {
 /// the damaged file or the copy in place, never nothing.
 enum Repair {
     static func restoringURL(_ database: URL) -> URL { URL(fileURLWithPath: database.path + ".restoring") }
+    /// The notice of a database rebuilt without a backup, until the new database holds it.
+    static func pendingNoticeURL(_ database: URL) -> URL { URL(fileURLWithPath: database.path + ".repair-notice") }
+
+    /// A database that is gone or empty, or whose header no format of Token
+    /// Meter writes, while a healthy copy is there to take its place. With
+    /// no copy, it is a first launch (or a new start) and nothing is lost.
+    static func looksLost(_ database: URL) -> Bool {
+        let backups = Backups(database: database)
+        guard !backups.all().isEmpty else { return false }
+        let fm = FileManager.default
+        let size = (try? fm.attributesOfItem(atPath: database.path)[.size] as? Int) ?? 0
+        let lost: Bool
+        if !fm.fileExists(atPath: database.path) || size == 0 {
+            // A file emptied with its write-ahead log still full is not lost.
+            let wal = (try? fm.attributesOfItem(atPath: database.path + "-wal")[.size] as? Int) ?? 0
+            lost = wal == 0
+        } else if let file = try? SQLiteFile(path: database.path, readOnly: true) {
+            defer { file.close() }
+            let version = (try? file.int("PRAGMA user_version")) ?? -1
+            let tables = (try? file.int("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='responses'")) ?? 0
+            // 0 with tables: the header was wiped. Past 1000: no format will ever get there.
+            lost = (version == 0 && tables > 0) || version > 1000
+        } else {
+            lost = false // SQLite's own check decides.
+        }
+        return lost && backups.newestHealthy() != nil
+    }
 
     /// A replacement cut between its two moves: the copy is put in place.
     /// A copy left beside a database that is there is dropped.
@@ -245,6 +286,7 @@ enum Repair {
     /// only the last one kept) and puts the newest healthy copy in its place,
     /// marked with the notice the app shows. Without a usable copy, the place
     /// is left empty: the engine starts a new database and reads the logs.
+    @discardableResult
     static func replace(_ database: URL, now: Date) throws -> RepairNotice {
         let fm = FileManager.default
         let backups = Backups(database: database)
@@ -265,6 +307,9 @@ enum Repair {
             let quoted = notice.json.replacingOccurrences(of: "'", with: "''")
             try file.exec("INSERT INTO meta(key,value) VALUES('\(RepairNotice.metaKey)','\(quoted)') ON CONFLICT(key) DO UPDATE SET value=excluded.value")
             file.close()
+        } else {
+            // Written before anything moves: a cut after it still tells the person.
+            try Data(notice.json.utf8).write(to: pendingNoticeURL(database), options: .atomic)
         }
         let aside = database.path + ".damaged"
         for suffix in ["", "-wal", "-shm"] { try? fm.removeItem(atPath: aside + suffix) }

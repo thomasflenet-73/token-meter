@@ -29,6 +29,8 @@ for locale in $locales; do
   # A crashed run leaves saved window state, and the next launch would wait on a "reopen windows?" alert.
   rm -rf ~/Library/Saved\ Application\ State/org.tokenmeter.app.savedState
   rm -f $store $store-shm $store-wal
+  # Its backups and repair files too: with a healthy backup, a missing store is restored, not new.
+  rm -f $store.damaged*(N) $store.restoring $store.repair-notice /tmp/Backups/${store:t:r}-*(N)
   APP_LANGUAGE=${locale%%_*} APP_REGION=$locale APP_SNAPSHOT_PAGES=$only \
     APP_STORE=$store APP_SEED=1 APP_SNAPSHOT=$shots/$locale $app "$@" || code=1
 done

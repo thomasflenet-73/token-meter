@@ -239,6 +239,10 @@ actor Database {
     func close() {
         for s in cache.values { sqlite3_finalize(s) }
         cache = [:]
+        // `data_version` starts again on a new connection: totals kept from
+        // the file before (a repair) would pass for fresh.
+        groupsCache = nil
+        projectGroupsCache = nil
         if let db {
             if !readOnly { _ = sqlite3_exec(db, "PRAGMA wal_checkpoint(TRUNCATE)", nil, nil, nil) }
             sqlite3_close_v2(db)
@@ -719,12 +723,16 @@ actor Database {
         """)
         defer { sqlite3_reset(s) }
         var groups: [UsageGroup] = []
-        while sqlite3_step(s) == SQLITE_ROW {
+        var rc = sqlite3_step(s)
+        while rc == SQLITE_ROW {
+            defer { rc = sqlite3_step(s) }
             let (count, tokens) = sums(s, from: 6)
             groups.append(UsageGroup(slot: Int(sqlite3_column_int64(s, 0)), provider: text(s, 1), model: text(s, 2)!,
                                      mode: text(s, 3), geo: text(s, 4), longPrompt: sqlite3_column_int(s, 5) != 0,
                                      responses: count, tokens: tokens))
         }
+        // A read that stops on an error is never kept as the totals.
+        if rc != SQLITE_DONE { throw lastError(rc) }
         groupsCache = (version, groups)
         return groups
     }
@@ -745,7 +753,9 @@ actor Database {
         GROUP BY r.slot, r.provider, r.model, r.mode, r.geo, long_prompt, s.project
         """)
         var groups: [ProjectGroup] = []
-        while sqlite3_step(s) == SQLITE_ROW {
+        var rc = sqlite3_step(s)
+        while rc == SQLITE_ROW {
+            defer { rc = sqlite3_step(s) }
             let (count, tokens) = sums(s, from: 7)
             groups.append(ProjectGroup(
                 group: UsageGroup(slot: Int(sqlite3_column_int64(s, 0)), provider: text(s, 1), model: text(s, 2)!,
@@ -754,14 +764,18 @@ actor Database {
                 project: text(s, 6), first: sqlite3_column_double(s, 15), last: sqlite3_column_double(s, 16)))
         }
         sqlite3_reset(s)
+        if rc != SQLITE_DONE { throw lastError(rc) }
         let t = try statement("""
         SELECT project, first_ts, last_ts FROM sessions WHERE last_ts IS NOT NULL AND first_ts IS NOT NULL AND \(Self.counted)
         """)
         var spans: [(project: String?, first: Double, last: Double)] = []
-        while sqlite3_step(t) == SQLITE_ROW {
+        var rcSpans = sqlite3_step(t)
+        while rcSpans == SQLITE_ROW {
             spans.append((text(t, 0), sqlite3_column_double(t, 1), sqlite3_column_double(t, 2)))
+            rcSpans = sqlite3_step(t)
         }
         sqlite3_reset(t)
+        if rcSpans != SQLITE_DONE { throw lastError(rcSpans) }
         projectGroupsCache = (version, groups, spans)
         return (groups, spans)
     }

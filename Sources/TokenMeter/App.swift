@@ -66,6 +66,10 @@ struct TokenMeterApp: App {
                     model.activity.toggleDetail(model.activity.focusDay ?? DayKey(Store.today))
                 }
                 .keyboardShortcut("d", modifiers: .command)
+                Divider()
+                // P-015: the banner of a replaced database also closes from the menu bar.
+                Button("Hide Repair Notice") { model.dismissRepairNotice() }
+                    .disabled(model.repairNotice == nil)
             }
         }
 
