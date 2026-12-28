@@ -21,7 +21,8 @@ public enum LogLine {
     static func classify(_ line: Data, journal: String, offset: Int, sessionID: String, isSubagent: Bool) -> LineOutcome {
         // Cheap byte searches first: most lines (user, attachment, system...)
         // and the biggest ones are not answers, and never reach the decoder.
-        guard contains(line, assistantMarker), contains(line, usageMarker) else { return .skipped }
+        guard contains(line, assistantMarker) else { return .skipped }
+        guard contains(line, usageMarker) else { return answerWithoutUsage(line) }
         guard let raw = try? decoder.decode(RawLine.self, from: line) else {
             // Valid JSON of another shape (a line whose `message` is text, say)
             // is not an answer. Broken JSON may have been one.
@@ -37,6 +38,12 @@ public enum LogLine {
         let timestamp = raw.timestamp.flatMap(parseTimestamp)
         guard let model = message.model, !model.isEmpty else { return .unrecognized(reason: "no model", at: timestamp) }
         guard let timestamp else { return .unrecognized(reason: "no timestamp", at: nil) }
+        // Ticket 09: a usage with none of the counters Token Meter knows is a
+        // usage whose fields were renamed, not an answer of 0 tokens.
+        guard usage.input_tokens != nil || usage.output_tokens != nil
+                || usage.cache_creation_input_tokens != nil || usage.cache_read_input_tokens != nil else {
+            return .unrecognized(reason: "unknown usage", at: timestamp)
+        }
 
         let key: String
         if let id = message.id, !id.isEmpty, let request = raw.requestId, !request.isEmpty {
@@ -110,6 +117,23 @@ public enum LogLine {
 
     private static let decoder = JSONDecoder()
     private static let assistantMarker = Array("\"assistant\"".utf8)
+    private static let assistantTypeMarker = Array("\"type\":\"assistant\"".utf8)
+
+    /// An answer of Claude Code with no `usage` at all (ticket 09). On the
+    /// real journals of the Mac of departure, every answer has
+    /// one: an answer without it is the sign that the
+    /// tokens moved elsewhere, so it is unrecognized, never skipped in
+    /// silence. Only an assistant line whose `message` is an object, from a
+    /// real model, counts; the rest (a user line that quotes the word) is
+    /// skipped. Decoded only when the cheap search finds `"type":"assistant"`.
+    private static func answerWithoutUsage(_ line: Data) -> LineOutcome {
+        guard contains(line, assistantTypeMarker),
+              let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+              object["type"] as? String == "assistant",
+              let message = object["message"] as? [String: Any],
+              message["model"] as? String != "<synthetic>" else { return .skipped }
+        return .unrecognized(reason: "no usage", at: (object["timestamp"] as? String).flatMap(parseTimestamp))
+    }
     private static let usageMarker = Array("\"usage\"".utf8)
 
     private static func contains(_ data: Data, _ needle: [UInt8]) -> Bool {

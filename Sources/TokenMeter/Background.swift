@@ -44,6 +44,11 @@ enum Background {
         setDock(false)
     }
 
+    /// Ticket 09 (chapter 7, at rest): no window open and no widget to feed,
+    /// so nothing shows the pages. They are not built again after each new
+    /// answer then, only when a window comes back. The logs are still read.
+    static var nobodyLooks: Bool { !Features.widgetAndLogin && visibleWindows().isEmpty }
+
     /// A window is shown again (reopen, Settings): the Dock icon comes back.
     static func windowShown() {
         setDock(true)

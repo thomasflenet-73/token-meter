@@ -16,6 +16,12 @@ struct ContentView: View {
                 } else if let notice = model.repairNotice {
                     RepairBanner(notice: notice) { model.dismissRepairNotice() }
                 }
+                // Ticket 09: an agent changed the format of its logs, whatever the filter.
+                if !model.usage.formatAlerts.isEmpty {
+                    FormatBanner(alerts: model.usage.formatAlerts, today: DayKey(Store.today)) {
+                        model.showFormatAlerts()
+                    }
+                }
                 switch model.sidebar ?? .vueEnsemble {
                 case .vueEnsemble:
                     OverviewView()

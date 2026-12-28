@@ -174,6 +174,18 @@ public final class LogEngine: UsageEngine, Sendable {
         return out
     }
 
+    /// The agents whose logs changed form, with the day their figures are
+    /// probably too low since (P-017, `FormatWatch`). Cut agents never show.
+    public func formatAlerts() async throws -> [FormatAlert] {
+        await settled()
+        guard try await readerDB.open() else { return [] }
+        let unrecognized = try await readerDB.unrecognizedSlots()
+        let responses = try await readerDB.responseSlots(agents: Set(unrecognized.map(\.agent)))
+        let sessions = try await readerDB.sessionsOfAgentsWithIncomplete()
+        let cut = try await readerDB.disabledAgents()
+        return FormatWatch.alerts(unrecognized: unrecognized, responses: responses, sessions: sessions, cut: cut, timeZone: timeZone)
+    }
+
     /// Cuts an agent or brings it back. Cut: its responses leave every total
     /// at once, its folders are no longer read, nothing is deleted. Back:
     /// its history counts again, and what its files gained meanwhile is read
@@ -907,6 +919,20 @@ public final class LogEngine: UsageEngine, Sendable {
         var unreadable: [String] = []
     }
 
+    /// Reads one file. A file an older version of its reader read is read
+    /// again whole, from its first byte and with a fresh memory, and what
+    /// that older read gave makes way for it (`replace`), in the same
+    /// transaction as the new read: a cut leaves either the old read or the
+    /// new one, never half of each. Responses imported from Compteur, and
+    /// those only a file gone from the disk still gives, stay (ticket 09).
+    static func read(_ file: SourceFile, with reader: any AgentReader, state: JournalState?) throws -> JournalWrite {
+        guard let state, state.readerVersion < reader.info.readerVersion else { return try reader.read(file, state: state) }
+        var write = try reader.read(file, state: nil)
+        write.replace = true
+        write.setsProject = !file.isSubagent
+        return write
+    }
+
     /// Reads what is new. `changes` nil: look at every file. Otherwise only
     /// the files the watcher named. `progress`: send `.reading`. Cut agents
     /// are skipped, and their files are never marked absent.
@@ -938,9 +964,11 @@ public final class LogEngine: UsageEngine, Sendable {
         // Which files need a look, grouped by session (main journal first).
         var bySession: [String: [SourceFile]] = [:]
         var allSessions = Set<String>()
+        let versionOf = Dictionary(readers.map { ($0.info.id, $0.info.readerVersion) }, uniquingKeysWith: { a, _ in a })
         for ref in refs {
             allSessions.insert(Self.group(ref))
-            if let s = states[ref.path], !s.absent, s.size == ref.size, s.mtime == ref.mtime { continue }
+            if let s = states[ref.path], !s.absent, s.size == ref.size, s.mtime == ref.mtime,
+               s.readerVersion >= versionOf[ref.agent, default: 0] { continue }
             bySession[Self.group(ref), default: []].append(ref)
         }
         let work = bySession.values
@@ -968,7 +996,7 @@ public final class LogEngine: UsageEngine, Sendable {
                         if Task.isCancelled { break }
                         guard let reader = readerOf[ref.agent] else { continue }
                         do {
-                            result.writes.append(try reader.read(ref, state: states[ref.path]))
+                            result.writes.append(try Self.read(ref, with: reader, state: states[ref.path]))
                         } catch {
                             result.unreadable.append(ref.path)
                         }
@@ -980,7 +1008,8 @@ public final class LogEngine: UsageEngine, Sendable {
             while let result = try await group.next() {
                 if !result.writes.isEmpty {
                     try await writer.apply(result.writes)
-                    if result.writes.contains(where: { !$0.responses.isEmpty || $0.replace }) { outcome.changed = true }
+                    // Lines not understood alone change the banner of ticket 09: the pages hear of them too.
+                    if result.writes.contains(where: { !$0.responses.isEmpty || $0.replace || !$0.unrecognized.isEmpty }) { outcome.changed = true }
                 }
                 outcome.unreadable += result.unreadable
                 done += 1
@@ -990,6 +1019,8 @@ public final class LogEngine: UsageEngine, Sendable {
             }
         }
         try await writer.markAbsent(paths: gone)
+        // A journal gone takes its lines not understood out of the banner.
+        if !gone.isEmpty { outcome.changed = true }
         outcome.unreadable.sort()
         return outcome
     }

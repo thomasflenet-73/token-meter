@@ -30,6 +30,8 @@ public struct AgentUsage: Sendable, Equatable, Identifiable {
     public var hasReadings: Bool
     /// The newest day it has a response, else the day its newest journal changed.
     public var lastDay: DayKey?
+    /// Lines with tokens it did not understand, in journals still on disk (ticket 09).
+    public var unrecognizedLines: Int = 0
 
     /// True when the page writes « Inconnu » instead of its figures.
     public var figuresUnknown: Bool { enabled && !hasReadings }
@@ -91,7 +93,8 @@ extension UsageReport {
                 incompleteSessions: status?.incompleteSessions ?? 0,
                 precision: status?.shownPrecision ?? .exact, verified: status?.info.verified ?? false,
                 enabled: enabled, hasReadings: hasReadings,
-                lastDay: lastDays[id] ?? journalDay.map { min($0, today) })
+                lastDay: lastDays[id] ?? journalDay.map { min($0, today) },
+                unrecognizedLines: status?.unrecognizedLines ?? 0)
         }
         .sorted(by: Self.agentOrder)
     }
@@ -160,6 +163,21 @@ extension UsageReport {
 
 /// The sentences of the Agents page, the filter and the precision (P-013).
 public enum AgentText {
+    /// Under an agent's precision, in its detail (ticket 09): its lines not
+    /// understood, and its newest sessions without any reading when their
+    /// readings are gone. Empty when there is nothing to say.
+    public static func formatDetails(_ agent: AgentUsage, alert: FormatAlert?, lang: Lang = .current) -> [String] {
+        var out: [String] = []
+        let lines = agent.unrecognizedLines
+        if lines > 0 {
+            out.append(lang.text("\(lines) unrecognized lines", comment: "In an agent's detail: lines of its logs with tokens Token Meter could not read"))
+        }
+        if let silent = alert?.silentSessions, silent > 0 {
+            out.append(lang.text("Its \(silent) latest sessions have no token reading", comment: "In an agent's detail, when its readings are gone; the hole is a count of sessions"))
+        }
+        return out
+    }
+
     /// « Exact », « Par session », « Incomplet », « Pas lisible » (cahier des charges, chapter 4).
     public static func precision(_ precision: Precision, lang: Lang = .current) -> String {
         switch precision {

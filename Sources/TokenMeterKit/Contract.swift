@@ -348,6 +348,8 @@ public protocol UsageEngine: Sendable {
     func totalsByAgent(since: Date) async throws -> [AgentID: Totals]
     /// Every agent the engine knows, cut ones included (the Agents page).
     func agents() async throws -> [AgentStatus]
+    /// The agents whose logs changed form (P-017, ticket 09).
+    func formatAlerts() async throws -> [FormatAlert]
 }
 
 extension UsageEngine {
@@ -364,6 +366,7 @@ extension UsageEngine {
         return totals.responses == 0 ? [:] : [.claudeCode: totals]
     }
     public func agents() async throws -> [AgentStatus] { [] }
+    public func formatAlerts() async throws -> [FormatAlert] { [] }
 }
 
 // MARK: M2: where the usage goes (S-011 to S-015)

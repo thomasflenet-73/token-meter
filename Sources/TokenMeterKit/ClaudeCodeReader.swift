@@ -8,16 +8,20 @@ import Foundation
 /// the variable is set; Token Meter keeps them); in each, the `projects` folder.
 struct ClaudeCodeReader: AgentReader {
     // Verified on real journals of the Mac of departure, against ccusage (tickets 02 and 06).
-    static let info = AgentInfo(id: .claudeCode, name: "Claude Code", form: .growingLog, precision: .exact, readerVersion: 1, verified: true)
-    var info: AgentInfo { Self.info }
+    static let info = AgentInfo(id: .claudeCode, name: "Claude Code", form: .growingLog, precision: .exact, readerVersion: 2, verified: true)
+    let info: AgentInfo
     /// `projects` folders, in order: when one journal is under two of them,
     /// both give the same keys and it counts once.
     let roots: [URL]
     private let log = GrowingLog()
     var bytesRead: Int { log.bytesRead.total }
 
-    init(roots: [URL]) {
+    /// `version`: tests only, a later version of this reader (ticket 09 reads again what an older one read).
+    init(roots: [URL], version: Int = Self.info.readerVersion) {
         self.roots = Self.unique(roots)
+        var info = Self.info
+        info.readerVersion = version
+        self.info = info
     }
 
     /// The `projects` folders for this environment. `environment` is the
