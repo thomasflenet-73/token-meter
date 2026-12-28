@@ -64,6 +64,7 @@ enum Snapshot {
                 if only?.contains("modeles") ?? true { await modelExtras(model, dir: dir, mode: mode) }
                 if only?.contains("reparation") ?? true { await repairExtras(model, dir: dir, mode: mode) }
                 if only?.contains("agents") ?? true { await agentExtras(model, dir: dir, mode: mode) }
+                if only?.contains("format") ?? true { await formatExtras(model, dir: dir, mode: mode) }
             }
             if only == nil || only?.contains("discret") == true { await discreetShots(model, dir: dir) }
             if only == nil || only?.contains("settings") == true {
@@ -288,6 +289,52 @@ enum Snapshot {
         capture(to: "\(dir)/effacement-inacheve-\(mode).png")
         model.unfinishedErase = []
         model.holdsRepairNotice = false
+        await settle()
+    }
+
+    /// The banner of a change of format (ticket 09): one agent, two agents,
+    /// the narrowest window, under the banner of a replaced database, and the
+    /// agent's detail with its unrecognized lines.
+    private static func formatExtras(_ model: AppModel, dir: String, mode: String) async {
+        func settle() async { try? await Task.sleep(for: .seconds(1)) }
+        let usage = model.usage
+        usage.holdsFormatAlerts = true
+        let codex = FormatAlert(agent: .codex, since: DayKey(year: 2026, month: 11, day: 24), unrecognizedLines: 3)
+        let claude = FormatAlert(agent: .claudeCode, since: DayKey(year: 2026, month: 11, day: 28), unrecognizedLines: 3)
+        model.sidebar = .vueEnsemble
+        usage.formatAlerts = [codex]
+        await settle()
+        capture(to: "\(dir)/format-un-agent-\(mode).png")
+        usage.formatAlerts = [claude, codex]
+        await settle()
+        capture(to: "\(dir)/format-deux-agents-\(mode).png")
+        model.holdsRepairNotice = true
+        model.repairNotice = RepairNotice(at: Store.today, backupDay: "2026-11-30")
+        await settle()
+        capture(to: "\(dir)/format-avec-reparation-\(mode).png")
+        if let window = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }) {
+            let original = window.contentView?.bounds.size ?? NSSize(width: 1100, height: 720)
+            window.setContentSize(NSSize(width: 760, height: original.height))
+            await settle()
+            capture(to: "\(dir)/format-etroit-\(mode).png")
+            model.repairNotice = nil
+            model.holdsRepairNotice = false
+            usage.formatAlerts = [codex]
+            model.showFormatAlerts()
+            await settle()
+            capture(to: "\(dir)/format-detail-agent-etroit-\(mode).png")
+            window.setContentSize(original)
+        }
+        model.repairNotice = nil
+        model.holdsRepairNotice = false
+        usage.formatAlerts = [codex]
+        model.showFormatAlerts()
+        await settle()
+        capture(to: "\(dir)/format-detail-agent-\(mode).png")
+        usage.selectedAgent = nil
+        usage.formatAlerts = []
+        usage.holdsFormatAlerts = false
+        model.sidebar = .vueEnsemble
         await settle()
     }
 

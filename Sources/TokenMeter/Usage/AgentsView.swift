@@ -301,6 +301,25 @@ struct AgentDetailView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
+            // Ticket 09: the lines it did not understand, and the change of format they point to.
+            if agent.enabled, let alert = model.usage.formatAlerts.first(where: { $0.agent == agent.id }) {
+                Label {
+                    Text(alert.message(today: model.usage.fullReport.today))
+                        .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                }
+                .font(.callout)
+            }
+            ForEach(AgentText.formatDetails(agent, alert: model.usage.formatAlerts.first { $0.agent == agent.id }), id: \.self) { line in
+                Text(line)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .help(String(localized: "Lines of its logs that carry tokens but that Token Meter could not read: they are in no total",
+                                 comment: "Hover help of the count of unrecognized lines in an agent's detail"))
+            }
         }
     }
 

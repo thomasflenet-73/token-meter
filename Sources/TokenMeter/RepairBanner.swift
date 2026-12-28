@@ -58,3 +58,45 @@ struct EraseBanner: View {
                       comment: "Banner after an erase cut short; the hole is a file name")
     }
 }
+
+/// Says, above every page, that an agent changed the format of its logs and
+/// that its figures are probably too low since a day (P-017, ticket 09): one
+/// sentence per agent, whatever the filter. Nothing to decide, so it sits in
+/// the window, not in an alert; it has no button to close it: it goes by
+/// itself when the lines are read again and understood (a new version of
+/// Token Meter), or when the agent is cut. « Show Details » opens the
+/// agent's detail on the Agents page (the Agents page itself for several).
+struct FormatBanner: View {
+    let alerts: [FormatAlert]
+    let today: DayKey
+    let showDetails: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.md) {
+            Label {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    ForEach(alerts) { alert in
+                        Text(alert.message(today: today))
+                            .lineLimit(nil)
+                    }
+                }
+            } icon: {
+                Image(systemName: "exclamationmark.triangle")
+                    .foregroundStyle(.orange)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button(alerts.count == 1 ? String(localized: "Show Details", comment: "Button of the banner of a change of format: opens the agent's detail")
+                                     : String(localized: "Show Agents", comment: "Button of the banner of a change of format for several agents: opens the Agents page"),
+                   action: showDetails)
+                .help(String(localized: "See how many lines Token Meter could not read, on the Agents page",
+                             comment: "Hover help of the banner's button"))
+        }
+        .font(.callout)
+        .padding(Space.md)
+        .background(.background.secondary, in: .rect(cornerRadius: Space.sm))
+        .overlay(RoundedRectangle(cornerRadius: Space.sm).strokeBorder(.separator))
+        .padding(.horizontal, Space.margin)
+        .padding(.top, Space.margin)
+        .accessibilityElement(children: .contain)
+    }
+}

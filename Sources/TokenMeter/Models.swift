@@ -216,6 +216,14 @@ final class AppModel {
         }
     }
 
+    /// The banner of a change of format (ticket 09): the agent's detail on
+    /// the Agents page, or the page itself when several agents changed.
+    func showFormatAlerts() {
+        sidebar = .agents
+        let alerts = usage.formatAlerts
+        usage.selectedAgent = alerts.count == 1 ? alerts[0].agent : nil
+    }
+
     func dismissRepairNotice() {
         repairNotice = nil
         Task { await engine.dismissRepairNotice() }

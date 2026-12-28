@@ -969,6 +969,28 @@
         }
       }
     },
+    "%lld unrecognized lines" : {
+      "localizations" : {
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ligne non reconnue"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld lignes non reconnues"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "< %@" : {
       "localizations" : {
         "fr" : {
@@ -2084,6 +2106,28 @@
         }
       }
     },
+    "Its %lld latest sessions have no token reading" : {
+      "localizations" : {
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Sa dernière session n’a aucun relevé de tokens"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ses %lld dernières sessions n’ont aucun relevé de tokens"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Last %lld Weeks" : {
       "comment" : "Title of the widget’s heatmap",
       "localizations" : {
@@ -2197,6 +2241,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Moins"
+          }
+        }
+      }
+    },
+    "Lines of its logs that carry tokens but that Token Meter could not read: they are in no total" : {
+      "comment" : "Hover help of the count of unrecognized lines in an agent's detail",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des lignes de ses journaux qui portent des tokens mais que Token Meter n’a pas su lire : elles ne comptent dans aucun total"
           }
         }
       }
@@ -3223,6 +3278,17 @@
         }
       }
     },
+    "See how many lines Token Meter could not read, on the Agents page" : {
+      "comment" : "Hover help of the banner's button",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir combien de lignes Token Meter n’a pas su lire, sur la page Agents"
+          }
+        }
+      }
+    },
     "Sessions" : {
       "localizations" : {
         "fr" : {
@@ -3284,12 +3350,34 @@
         }
       }
     },
+    "Show Agents" : {
+      "comment" : "Button of the banner of a change of format for several agents: opens the Agents page",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les agents"
+          }
+        }
+      }
+    },
     "Show Day Detail" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Afficher le détail du jour"
+          }
+        }
+      }
+    },
+    "Show Details" : {
+      "comment" : "Button of the banner of a change of format: opens the agent's detail",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher le détail"
           }
         }
       }

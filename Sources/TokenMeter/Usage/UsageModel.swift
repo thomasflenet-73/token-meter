@@ -28,6 +28,11 @@ final class UsageModel {
     private(set) var countedAgents: [AgentID] = []
     /// The lines of the Agents page, over the period.
     private(set) var agentLines: [AgentUsage] = []
+    /// The agents whose logs changed form (P-017): a banner above every
+    /// page, one sentence per agent, whatever the filter.
+    var formatAlerts: [FormatAlert] = []
+    /// Snapshots set the alerts by hand: a load must not replace them.
+    var holdsFormatAlerts = false
     /// What each agent made in the 30 last days (Vue d'ensemble).
     private(set) var agentShares: [AgentShare] = []
     /// The agent whose detail is open on the Agents page.
@@ -138,6 +143,8 @@ final class UsageModel {
         last24h = (try? await engine.totalsByAgent(since: now.addingTimeInterval(-24 * 3600))) ?? [:]
         last48h = (try? await engine.totalsByAgent(since: now.addingTimeInterval(-48 * 3600))) ?? last24h
         agentStatuses = (try? await engine.agents()) ?? agentStatuses
+        // Ticket 09: whatever the filter, the agents whose logs changed form.
+        if !holdsFormatAlerts { formatAlerts = (try? await engine.formatAlerts()) ?? formatAlerts }
         loadedAt = now
         if discreet { extendNumbers(with: snapshot) }
         fullReport = UsageReport(snapshot: snapshot, today: DayKey(now), numbers: discreet ? numbers : nil)

@@ -44,7 +44,10 @@ enum SelfTest {
             }
 
             // tools/selftest-window.sh: only the window checks of ticket 03b, many rounds.
-            if let rounds = ProcessInfo.processInfo.environment["APP_SELFTEST_WINDOW_ONLY"].flatMap(Int.init) {
+            // tools/speed.sh: only the speed checks of ticket 09, on 4 GB or on the real journals.
+            if let megabytes = ProcessInfo.processInfo.environment["APP_SELFTEST_SPEED_ONLY"].flatMap(Int.init) {
+                await speedChecks(megabytes: megabytes)
+            } else if let rounds = ProcessInfo.processInfo.environment["APP_SELFTEST_WINDOW_ONLY"].flatMap(Int.init) {
                 await engineReady(model)
                 await projectDetailWindowChecks(model, rounds: rounds)
                 await agentDetailWindowChecks(model, rounds: rounds)
@@ -63,6 +66,8 @@ enum SelfTest {
                 await agentDetailWindowChecks(model, rounds: 1)
                 await historyChecks()
                 await codexChecks()
+                // Ticket 09: chapter 7, the short form (tools/speed.sh runs the whole one).
+                await speedChecks()
                 await priceChecks(model)
                 // Ticket 07: Réglages and the discreet mode.
                 await guardChecks()
