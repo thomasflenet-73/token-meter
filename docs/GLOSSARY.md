@@ -22,6 +22,8 @@ Les mots vivent dans le catalogue `Localization/Localizable.xcstrings` : la clé
 | Prix inconnu | Unknown price | Un modèle absent de la table des prix ; ses réponses n'entrent pas dans le coût | 0 $, gratuit, non disponible / free, n/a |
 | Précision | Accuracy | Ce qu'on peut croire des chiffres d'un agent : exacte, par session, incomplète, illisible | fiabilité, qualité, confiance / reliability, quality |
 | Ligne non reconnue | Unrecognized line | Une ligne de journal avec des tokens que Token Meter n'a pas su lire ; elle ne compte pas | erreur, ligne ignorée / error, skipped line |
+| Forme des journaux | Format of its logs | La façon dont un agent écrit ses journaux ; quand elle change, le bandeau dit que ses chiffres sont sans doute trop bas | format de fichier, structure, schéma / file format, schema |
+| Relevé de tokens | Token reading | Une ligne d'un journal qui donne des tokens (un relevé de Codex, une réponse de Claude Code) | compteur, mesure / counter, record |
 | Réflexion | Reasoning | Les tokens qu'un modèle passe à réfléchir, déjà comptés dans la sortie | raisonnement, pensée / thinking |
 | Carte de chaleur | Heatmap | La grille de l'année, une case par jour, plus foncée quand on a plus consommé | calendrier, grille de contributions / calendar, contribution graph |
 | Case | Square | Un jour sur la carte de chaleur | cellule, carré, pixel / cell, tile |
@@ -54,6 +56,8 @@ Les mots vivent dans le catalogue `Localization/Localizable.xcstrings` : la clé
 | Réessayer | Try Again | Relancer la lecture des journaux après un échec ou un dossier vide (mot d'Apple) | recharger, actualiser / reload, refresh |
 | Ouvrir Token Meter à la connexion | Open Token Meter at Login | Démarrer Token Meter en fond à l'ouverture de la session (Réglages > Général). Pas encore dans l'app | lancer au démarrage / launch at startup |
 | Afficher dans le Finder | Show in Finder | Montrer le dossier d'un projet dans le Finder (mot d'Apple) | ouvrir le dossier / reveal |
+| Afficher le détail | Show Details | Ouvrir la page Agents sur l'agent dont parle le bandeau de forme des journaux | voir plus, en savoir plus / more, learn more |
+| Afficher les agents | Show Agents | Ouvrir la page Agents quand le bandeau parle de plusieurs agents | voir tout / see all |
 | Copier le chemin | Copy Path | Mettre le chemin du projet dans le presse-papiers | copier l'adresse / copy address |
 | Réglages | Settings | La fenêtre des préférences (mot d'Apple, Commande-virgule) | Préférences, Options / Preferences |
 | Changer de dossier… | Choose Folder… | Donner à un agent le dossier où lire ses journaux (Réglages > Agents) | parcourir, modifier le chemin / browse, edit path |
