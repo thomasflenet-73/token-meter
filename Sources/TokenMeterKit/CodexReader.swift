@@ -35,7 +35,7 @@ import Foundation
 ///   compaction).
 /// - A session with no token reading at all is marked incomplete (format 4).
 struct CodexReader: AgentReader {
-    static let info = AgentInfo(id: .codex, name: "Codex", form: .growingLog, precision: .exact, readerVersion: 1)
+    static let info = AgentInfo(id: .codex, name: "Codex", form: .growingLog, precision: .exact, readerVersion: 2)
     var info: AgentInfo { Self.info }
     /// `sessions` and `archived_sessions` of every Codex home, in order.
     let roots: [URL]
@@ -229,6 +229,10 @@ struct CodexReader: AgentReader {
         /// Reads Codex's `TokenUsage` object. nil when it is not one.
         init?(_ value: Any?) {
             guard let object = value as? [String: Any] else { return nil }
+            // Ticket 09: renamed counters (`input` for `input_tokens`) are not a reading of 0 tokens.
+            // A reading with only `total_tokens` stays one (Codex writes it when its context is full).
+            if object["input_tokens"] == nil, object["output_tokens"] == nil,
+               object.keys.contains(where: { !Self.knownKeys.contains($0) }) { return nil }
             func int(_ key: String) -> Int? {
                 guard let v = object[key] else { return 0 }
                 if v is NSNull { return 0 }
@@ -249,6 +253,9 @@ struct CodexReader: AgentReader {
             // Old readings have no total: input plus output.
             self.total = object["total_tokens"] == nil ? input + output : total
         }
+
+        static let knownKeys: Set<String> = ["input_tokens", "cached_input_tokens", "cache_write_input_tokens",
+                                             "cache_creation_input_tokens", "output_tokens", "reasoning_output_tokens", "total_tokens"]
 
         init(input: Int = 0, cached: Int = 0, cacheWrite: Int = 0, output: Int = 0, reasoning: Int = 0, total: Int = 0) {
             self.input = input

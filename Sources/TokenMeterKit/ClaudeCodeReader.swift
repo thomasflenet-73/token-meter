@@ -8,7 +8,7 @@ import Foundation
 /// the variable is set; Token Meter keeps them); in each, the `projects` folder.
 struct ClaudeCodeReader: AgentReader {
     // Verified on real journals of the Mac of departure, against ccusage (tickets 02 and 06).
-    static let info = AgentInfo(id: .claudeCode, name: "Claude Code", form: .growingLog, precision: .exact, readerVersion: 1, verified: true)
+    static let info = AgentInfo(id: .claudeCode, name: "Claude Code", form: .growingLog, precision: .exact, readerVersion: 2, verified: true)
     let info: AgentInfo
     /// `projects` folders, in order: when one journal is under two of them,
     /// both give the same keys and it counts once.

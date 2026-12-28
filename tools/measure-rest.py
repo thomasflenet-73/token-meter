@@ -39,6 +39,8 @@ MAIN_APP = os.path.expanduser("~/Applications/Token Meter.app")
 MEMORY_LIMIT_MB = 150
 CPU_LIMIT_PERCENT = 1.0
 WARM_UP_MINUTES = 10
+# A measure where the Mac slept most of the time says little about the app at rest.
+MIN_AWAKE_HOURS = 8
 INTERVAL = 60
 
 
@@ -90,6 +92,19 @@ def sample(pid):
         return None
     ticks = info.ri_user_time + info.ri_system_time
     return info.ri_phys_footprint, info.ri_resident_size, ticks * _timebase.numer / _timebase.denom / 1e9
+
+
+def is_measure(pid):
+    """True when the process is this measure: a number can be reused after a restart."""
+    out = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
+    return "measure-rest.py" in out
+
+
+def measure_pid(header):
+    for line in header:
+        if "measure pid" in line:
+            return int(line.rsplit("measure pid", 1)[1].strip())
+    return None
 
 
 def running_token_meters():
@@ -243,9 +258,12 @@ def read(args):
     stopped = [e for e in events if not e[1].startswith("end:")]
     for stamp, note in events:
         print(f"{stamp}: {note}")
-    running = not events
+    pid = measure_pid(header)
+    running = not events and pid is not None and is_measure(pid)
     if running:
         print("the measure is still running")
+    elif not events:
+        print("the measure stopped without its last line: the Mac restarted, or the measure was killed")
 
     rest = [r for r in rows if r["minutes"] >= WARM_UP_MINUTES]
     print(f"\nwhole run: memory max {max(r['footprint'] for r in rows):.0f} MB "
@@ -266,11 +284,21 @@ def read(args):
           f"{'+' if growth >= 0 else ''}{growth:.0f} MB from the first line to the last")
     print(f"at rest: processor {average:.3f} % on average, {busy} minutes at 5 % or more")
     hours = (last - first).total_seconds() / 3600
+    awake = awake_minutes / 60
+    if running:
+        ran = (False, "not over yet")
+    elif stopped:
+        ran = (False, "stopped: " + stopped[0][1])
+    elif not ended:
+        ran = (False, "no last line")
+    else:
+        ran = (True, "")
     verdicts = [
         (f"memory under {MEMORY_LIMIT_MB} MB at rest", peak < MEMORY_LIMIT_MB, f"{peak:.0f} MB at most"),
         (f"processor under {CPU_LIMIT_PERCENT:g} % on average at rest", average < CPU_LIMIT_PERCENT, f"{average:.3f} %"),
-        ("the app ran to the end", not stopped and (running or bool(ended)), "stopped: " + stopped[0][1] if stopped else ""),
+        ("the app ran to the end", ran[0], ran[1]),
         ("24 hours measured", hours >= 23.9, f"{hours:.1f} h"),
+        (f"at least {MIN_AWAKE_HOURS} hours with the Mac awake", awake >= MIN_AWAKE_HOURS, f"{awake:.1f} h awake"),
     ]
     print()
     for name, ok, detail in verdicts:
@@ -285,12 +313,11 @@ def stop(args):
     if events:
         print("the measure is already over")
         return 0
-    pid = None
-    for line in header:
-        if "measure pid" in line:
-            pid = int(line.rsplit("measure pid", 1)[1].strip())
+    pid = measure_pid(header)
     if pid is None:
         sys.exit("no measure pid in the file")
+    if not is_measure(pid):
+        sys.exit(f"process {pid} is not this measure any more: nothing stopped")
     try:
         os.kill(pid, signal.SIGTERM)
     except ProcessLookupError:

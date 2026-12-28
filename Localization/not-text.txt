@@ -34,3 +34,4 @@ Zstd.swift | empty file | an internal error of the Zstandard decoder, never show
 Zstd.swift | cannot open | an internal error of the Zstandard decoder, never shown as is
 TestWindows.swift | a test run cannot hide its windows: NSWindow has no %arg | stops a test run whose windows would show, never seen by the person
 LogLine.swift | no usage | an internal reason code of an unrecognized line, never shown as is
+LogLine.swift | unknown usage | an internal reason code of an unrecognized line, never shown as is

@@ -38,6 +38,12 @@ public enum LogLine {
         let timestamp = raw.timestamp.flatMap(parseTimestamp)
         guard let model = message.model, !model.isEmpty else { return .unrecognized(reason: "no model", at: timestamp) }
         guard let timestamp else { return .unrecognized(reason: "no timestamp", at: nil) }
+        // Ticket 09: a usage with none of the counters Token Meter knows is a
+        // usage whose fields were renamed, not an answer of 0 tokens.
+        guard usage.input_tokens != nil || usage.output_tokens != nil
+                || usage.cache_creation_input_tokens != nil || usage.cache_read_input_tokens != nil else {
+            return .unrecognized(reason: "unknown usage", at: timestamp)
+        }
 
         let key: String
         if let id = message.id, !id.isEmpty, let request = raw.requestId, !request.isEmpty {

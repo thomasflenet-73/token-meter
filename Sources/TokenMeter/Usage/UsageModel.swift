@@ -190,6 +190,8 @@ final class UsageModel {
         ticking = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(300))
+                // No window and no widget: nothing to show (ticket 09, chapter 7).
+                if Background.nobodyLooks { continue }
                 self?.requestRefresh()
             }
         }

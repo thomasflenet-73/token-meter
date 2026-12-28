@@ -1,3 +1,4 @@
+import AppKit
 import TokenMeterKit
 import Foundation
 import SwiftUI
@@ -76,6 +77,8 @@ final class ActivityModel: HeatmapSource {
     }
     /// When the map first had numbers in this launch (S-007).
     @ObservationIgnored private(set) var firstDataAt: Date?
+    /// New answers arrived while no window was open (ticket 09).
+    @ObservationIgnored private(set) var staleWhileHidden = false
     private(set) var banner: Banner = .hidden
     /// Paths of journals the engine could not open.
     private(set) var unreadable: [String] = []
@@ -119,8 +122,11 @@ final class ActivityModel: HeatmapSource {
             for await event in stream { apply(event) }
         }
         requestRefresh()
-        // A window left open at midnight (or a changed clock or time zone) moves to the new day by itself.
         let center = NotificationCenter.default
+        Task { [weak self] in
+            for await _ in center.notifications(named: NSWindow.didBecomeKeyNotification) { self?.windowCameBack() }
+        }
+        // A window left open at midnight (or a changed clock or time zone) moves to the new day by itself.
         let changes = [Notification.Name.NSCalendarDayChanged, .NSSystemTimeZoneDidChange, .NSSystemClockDidChange]
         for name in changes {
             Task { [weak self] in
@@ -156,7 +162,7 @@ final class ActivityModel: HeatmapSource {
             sawReading = true
             collapseTask?.cancel()
             banner = .reading(done: done, total: total)
-            if Date.now.timeIntervalSince(lastRefresh) > 0.5 { requestRefresh() }
+            if Date.now.timeIntervalSince(lastRefresh) > 0.5 { refreshIfSomeoneLooks() }
         case .finished(let sessions, let paths):
             if readFinishedAt == nil { readFinishedAt = .now }
             unreadable = paths
@@ -172,7 +178,7 @@ final class ActivityModel: HeatmapSource {
             }
         case .updated:
             updates += 1
-            requestRefresh()
+            refreshIfSomeoneLooks()
         case .noLogs:
             if readFinishedAt == nil { readFinishedAt = .now }
             banner = .hidden
@@ -196,6 +202,21 @@ final class ActivityModel: HeatmapSource {
 
     /// The sentence of a case: the same for the bubble and for VoiceOver.
     func sentence(for day: DayKey) -> String { data.sentence(for: day) }
+
+    /// After new answers: loads the totals again, or, with no window and no
+    /// widget (`Background.nobodyLooks`), waits until a window comes back.
+    func refreshIfSomeoneLooks() {
+        if Background.nobodyLooks { staleWhileHidden = true; return }
+        requestRefresh()
+    }
+
+    /// A window became key: what arrived while none was open is loaded now,
+    /// and figures older than the pages' own 5-minute tick are brought up to date.
+    private func windowCameBack() {
+        guard staleWhileHidden || Date.now.timeIntervalSince(lastRefresh) > 300 else { return }
+        staleWhileHidden = false
+        requestRefresh()
+    }
 
     /// Loads the totals again. Concurrent calls fold into one more pass.
     func requestRefresh() {

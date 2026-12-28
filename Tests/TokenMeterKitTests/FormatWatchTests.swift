@@ -141,15 +141,15 @@ private func december(_ day: Int) -> Date {
     }
 
     @Test func fiveSilentSessionsAfterReadingsWarn() {
-        var rows = [session(false, responses: true, at: 1), session(false, responses: true, at: 2)]
-        rows += (3...6).map { session(true, responses: false, at: $0) }
+        var rows = (1...5).map { session(false, responses: true, at: $0) }
+        rows += (6...9).map { session(true, responses: false, at: $0) }
         // Four silent sessions: not yet.
         #expect(FormatWatch.alerts(unrecognized: [], responses: [], sessions: rows, cut: [], timeZone: paris).isEmpty)
-        rows.append(session(true, responses: false, at: 7))
+        rows.append(session(true, responses: false, at: 10))
         let alerts = FormatWatch.alerts(unrecognized: [], responses: [], sessions: rows, cut: [], timeZone: paris)
-        #expect(alerts == [FormatAlert(agent: .codex, since: DayKey(year: 2026, month: 12, day: 3), unrecognizedLines: 0, silentSessions: 5)])
+        #expect(alerts == [FormatAlert(agent: .codex, since: DayKey(year: 2026, month: 12, day: 6), unrecognizedLines: 0, silentSessions: 5)])
         // A session with readings after them: the readings are back.
-        rows.append(session(false, responses: true, at: 8))
+        rows.append(session(false, responses: true, at: 11))
         #expect(FormatWatch.alerts(unrecognized: [], responses: [], sessions: rows, cut: [], timeZone: paris).isEmpty)
     }
 
@@ -173,19 +173,20 @@ private func december(_ day: Int) -> Date {
         let model = #"{"timestamp":"2026-12-01T09:00:01.000Z","type":"turn_context","payload":{"model":"gpt-5"}}"#
         var day = 0.0
         func session(_ n: Int, lines: [String]) throws {
-            let url = sessions.appendingPathComponent("rollout-2026-12-01T09-00-0\(n)-0000000\(n)-0000-4000-8000-000000000000.jsonl")
+            let url = sessions.appendingPathComponent(String(format: "rollout-2026-12-01T09-00-%02d-%08d-0000-4000-8000-000000000000.jsonl", n, n))
             try (lines.joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
             day += 1
             try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: Self.seconds("2026-12-01T12:00:00Z") + day * 86_400)], ofItemAtPath: url.path)
         }
-        try session(1, lines: [meta("s1"), model, reading(100, at: "2026-12-01T09:01:00.000Z")])
-        for n in 2...6 { try session(n, lines: [meta("s\(n)"), model]) }
+        // Five sessions with readings, then five without.
+        for n in 1...5 { try session(n, lines: [meta("s\(n)"), model, reading(100 * n, at: "2026-12-01T09:01:00.000Z")]) }
+        for n in 6...10 { try session(n, lines: [meta("s\(n)"), model]) }
         let engine = LogEngine(logsFolder: ws.logs, codexHome: home, databaseURL: ws.database, timeZone: paris)
         await read(engine)
         let alerts = try await engine.formatAlerts()
         #expect(alerts.map(\.agent) == [.codex])
         #expect(alerts.first?.silentSessions == 5)
-        #expect(alerts.first?.since == DayKey(year: 2026, month: 12, day: 3))
+        #expect(alerts.first?.since == DayKey(year: 2026, month: 12, day: 7))
         engine.stop()
     }
 

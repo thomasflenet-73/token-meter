@@ -126,9 +126,18 @@ public struct PriceRules: Sendable, Equatable {
 
     /// The id the rules know a model by: as is, else without a trailing date
     /// (models.dev lists `claude-haiku-4-5-20251001` beside `claude-haiku-4-5`).
+    /// Read by hand, not with a regular expression: every total asks it for
+    /// every model, and the expression was most of a refresh (ticket 09).
     static func undated(_ id: String) -> String {
-        for (length, pattern) in [(9, "-[0-9]{8}$"), (11, "-[0-9]{4}-[0-9]{2}-[0-9]{2}$")] where id.count > length {
-            if id.range(of: pattern, options: .regularExpression) != nil { return String(id.dropLast(length)) }
+        let bytes = Array(id.utf8)
+        func digits(_ range: Range<Int>) -> Bool { range.allSatisfy { bytes[$0] >= 48 && bytes[$0] <= 57 } }
+        let n = bytes.count
+        // -20251001
+        if n > 9, bytes[n - 9] == 45, digits(n - 8 ..< n) { return String(decoding: bytes[..<(n - 9)], as: UTF8.self) }
+        // -2025-10-01
+        if n > 11, bytes[n - 11] == 45, bytes[n - 6] == 45, bytes[n - 3] == 45,
+           digits(n - 10 ..< n - 6), digits(n - 5 ..< n - 3), digits(n - 2 ..< n) {
+            return String(decoding: bytes[..<(n - 11)], as: UTF8.self)
         }
         return id
     }

@@ -518,8 +518,13 @@ actor Database {
     /// disk; a line with no date takes its journal's last change.
     func unrecognizedSlots() throws -> [FormatWatch.UnrecognizedSlot] {
         let s = try statement("""
-        SELECT u.agent, CAST(COALESCE(u.ts, j.mtime) / \(Self.slotSeconds) AS INTEGER) AS slot, COUNT(*), MIN(COALESCE(u.ts, j.mtime))
-        FROM unrecognized u JOIN journals j ON j.id = u.journal_id WHERE j.absent = 0 GROUP BY u.agent, slot
+        SELECT agent, CAST(at / \(Self.slotSeconds) AS INTEGER) AS slot, COUNT(*), MIN(at) FROM (
+            SELECT u.agent AS agent, COALESCE(u.ts,
+                (SELECT r.ts FROM lines l JOIN responses r ON r.id = l.response_id
+                 WHERE l.journal_id = u.journal_id AND l.offset < u.offset ORDER BY l.offset DESC LIMIT 1),
+                j.mtime) AS at
+            FROM unrecognized u JOIN journals j ON j.id = u.journal_id WHERE j.absent = 0)
+        GROUP BY agent, slot
         """)
         defer { sqlite3_reset(s) }
         var out: [FormatWatch.UnrecognizedSlot] = []
@@ -716,23 +721,23 @@ actor Database {
                               reader_version)
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(key) DO UPDATE SET
-            session = CASE WHEN \(Self.newer) OR excluded.ts < ts THEN excluded.session ELSE session END,
-            is_subagent = CASE WHEN \(Self.newer) OR excluded.ts < ts THEN excluded.is_subagent ELSE is_subagent END,
-            ts = CASE WHEN \(Self.newer) THEN excluded.ts ELSE MIN(ts, excluded.ts) END,
-            slot = CASE WHEN \(Self.newer) THEN excluded.slot ELSE MIN(slot, excluded.slot) END,
-            provider = CASE WHEN \(Self.newer) OR \(Self.prefersOrOlder) THEN excluded.provider ELSE provider END,
-            model = CASE WHEN \(Self.newer) OR \(Self.prefersOrOlder) THEN excluded.model ELSE model END,
-            input = CASE WHEN \(Self.newer) OR \(Self.prefers) THEN excluded.input ELSE input END,
-            output = CASE WHEN \(Self.newer) OR \(Self.prefers) THEN excluded.output ELSE output END,
-            cache_write_5m = CASE WHEN \(Self.newer) OR \(Self.prefers) THEN excluded.cache_write_5m ELSE cache_write_5m END,
-            cache_write_1h = CASE WHEN \(Self.newer) OR \(Self.prefers) THEN excluded.cache_write_1h ELSE cache_write_1h END,
-            cache_read = CASE WHEN \(Self.newer) OR \(Self.prefers) THEN excluded.cache_read ELSE cache_read END,
-            web_searches = CASE WHEN \(Self.newer) OR \(Self.prefers) THEN excluded.web_searches ELSE web_searches END,
-            reasoning = CASE WHEN \(Self.newer) OR \(Self.prefers) THEN excluded.reasoning ELSE reasoning END,
-            reported_cost = CASE WHEN \(Self.newer) OR \(Self.prefersOrOlder) THEN excluded.reported_cost ELSE reported_cost END,
-            mode = CASE WHEN \(Self.newer) OR \(Self.prefersOrOlder) THEN excluded.mode ELSE mode END,
-            geo = CASE WHEN \(Self.newer) OR \(Self.prefersOrOlder) THEN excluded.geo ELSE geo END,
-            stop_reason = CASE WHEN \(Self.newer) OR \(Self.prefers) THEN excluded.stop_reason ELSE stop_reason END,
+            session = CASE WHEN excluded.ts < ts THEN excluded.session ELSE session END,
+            is_subagent = CASE WHEN excluded.ts < ts THEN excluded.is_subagent ELSE is_subagent END,
+            ts = MIN(ts, excluded.ts),
+            slot = MIN(slot, excluded.slot),
+            provider = CASE WHEN \(Self.newerWins) OR \(Self.prefersOrOlder) THEN excluded.provider ELSE provider END,
+            model = CASE WHEN \(Self.newerWins) OR \(Self.prefersOrOlder) THEN excluded.model ELSE model END,
+            input = CASE WHEN \(Self.newerWins) OR \(Self.prefers) THEN excluded.input ELSE input END,
+            output = CASE WHEN \(Self.newerWins) OR \(Self.prefers) THEN excluded.output ELSE output END,
+            cache_write_5m = CASE WHEN \(Self.newerWins) OR \(Self.prefers) THEN excluded.cache_write_5m ELSE cache_write_5m END,
+            cache_write_1h = CASE WHEN \(Self.newerWins) OR \(Self.prefers) THEN excluded.cache_write_1h ELSE cache_write_1h END,
+            cache_read = CASE WHEN \(Self.newerWins) OR \(Self.prefers) THEN excluded.cache_read ELSE cache_read END,
+            web_searches = CASE WHEN \(Self.newerWins) OR \(Self.prefers) THEN excluded.web_searches ELSE web_searches END,
+            reasoning = CASE WHEN \(Self.newerWins) OR \(Self.prefers) THEN excluded.reasoning ELSE reasoning END,
+            reported_cost = CASE WHEN \(Self.newerWins) OR \(Self.prefersOrOlder) THEN excluded.reported_cost ELSE reported_cost END,
+            mode = CASE WHEN \(Self.newerWins) OR \(Self.prefersOrOlder) THEN excluded.mode ELSE mode END,
+            geo = CASE WHEN \(Self.newerWins) OR \(Self.prefersOrOlder) THEN excluded.geo ELSE geo END,
+            stop_reason = CASE WHEN \(Self.newerWins) OR \(Self.prefers) THEN excluded.stop_reason ELSE stop_reason END,
             precision = CASE WHEN \(Self.newer) THEN excluded.precision ELSE precision END,
             reader_version = CASE WHEN \(Self.newer) THEN excluded.reader_version ELSE reader_version END
         RETURNING id
@@ -740,14 +745,13 @@ actor Database {
         let line = try statement("INSERT OR REPLACE INTO lines(journal_id, offset, response_id) VALUES(?,?,?)")
         // A response that changes session leaves its old one: its range is recomputed too.
         let previous = try statement("""
-        SELECT agent, session FROM responses WHERE key=? AND session<>? AND (ts>? OR (reader_version<? AND import_id IS NULL))
+        SELECT agent, session FROM responses WHERE key=? AND session<>? AND ts>?
         """)
         var count = 0
         for item in w.responses {
             let r = item.response
             sqlite3_reset(previous)
             bind(previous, 1, r.key); bind(previous, 2, r.sessionID); sqlite3_bind_double(previous, 3, r.timestamp.timeIntervalSince1970)
-            sqlite3_bind_int64(previous, 4, Int64(w.readerVersion))
             if sqlite3_step(previous) == SQLITE_ROW { touched.insert(SessionRef(agent: text(previous, 0)!, id: text(previous, 1)!)) }
             sqlite3_reset(previous)
             sqlite3_reset(ins)
@@ -811,12 +815,17 @@ actor Database {
     """
 
     /// The candidate comes from a newer version of the reader than the
-    /// stored row (ticket 09): it replaces the row whole, version and
-    /// precision included, whatever the preference rule says. Never over an
-    /// imported row (version 0): Compteur's history is not a reader's mistake.
+    /// stored row (ticket 09): it gives the version and the precision, and
+    /// its tokens win over the preference rule (see `newerWins`). Never over
+    /// an imported row (version 0): Compteur's history is not a reader's mistake.
     /// SQLite reads every bare column of the `SET` from the row before the
     /// update, so the order of the assignments does not matter.
     private static let newer = "(excluded.reader_version > reader_version AND import_id IS NULL)"
+    /// A line read by a newer reader gives the tokens, unless it is a partial
+    /// line (no stop_reason) and the stored one is final: the final copy may
+    /// come from a journal the agent deleted, which can never be read again
+    /// (ticket 09). The date and the session always follow the oldest copy.
+    private static let newerWins = "(\(newer) AND (excluded.stop_reason IS NOT NULL OR stop_reason IS NULL))"
 
     /// The candidate (`excluded`) is preferred over the stored row.
     private static let prefers = """

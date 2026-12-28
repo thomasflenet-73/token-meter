@@ -1008,7 +1008,8 @@ public final class LogEngine: UsageEngine, Sendable {
             while let result = try await group.next() {
                 if !result.writes.isEmpty {
                     try await writer.apply(result.writes)
-                    if result.writes.contains(where: { !$0.responses.isEmpty || $0.replace }) { outcome.changed = true }
+                    // Lines not understood alone change the banner of ticket 09: the pages hear of them too.
+                    if result.writes.contains(where: { !$0.responses.isEmpty || $0.replace || !$0.unrecognized.isEmpty }) { outcome.changed = true }
                 }
                 outcome.unreadable += result.unreadable
                 done += 1
@@ -1018,6 +1019,8 @@ public final class LogEngine: UsageEngine, Sendable {
             }
         }
         try await writer.markAbsent(paths: gone)
+        // A journal gone takes its lines not understood out of the banner.
+        if !gone.isEmpty { outcome.changed = true }
         outcome.unreadable.sort()
         return outcome
     }

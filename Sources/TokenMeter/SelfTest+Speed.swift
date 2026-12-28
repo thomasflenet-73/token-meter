@@ -104,8 +104,14 @@ extension SelfTest {
         let next = LogEngine(logsFolder: logs, codexHome: codex, databaseURL: store)
         let launch = ContinuousClock.now
         let events = next.start()
-        let days = (try? await next.dailyUsage()) ?? [:]
-        run.nextLaunch = days.isEmpty ? .infinity : seconds(ContinuousClock.now - launch)
+        // What the window waits for before its pages show: the days, the
+        // pages' snapshot, the last 24 hours, the agents and the banner.
+        let days = (try? await next.dailyUsageByAgent()) ?? [:]
+        let snapshot = try? await next.usageSnapshot()
+        _ = try? await next.totalsByAgent(since: .now.addingTimeInterval(-24 * 3600))
+        _ = try? await next.agents()
+        _ = try? await next.formatAlerts()
+        run.nextLaunch = days.isEmpty || snapshot == nil ? .infinity : seconds(ContinuousClock.now - launch)
         for await event in events {
             if case .finished = event { break }
             if case .noLogs = event { break }
@@ -119,15 +125,23 @@ extension SelfTest {
         Double(d.components.seconds) + Double(d.components.attoseconds) / 1e18
     }
 
-    /// Size and modification date of every journal under the folders.
-    private static func journalDates(_ folders: URL...) -> [String: (size: Int, date: Date)] {
+    /// Size and modification date of every journal the readers read: Claude
+    /// Code's `<project>/<session>.jsonl` and those under `subagents/`, and
+    /// Codex's sessions (not its other files, like `history.jsonl`).
+    private static func journalDates(_ claude: URL, _ codex: URL) -> [String: (size: Int, date: Date)] {
         var out: [String: (size: Int, date: Date)] = [:]
         let keys: [URLResourceKey] = [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]
-        for folder in folders {
+        let folders = [(claude, true), (codex.appending(path: "sessions"), false), (codex.appending(path: "archived_sessions"), false)]
+        for (folder, isClaude) in folders {
             guard let walk = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: keys) else { continue }
+            let depth = folder.standardizedFileURL.pathComponents.count
             for case let url as URL in walk {
                 guard url.pathExtension == "jsonl" || url.lastPathComponent.hasSuffix(".jsonl.zst"),
                       let values = try? url.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
+                if isClaude {
+                    let parts = url.standardizedFileURL.pathComponents
+                    guard parts.count == depth + 2 || parts.dropFirst(depth).contains("subagents") else { continue }
+                }
                 out[url.path] = (values.fileSize ?? 0, values.contentModificationDate ?? .distantPast)
             }
         }

@@ -448,7 +448,7 @@ struct MultiAgentTests {
         #expect(try await columns("agents") == ["enabled"])
         // No price tier is stored: it is decided when totals are asked.
         #expect(try await engine.writer.scalar("SELECT COUNT(*) FROM pragma_table_info('responses') WHERE name LIKE '%long%'") == 0)
-        #expect(try await engine.writer.scalar("SELECT COUNT(*) FROM responses WHERE reader_version != 1 OR precision != 'exact'") == 0)
+        #expect(try await engine.writer.scalar("SELECT COUNT(*) FROM responses WHERE reader_version < 1 OR precision != 'exact'") == 0)
         engine.stop()
     }
 

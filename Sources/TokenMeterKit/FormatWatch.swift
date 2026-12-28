@@ -45,21 +45,23 @@ public struct FormatAlert: Sendable, Equatable, Identifiable {
 ///    change of form, on the other hand, touches every line from then on:
 ///    at about 500 answers a day, ten lines are reached in the first hour.
 ///    The share keeps a few cut lines from warning on a busy day of
-///    thousands of answers. A line with no date takes its journal's.
+///    thousands of answers. A line with no date takes the date of the last
+///    answer before it in its journal, else its journal's last change.
 /// 2. **Readings gone.** The `silentSessions` (5) most recent sessions of
 ///    an agent, by the last change of their journal, all have no token
 ///    reading at all (`sessions.precision = 'incomplete'`, which a reader
 ///    sets when a session has none: Codex), while an older session had
-///    some. An agent that never had a reading (the 68 `codex exec`
-///    sessions of the Mac of departure) never warns: nothing says its
-///    form changed. Claude Code needs no such rule: an answer without its
+///    some: the 5 sessions just before them all had readings. An agent
+///    that never had a reading (the 68 `codex exec` sessions of the Mac of
+///    departure), or that mixes sessions with and without, never warns. Claude Code needs no such rule: an answer without its
 ///    `usage` is a line not understood (`LogLine`).
 ///
-/// The date is the first day of the change: the earliest line not
-/// understood of the first touched day, going back over the days just
-/// before it that also have such lines (a change late in the evening
-/// touches the next day first); for readings gone, the day the first
-/// silent session last changed. A cut agent never warns. The filter by
+/// The change must still be going on: the agent's last active day (answers
+/// or lines not understood) has lines not understood, and so do the days
+/// just before it, back to the start of the change; one of them passes the
+/// threshold. A bad day followed by good ones warns no more. The date is the
+/// earliest line not understood of that run of days; for readings gone, the day the oldest silent session
+/// last changed. A cut agent never warns. The filter by
 /// agent changes nothing: a change of form concerns an agent whichever
 /// agent the window shows.
 enum FormatWatch {
@@ -116,18 +118,24 @@ enum FormatWatch {
             byAgent[r.agent, default: [:]][key, default: Day()].responses += r.count
         }
         for (agent, days) in byAgent {
+            // The change is still going on: the agent's last active day (answers
+            // or lines not understood) has lines not understood. A bad day
+            // followed by good ones is over.
             let ordered = days.keys.sorted()
-            guard let firstTouched = ordered.firstIndex(where: { key in
-                let d = days[key]!
-                return d.lines >= minimumLines && Double(d.lines) >= minimumShare * Double(d.lines + d.responses)
-            }) else { continue }
-            // Back over the days just before with lines not understood too.
-            var start = firstTouched
+            guard let last = ordered.last, days[last]!.lines > 0 else { continue }
+            // Back over the days just before with lines not understood too
+            // (a change late in the evening touches the next day first).
+            var start = ordered.count - 1
             while start > 0, days[ordered[start - 1]]!.lines > 0,
                   calendar.dateComponents([.day], from: ordered[start - 1].date(calendar: calendar),
                                           to: ordered[start].date(calendar: calendar)).day == 1 {
                 start -= 1
             }
+            let run = ordered[start...]
+            guard run.contains(where: { key in
+                let d = days[key]!
+                return d.lines >= minimumLines && Double(d.lines) >= minimumShare * Double(d.lines + d.responses)
+            }) else { continue }
             let since = day(days[ordered[start]]!.first)
             let lines = days.values.reduce(0) { $0 + $1.lines }
             found[agent] = FormatAlert(agent: agent, since: since, unrecognizedLines: lines)
@@ -138,7 +146,12 @@ enum FormatWatch {
         for (agent, rows) in grouped {
             let newest = rows.sorted { $0.changed > $1.changed }
             let silent = Array(newest.prefix { $0.incomplete && !$0.hasResponses })
-            guard silent.count >= silentSessions, newest.contains(where: \.hasResponses) else { continue }
+            // The sessions just before them all had readings: a habit of
+            // sessions without any (`codex exec`, sessions opened and left)
+            // after a few with readings is not a change of form.
+            let before = newest.dropFirst(silent.count).prefix(silentSessions)
+            guard silent.count >= silentSessions, before.count == silentSessions,
+                  before.allSatisfy(\.hasResponses) else { continue }
             let since = day(silent.last!.changed)
             if var known = found[agent] {
                 known.silentSessions = silent.count
