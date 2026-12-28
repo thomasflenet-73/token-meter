@@ -173,8 +173,9 @@ enum SelfTest {
               && claude.responses + (codex?.responses ?? 0) == shown && shown >= ref.responses
               && codex?.responses == codexRef && agents.count == 2,
               "\(agents.map(\.info.id)) \(claude.responses) + \(codex?.responses ?? -1) vs \(shown)")
-        check("P-011 its precision is Exact and its two broken lines with tokens are counted apart",
-              claude.info.precision == .exact && claude.unrecognizedLines == 2, "\(claude.unrecognizedLines)")
+        // Two broken lines with tokens, and since ticket 09 the answer without `usage` (Fixtures/claude/README.md).
+        check("P-011 its precision is Exact and its three lines with tokens not understood are counted apart",
+              claude.info.precision == .exact && claude.unrecognizedLines == 3, "\(claude.unrecognizedLines)")
         do {
             try await engine.setAgent(.claudeCode, enabled: false)
             let cut = try await engine.dailyUsage()
