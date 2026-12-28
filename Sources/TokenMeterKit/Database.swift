@@ -168,6 +168,9 @@ actor Database {
     /// Tests only: the next `apply` calls fail just before COMMIT (rolled back).
     var failNextWrites = 0
     func failWrites(_ n: Int) { failNextWrites = n }
+    /// Tests only: after `n` more `apply` calls that succeed, the next one fails (a cut in the middle of a pass).
+    var writesBeforeFailure: Int?
+    func failWrites(after n: Int) { writesBeforeFailure = n }
     private var groupsCache: (version: CacheVersion, groups: [UsageGroup])?
     private var projectGroupsCache: (version: CacheVersion, groups: [ProjectGroup], spans: [SessionSpanRow])?
     /// The data and the prices a cached total was made with.
@@ -509,6 +512,60 @@ actor Database {
         return rows
     }
 
+    // MARK: Changes of form (ticket 09)
+
+    /// Lines not understood per agent and 15-minute slot, in journals still on
+    /// disk; a line with no date takes its journal's last change.
+    func unrecognizedSlots() throws -> [FormatWatch.UnrecognizedSlot] {
+        let s = try statement("""
+        SELECT u.agent, CAST(COALESCE(u.ts, j.mtime) / \(Self.slotSeconds) AS INTEGER) AS slot, COUNT(*), MIN(COALESCE(u.ts, j.mtime))
+        FROM unrecognized u JOIN journals j ON j.id = u.journal_id WHERE j.absent = 0 GROUP BY u.agent, slot
+        """)
+        defer { sqlite3_reset(s) }
+        var out: [FormatWatch.UnrecognizedSlot] = []
+        while sqlite3_step(s) == SQLITE_ROW {
+            out.append(.init(agent: AgentID(text(s, 0)!), slot: Int(sqlite3_column_int64(s, 1)),
+                             count: Int(sqlite3_column_int64(s, 2)), first: sqlite3_column_double(s, 3)))
+        }
+        return out
+    }
+
+    /// Responses per slot of the agents named.
+    func responseSlots(agents: Set<AgentID>) throws -> [FormatWatch.ResponseSlot] {
+        guard !agents.isEmpty else { return [] }
+        let s = try statement("SELECT slot, COUNT(*) FROM responses WHERE agent = ? GROUP BY slot")
+        defer { sqlite3_reset(s) }
+        var out: [FormatWatch.ResponseSlot] = []
+        for agent in agents.sorted(by: { $0.rawValue < $1.rawValue }) {
+            sqlite3_reset(s)
+            bind(s, 1, agent.rawValue)
+            while sqlite3_step(s) == SQLITE_ROW {
+                out.append(.init(agent: agent, slot: Int(sqlite3_column_int64(s, 0)), count: Int(sqlite3_column_int64(s, 1))))
+            }
+        }
+        return out
+    }
+
+    /// The sessions of the agents that have at least one incomplete session,
+    /// with the last change of their main journal still on disk.
+    func sessionsOfAgentsWithIncomplete() throws -> [FormatWatch.SessionRow] {
+        let s = try statement("""
+        SELECT s.agent, s.precision = 'incomplete',
+               EXISTS (SELECT 1 FROM responses r WHERE r.agent = s.agent AND r.session = s.id),
+               MAX(j.mtime)
+        FROM sessions s JOIN journals j ON j.agent = s.agent AND j.session = s.id AND j.is_subagent = 0 AND j.absent = 0
+        WHERE s.agent IN (SELECT DISTINCT agent FROM sessions WHERE precision = 'incomplete')
+        GROUP BY s.agent, s.id
+        """)
+        defer { sqlite3_reset(s) }
+        var out: [FormatWatch.SessionRow] = []
+        while sqlite3_step(s) == SQLITE_ROW {
+            out.append(.init(agent: AgentID(text(s, 0)!), incomplete: sqlite3_column_int(s, 1) != 0,
+                             hasResponses: sqlite3_column_int(s, 2) != 0, changed: sqlite3_column_double(s, 3)))
+        }
+        return out
+    }
+
     /// Agents that are cut.
     func disabledAgents() throws -> Set<AgentID> {
         let s = try statement("SELECT id FROM agents WHERE enabled = 0")
@@ -538,6 +595,13 @@ actor Database {
         do {
             var count = 0
             for w in writes { count += try write(w) }
+            if let left = writesBeforeFailure {
+                if left == 0 {
+                    writesBeforeFailure = nil
+                    throw DatabaseError(code: SQLITE_IOERR, message: "simulated write error")
+                }
+                writesBeforeFailure = left - 1
+            }
             if failNextWrites > 0 {
                 failNextWrites -= 1
                 throw DatabaseError(code: SQLITE_IOERR, message: "simulated write error")
@@ -652,33 +716,38 @@ actor Database {
                               reader_version)
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(key) DO UPDATE SET
-            session = CASE WHEN excluded.ts < ts THEN excluded.session ELSE session END,
-            is_subagent = CASE WHEN excluded.ts < ts THEN excluded.is_subagent ELSE is_subagent END,
-            ts = MIN(ts, excluded.ts),
-            slot = MIN(slot, excluded.slot),
-            provider = CASE WHEN \(Self.prefersOrOlder) THEN excluded.provider ELSE provider END,
-            model = CASE WHEN \(Self.prefersOrOlder) THEN excluded.model ELSE model END,
-            input = CASE WHEN \(Self.prefers) THEN excluded.input ELSE input END,
-            output = CASE WHEN \(Self.prefers) THEN excluded.output ELSE output END,
-            cache_write_5m = CASE WHEN \(Self.prefers) THEN excluded.cache_write_5m ELSE cache_write_5m END,
-            cache_write_1h = CASE WHEN \(Self.prefers) THEN excluded.cache_write_1h ELSE cache_write_1h END,
-            cache_read = CASE WHEN \(Self.prefers) THEN excluded.cache_read ELSE cache_read END,
-            web_searches = CASE WHEN \(Self.prefers) THEN excluded.web_searches ELSE web_searches END,
-            reasoning = CASE WHEN \(Self.prefers) THEN excluded.reasoning ELSE reasoning END,
-            reported_cost = CASE WHEN \(Self.prefersOrOlder) THEN excluded.reported_cost ELSE reported_cost END,
-            mode = CASE WHEN \(Self.prefersOrOlder) THEN excluded.mode ELSE mode END,
-            geo = CASE WHEN \(Self.prefersOrOlder) THEN excluded.geo ELSE geo END,
-            stop_reason = CASE WHEN \(Self.prefers) THEN excluded.stop_reason ELSE stop_reason END
+            session = CASE WHEN \(Self.newer) OR excluded.ts < ts THEN excluded.session ELSE session END,
+            is_subagent = CASE WHEN \(Self.newer) OR excluded.ts < ts THEN excluded.is_subagent ELSE is_subagent END,
+            ts = CASE WHEN \(Self.newer) THEN excluded.ts ELSE MIN(ts, excluded.ts) END,
+            slot = CASE WHEN \(Self.newer) THEN excluded.slot ELSE MIN(slot, excluded.slot) END,
+            provider = CASE WHEN \(Self.newer) OR \(Self.prefersOrOlder) THEN excluded.provider ELSE provider END,
+            model = CASE WHEN \(Self.newer) OR \(Self.prefersOrOlder) THEN excluded.model ELSE model END,
+            input = CASE WHEN \(Self.newer) OR \(Self.prefers) THEN excluded.input ELSE input END,
+            output = CASE WHEN \(Self.newer) OR \(Self.prefers) THEN excluded.output ELSE output END,
+            cache_write_5m = CASE WHEN \(Self.newer) OR \(Self.prefers) THEN excluded.cache_write_5m ELSE cache_write_5m END,
+            cache_write_1h = CASE WHEN \(Self.newer) OR \(Self.prefers) THEN excluded.cache_write_1h ELSE cache_write_1h END,
+            cache_read = CASE WHEN \(Self.newer) OR \(Self.prefers) THEN excluded.cache_read ELSE cache_read END,
+            web_searches = CASE WHEN \(Self.newer) OR \(Self.prefers) THEN excluded.web_searches ELSE web_searches END,
+            reasoning = CASE WHEN \(Self.newer) OR \(Self.prefers) THEN excluded.reasoning ELSE reasoning END,
+            reported_cost = CASE WHEN \(Self.newer) OR \(Self.prefersOrOlder) THEN excluded.reported_cost ELSE reported_cost END,
+            mode = CASE WHEN \(Self.newer) OR \(Self.prefersOrOlder) THEN excluded.mode ELSE mode END,
+            geo = CASE WHEN \(Self.newer) OR \(Self.prefersOrOlder) THEN excluded.geo ELSE geo END,
+            stop_reason = CASE WHEN \(Self.newer) OR \(Self.prefers) THEN excluded.stop_reason ELSE stop_reason END,
+            precision = CASE WHEN \(Self.newer) THEN excluded.precision ELSE precision END,
+            reader_version = CASE WHEN \(Self.newer) THEN excluded.reader_version ELSE reader_version END
         RETURNING id
         """)
         let line = try statement("INSERT OR REPLACE INTO lines(journal_id, offset, response_id) VALUES(?,?,?)")
         // A response that changes session leaves its old one: its range is recomputed too.
-        let previous = try statement("SELECT agent, session FROM responses WHERE key=? AND ts>? AND session<>?")
+        let previous = try statement("""
+        SELECT agent, session FROM responses WHERE key=? AND session<>? AND (ts>? OR (reader_version<? AND import_id IS NULL))
+        """)
         var count = 0
         for item in w.responses {
             let r = item.response
             sqlite3_reset(previous)
-            bind(previous, 1, r.key); sqlite3_bind_double(previous, 2, r.timestamp.timeIntervalSince1970); bind(previous, 3, r.sessionID)
+            bind(previous, 1, r.key); bind(previous, 2, r.sessionID); sqlite3_bind_double(previous, 3, r.timestamp.timeIntervalSince1970)
+            sqlite3_bind_int64(previous, 4, Int64(w.readerVersion))
             if sqlite3_step(previous) == SQLITE_ROW { touched.insert(SessionRef(agent: text(previous, 0)!, id: text(previous, 1)!)) }
             sqlite3_reset(previous)
             sqlite3_reset(ins)
@@ -740,6 +809,14 @@ actor Database {
     (\(prefers) OR ((excluded.stop_reason IS NOT NULL) = (stop_reason IS NOT NULL) AND excluded.output = output
                      AND excluded.ts < ts))
     """
+
+    /// The candidate comes from a newer version of the reader than the
+    /// stored row (ticket 09): it replaces the row whole, version and
+    /// precision included, whatever the preference rule says. Never over an
+    /// imported row (version 0): Compteur's history is not a reader's mistake.
+    /// SQLite reads every bare column of the `SET` from the row before the
+    /// update, so the order of the assignments does not matter.
+    private static let newer = "(excluded.reader_version > reader_version AND import_id IS NULL)"
 
     /// The candidate (`excluded`) is preferred over the stored row.
     private static let prefers = """

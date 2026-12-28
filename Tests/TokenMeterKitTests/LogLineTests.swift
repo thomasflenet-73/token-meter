@@ -41,7 +41,7 @@ import Testing
     #expect(TestLines.parse(user) == nil)
     let attachment = Data(#"{"type":"attachment","attachment":{"type":"x"},"timestamp":"2026-11-30T14:03:12.345Z"}"#.utf8)
     #expect(TestLines.parse(attachment) == nil)
-    // assistant without usage
+    // An answer without usage gives no response; it is counted apart (next test).
     let noUsage = Data(#"{"type":"assistant","message":{"model":"claude-opus-5-5","id":"m","content":[]},"requestId":"r","timestamp":"2026-11-30T14:03:12.345Z"}"#.utf8)
     #expect(TestLines.parse(noUsage) == nil)
     // a line that mentions both words but whose type is something else
@@ -70,4 +70,22 @@ import Testing
 @Test func emptyIdsCountAsMissing() throws {
     let r = try #require(TestLines.parse(TestLines.assistant(id: "", request: "r"), journal: "j", offset: 3))
     #expect(r.key == "line:j#3")
+}
+
+/// Ticket 09: an answer of a real model without any `usage` is a line with
+/// tokens the reader no longer finds (a renamed field): unrecognized, with
+/// its date. A `<synthetic>` answer, or a user line quoting the word, stays skipped.
+@Test func anAnswerWithoutUsageIsUnrecognizedNotSkipped() {
+    func outcome(_ text: String) -> String {
+        switch LogLine.classify(Data(text.utf8), journal: "j", offset: 0, sessionID: "s", isSubagent: false) {
+        case .response: "response"
+        case .skipped: "skipped"
+        case .unrecognized(let reason, let at): "\(reason) \(at.map { String(Int($0.timeIntervalSince1970)) } ?? "no date")"
+        }
+    }
+    #expect(outcome(#"{"type":"assistant","message":{"model":"claude-opus-5-5","id":"m","content":[],"token_usage":{"input_tokens":3}},"requestId":"r","timestamp":"2026-12-01T00:00:00Z"}"#)
+            == "no usage 1796083200")
+    #expect(outcome(#"{"type":"assistant","message":{"model":"<synthetic>","content":[]},"timestamp":"2026-12-01T00:00:00Z"}"#) == "skipped")
+    #expect(outcome(#"{"type":"user","message":{"role":"user","content":"\"type\":\"assistant\""},"timestamp":"2026-12-01T00:00:00Z"}"#) == "skipped")
+    #expect(outcome(#"{"type":"assistant","message":"text","timestamp":"2026-12-01T00:00:00Z"}"#) == "skipped")
 }

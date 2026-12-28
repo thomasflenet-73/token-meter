@@ -12,6 +12,22 @@
         }
       }
     },
+    "%@ changed the format of its logs. Its figures have probably been too low since %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ changed the format of its logs. Its figures have probably been too low since %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a changé la forme de ses journaux. Ses chiffres sont sans doute trop bas depuis le %@."
+          }
+        }
+      }
+    },
     "%@ from %@ to %@" : {
       "localizations" : {
         "fr" : {

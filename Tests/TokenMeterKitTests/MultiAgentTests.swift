@@ -111,7 +111,8 @@ struct MultiAgentTests {
         #expect(Double(lines - Int64(stored.count)) == number(diagnostics["duplicateLinesMerged"]) + number(testRef.json["duplicateLines"]))
         let agents = try await engine.agents()
         #expect(agents.map(\.info.id) == [.claudeCode, .testAgent])
-        #expect(Double(agents[0].unrecognizedLines) == number(diagnostics["brokenLines"]) - 1)   // the third is plain text, no tokens
+        // The third broken line is plain text, no tokens; the answer without usage counts (ticket 09).
+        #expect(Double(agents[0].unrecognizedLines) == number(diagnostics["brokenLines"]) - 1 + 1)
         #expect(Double(agents[1].unrecognizedLines) == number(testRef.json["unrecognizedLines"]))
         #expect(agents[1].lastUnrecognized != nil)                                               // t099 has a date
         #expect(agents.allSatisfy { $0.enabled && $0.info.precision == .exact && $0.info.form == .growingLog })
