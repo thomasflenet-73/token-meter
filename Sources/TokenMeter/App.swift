@@ -89,11 +89,11 @@ struct TokenMeterApp: App {
                 }
                 .keyboardShortcut("d", modifiers: .command)
                 // Ticket 03b: the project's detail also closes from the menu bar (Escape in the page).
+                // Ticket 08: the same for an agent's detail. No `.disabled` on either: a menu bar item
+                // keeps the state it had at launch (the self-test showed both greyed with a detail open).
+                // With no detail open, they do nothing.
                 Button("Close Project Detail") { model.usage.selectedProject = nil }
-                    .disabled(model.usage.selectedProject == nil || model.sidebar != .projets)
-                // Ticket 08: the same for an agent's detail (Escape in the page).
                 Button("Close Agent Detail") { model.usage.selectedAgent = nil }
-                    .disabled(model.usage.selectedAgent == nil || model.sidebar != .agents)
                 Divider()
                 // P-027: project names replaced by numbers, to show the screen.
                 Toggle("Discreet Mode", isOn: Binding(get: { discreetMenu.on }, set: { model.discreet = $0 }))

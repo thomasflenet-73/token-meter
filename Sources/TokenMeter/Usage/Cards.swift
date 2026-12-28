@@ -218,25 +218,34 @@ struct StatTile<Badge: View>: View {
             .foregroundStyle(.secondary)
             .lineLimit(1)
             VStack(alignment: .leading, spacing: Space.xs) {
-                HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
-                    Text(value)
-                        .font(large ? TextStyle.figure : TextStyle.tileFigure)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .contentTransition(.numericText())
-                    badge
+                // A figure is never cut: in a narrow tile, its badge goes under it.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
+                        figure.fixedSize()
+                        badge
+                    }
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        figure.lineLimit(1).minimumScaleFactor(0.6)
+                        badge
+                    }
                 }
                 Text(detail ?? " ")
                     .font(TextStyle.fine)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .cardSurface()
         .accessibilityElement(children: .combine)
+    }
+
+    private var figure: some View {
+        Text(value)
+            .font(large ? TextStyle.figure : TextStyle.tileFigure)
+            .monospacedDigit()
+            .contentTransition(.numericText())
     }
 }

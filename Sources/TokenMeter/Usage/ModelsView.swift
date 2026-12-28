@@ -52,11 +52,12 @@ struct ModelsView: View {
             TableColumn("Model", value: \.name) { model in
                 HStack(spacing: Space.sm) {
                     ModelSwatch(color: self.model.usage.color(of: model.id))
-                    Text(model.name).lineLimit(1)
+                    // Codex's names are long (gpt-5.1-codex-mini): cut in the middle, the end tells them apart.
+                    Text(model.name).lineLimit(1).truncationMode(.middle)
                 }
                 .help(model.id)
             }
-            .width(min: 112, ideal: 140)
+            .width(min: 112, ideal: 176)
             TableColumn("Cost", value: \.cost) { model in
                 Text(UsageText.cost(model))
                     .foregroundStyle(model.hasPrice ? .primary : .secondary)
