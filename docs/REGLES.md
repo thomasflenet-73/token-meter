@@ -238,6 +238,5 @@ Un segment par modèle : pas de regroupement par famille. Les huit couleurs de l
 - Codex : deux sessions sans lien dont un relevé a exactement le même total cumulé et la même demande (six compteurs égaux) ne comptent qu'une fois. Une copie qui garde les dates de sa mère (même seconde) reçoit les réponses recopiées si elle est lue avant elle, comme une reprise de Claude Code ; les totaux n'en dépendent pas.
 - Codex reste « Pas encore vérifié » : ses règles viennent du code de Codex et de ccusage, et ses totaux n'ont été comparés que sur de faux journaux, faute d'un vrai journal avec des relevés.
 - Une nouvelle version d'un lecteur qui change la clé d'une réponse compte deux fois une réponse dont l'ancienne clé venait d'un journal effacé depuis : la réponse gardée n'est jamais retirée, et la relecture lui donne une autre clé. La version 2 ne change aucune clé.
-- Mémoire et processeur sur 24 heures : la mesure du ticket 09 reste à lire (un essai de dix minutes est dans le ticket).
 - Sans autorisation d'enregistrement d'écran, les captures rendent la barre latérale et le segment choisi en blanc : c'est la capture de secours, pas l'app. Pour ces zones, regarder l'app elle-même.
 - Avertissement AppKit « reentrant operation in its NSTableView delegate » pendant les captures, quand le détail d'un projet s'ouvre par programme.
