@@ -102,6 +102,11 @@ import Testing
         let text = ProblemReport(version: "1", build: "1", system: "27", crash: crash).text(lang: Langs.fr)
         #expect(text.contains("Token Meter 0.1 a quitté de façon imprévue, 30 nov. 2026 à 09:41"))
         for trace in ["demo", "Users", "Carnets", "Agenda", "carnets_hook"] { #expect(!text.contains(trace)) }
+        // Nothing of ours but `main`: the system's functions say more.
+        let file = try Data(contentsOf: folder.appending(path: "TokenMeter-2026-11-30-094107.ips"))
+        let onlyMain = String(decoding: file, as: UTF8.self).replacing("LogEngine.pass(_:changes:progress:)", with: "main")
+            .replacing("closure #1 in LogEngine.start()", with: "main")
+        #expect(CrashSummary.read(Data(onlyMain.utf8))?.functions == ["libswiftCore.dylib: _assertionFailure(_:_:file:line:flags:)"])
         // Too old, or no report at all.
         #expect(CrashSummary.latest(in: folder, now: Self.at.addingTimeInterval(40 * 86400)) == nil)
         #expect(CrashSummary.latest(in: folder.appending(path: "none"), now: Self.at) == nil)

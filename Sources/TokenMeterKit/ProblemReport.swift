@@ -137,7 +137,8 @@ public struct CrashSummary: Sendable, Equatable {
             frames.compactMap { frame -> String? in
                 guard let i = frame["imageIndex"] as? Int, images.indices.contains(i), let symbol = frame["symbol"] as? String,
                       let name = images[i]["name"] as? String, let path = images[i]["path"] as? String else { return nil }
-                guard own ? name == program : path.hasPrefix("/System/") || path.hasPrefix("/usr/lib/") else { return nil }
+                // `main` is in every crash and says nothing.
+                guard own ? name == program && !["main", "$main"].contains(symbol) : path.hasPrefix("/System/") || path.hasPrefix("/usr/lib/") else { return nil }
                 return PersonalTraces.clean("\(name): \(String(symbol.prefix(160)))")
             }
         }
