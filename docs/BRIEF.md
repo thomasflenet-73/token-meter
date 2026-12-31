@@ -21,7 +21,7 @@ Dans cet ordre quand il faut trancher :
 4. Une vraie app Mac, calme et rapide.
 
 ## Forme
-Une fenêtre avec barre latérale et une fenêtre de réglages. Un widget de bureau viendra plus tard. En français et en anglais, selon la langue du Mac. Pas de compte, pas de service en ligne.
+Une fenêtre avec barre latérale et une fenêtre de réglages. Un widget de bureau. En français et en anglais, selon la langue du Mac. Pas de compte, pas de service en ligne.
 
 Pages de la fenêtre : Vue d'ensemble, Activité (carte de chaleur et habitudes), Projets, Agents, Modèles.
 

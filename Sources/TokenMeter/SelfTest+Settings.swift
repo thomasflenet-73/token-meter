@@ -322,8 +322,17 @@ extension SelfTest {
         check("P-027 View > Mode discret has the shortcut ⇧⌘D",
               item.keyEquivalent.lowercased() == "d" && item.keyEquivalentModifierMask.contains([.command, .shift]),
               "\(item.keyEquivalent) \(item.keyEquivalentModifierMask)")
+        /// The project names in the widget's file, among those the mode must hide.
+        func widgetLeaks() -> [String] {
+            let text = (try? String(contentsOf: model.widget.file, encoding: .utf8)) ?? ""
+            return hiddenWords.filter { text.contains($0) }
+        }
+        let named = widgetLeaks(), reloads = model.widget.reloads
         pressMenuItem(item)
         await settle()
+        check("P-027 the widget loses the projects' names at once, without waiting for its next turn",
+              !named.isEmpty && widgetLeaks().isEmpty && model.widget.reloads > reloads
+                && model.widget.written?.topProjects.isEmpty == false, "\(named.count) before, \(widgetLeaks().count) after")
         check("P-027 the menu item turns the mode on, and it is kept for the next launch",
               model.discreet && Preferences.defaults.bool(forKey: AppModel.discreetKey))
         check("P-027 the menu item shows it on", DiscreetMenuState.shared.on)
@@ -461,7 +470,7 @@ extension SelfTest {
         return shown
     }
 
-    /// Réglages in the language of the run: every tab opens, and Général holds the price update only.
+    /// Réglages in the language of the run: every tab opens, and Général holds the login switch and the price update.
     static func settingsLanguageChecks(_ model: AppModel, openSettings: OpenSettingsAction) async {
         var general: [String] = []
         var agents: [String] = []
@@ -478,8 +487,8 @@ extension SelfTest {
               tabs == SettingsTab.shown.count, "\(tabs) of \(SettingsTab.shown.count)")
         check("P-026 Agents lists Claude Code and Codex as soon as it opens",
               agents.contains("Claude Code") && agents.contains("Codex"), agents.prefix(10).joined(separator: " | "))
-        check("P-026 Général shows the price update, and the login switch only with the widget (ticket 13)",
-              general.contains { $0.contains(update) } && (Features.widgetAndLogin || !general.contains { $0.contains(login) }),
+        check("P-026 Général shows the login switch and the price update",
+              general.contains { $0.contains(update) } && general.contains { $0.contains(login) },
               general.prefix(8).joined(separator: " | "))
     }
 }

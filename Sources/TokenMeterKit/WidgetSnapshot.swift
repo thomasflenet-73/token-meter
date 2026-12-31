@@ -3,14 +3,10 @@ import Foundation
 /// What the desktop widget shows (S-027): the 26 last weeks of the map in
 /// dollars, colored like the Activité page, the 24 last hours, the 7 and 30
 /// last days, and the three projects that cost the most in the 30 last days,
-/// as on Vue d'ensemble. The app writes it to the App Group container after every load
+/// as on Vue d'ensemble. The app writes it to its own folder after every load
 /// (`WidgetFeed`); the widget only reads it. The widget runs in a sandbox and
 /// cannot read the logs or the database itself.
 public struct WidgetSnapshot: Codable, Sendable, Equatable {
-    /// The App Group shared by the app and the widget. The app is signed
-    /// without a certificate, so it has no team and no group yet: ticket 13
-    /// decides how the widget gets its figures.
-    public static let groupID = "org.tokenmeter.app"
     public static let fileName = "widget.json"
     /// Weeks in the large widget. The medium one shows the last 12.
     public static let columns = 26
@@ -97,11 +93,17 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
 
     // MARK: The file
 
-    /// `~/Library/Group Containers/<groupID>/widget.json`, nil when the
-    /// signature does not carry the group.
-    public static var sharedFile: URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)?
-            .appending(path: fileName)
+    /// `~/Library/Application Support/Token Meter/Widget/widget.json`. A shared
+    /// App Group needs a certificate, so the widget's sandbox opens this one
+    /// folder, read only (`Bundle/Widget.entitlements` holds the same path): it
+    /// holds nothing else, and the database next to it stays out of reach.
+    /// The home comes from the account: in the widget's sandbox, the usual
+    /// calls answer with the sandbox's own folder.
+    public static var sharedFile: URL {
+        let home = getpwuid(getuid())?.pointee.pw_dir.map { String(cString: $0) } ?? NSHomeDirectory()
+        return URL(fileURLWithPath: home, isDirectory: true)
+            .appending(path: "Library/Application Support/Token Meter/Widget", directoryHint: .isDirectory)
+            .appending(path: fileName, directoryHint: .notDirectory)
     }
 
     public static func read(from url: URL) -> WidgetSnapshot? {

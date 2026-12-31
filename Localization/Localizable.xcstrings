@@ -1446,6 +1446,16 @@
         }
       }
     },
+    "Changing Open Token Meter at Login, %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réglage de l’ouverture à la connexion, %@"
+          }
+        }
+      }
+    },
     "Check for New Versions Every Day" : {
       "localizations" : {
         "fr" : {

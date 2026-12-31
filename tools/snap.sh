@@ -33,7 +33,7 @@ for locale in $locales; do
   # Its backups and repair files too: with a healthy backup, a missing store is restored, not new.
   rm -f $store.damaged*(N) $store.restoring $store.repair-notice /tmp/Backups/${store:t:r}-*(N)
 # Ticket 07: its prices, its empty Codex home, an erase cut in the middle, the data checks.
-rm -rf $store*.agents.json(N) $store.erasing $store-prices $store-codex $store-data $store-empty-folder
+rm -rf $store*.agents.json(N) $store.erasing $store-prices $store-codex $store-data $store-empty-folder $store-widget.json $store-LaunchAgents
   # Deleting it is not always enough: tools/skip-reopen.sh answers the alert if it shows.
   APP_LANGUAGE=${locale%%_*} APP_REGION=$locale APP_SNAPSHOT_PAGES=$only \
     APP_STORE=$store APP_SEED=1 APP_SNAPSHOT=$shots/$locale \

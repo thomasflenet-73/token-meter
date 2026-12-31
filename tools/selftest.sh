@@ -19,7 +19,7 @@ rm -f $store $store-shm $store-wal
 # Its backups and repair files too: with a healthy backup, a missing store is restored, not new.
 rm -f $store.damaged*(N) $store.restoring $store.repair-notice /tmp/Backups/${store:t:r}-*(N)
 # Ticket 07: its prices, its empty Codex home, an erase cut in the middle, the data checks.
-rm -rf $store*.agents.json(N) $store.erasing $store-prices $store-codex $store-data $store-empty-folder
+rm -rf $store*.agents.json(N) $store.erasing $store-prices $store-codex $store-data $store-empty-folder $store-widget.json $store-LaunchAgents
 rm -rf $logs && cp -R "$APP_LOGS" $logs
 # Ticket 08: Codex is on too, on a copy of its fake home (never <store>-codex, which codexChecks empties).
 # Fixtures/both/reference.json holds both agents' totals and each one's part (tools/reference-both.py).

@@ -29,8 +29,8 @@ Les mots vivent dans le catalogue `Localization/Localizable.xcstrings` : la clé
 | Case | Square | Un jour sur la carte de chaleur | cellule, carré, pixel / cell, tile |
 | Mesure | Measure | Ce que compte la carte de chaleur : Dollars, Tokens ou Réponses | métrique, unité, mode / metric, unit |
 | Série | Streak | Des jours d'affilée avec au moins une réponse | suite, chaîne / run, chain |
-| Widget | Widget | La carte de chaleur et les chiffres récents posés sur le bureau du Mac (mot d'Apple). Pas encore dans l'app | gadget, vignette |
-| En fond | In the background | Token Meter qui tourne sans fenêtre ni icône dans le Dock, pour tenir le widget à jour. Pas encore dans l'app | en arrière-plan, caché / hidden, asleep |
+| Widget | Widget | La carte de chaleur et les chiffres récents posés sur le bureau du Mac (mot d'Apple) | gadget, vignette |
+| En fond | In the background | Token Meter qui tourne sans fenêtre ni icône dans le Dock, pour tenir le widget à jour | en arrière-plan, caché / hidden, asleep |
 | Lecture des journaux | Reading logs | Le passage où Token Meter lit les journaux pour remplir sa base | import, indexation, synchronisation / import, indexing, sync |
 | Activité | Activity | La page de la carte de chaleur et des habitudes | Heatmap, Historique / History |
 | Vue d'ensemble | Overview | La page des totaux récents | Accueil, Tableau de bord / Home, Dashboard |
@@ -57,7 +57,7 @@ Les mots vivent dans le catalogue `Localization/Localizable.xcstrings` : la clé
 | Couper un agent | Turn Off an agent | Ne plus lire un agent et le retirer des totaux, sans effacer son historique | désactiver, supprimer / disable, remove |
 | Remettre un agent | Turn Back On an agent | Faire revenir un agent coupé dans la lecture et les totaux | réactiver, restaurer / enable, restore |
 | Réessayer | Try Again | Relancer la lecture des journaux après un échec ou un dossier vide (mot d'Apple) | recharger, actualiser / reload, refresh |
-| Ouvrir Token Meter à la connexion | Open Token Meter at Login | Démarrer Token Meter en fond à l'ouverture de la session (Réglages > Général). Pas encore dans l'app | lancer au démarrage / launch at startup |
+| Ouvrir Token Meter à la connexion | Open Token Meter at Login | Démarrer Token Meter en fond à l'ouverture de la session (Réglages > Général) | lancer au démarrage / launch at startup |
 | Afficher dans le Finder | Show in Finder | Montrer le dossier d'un projet dans le Finder (mot d'Apple) | ouvrir le dossier / reveal |
 | Afficher le détail | Show Details | Ouvrir la page Agents sur l'agent dont parle le bandeau de forme des journaux | voir plus, en savoir plus / more, learn more |
 | Afficher les agents | Show Agents | Ouvrir la page Agents quand le bandeau parle de plusieurs agents | voir tout / see all |
