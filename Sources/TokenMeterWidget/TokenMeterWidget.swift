@@ -23,7 +23,7 @@ struct MapWidget: Widget {
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("Heatmap")
-        .description("The last weeks of the heatmap and what your coding agents cost recently.")
+        .description("What the last weeks cost, with one square per day.")
         .supportedFamilies([.systemMedium, .systemLarge])
     }
 }
