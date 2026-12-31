@@ -1,17 +1,21 @@
 import TokenMeterKit
 import SwiftUI
 
-/// The face of the desktop widget (S-027), shared by the widget and the
-/// app's snapshot mode, which draws it without WidgetKit.
+/// The face of the desktop widgets (S-027), shared by the widgets and the
+/// app's snapshot mode, which draws them without WidgetKit.
 ///
-/// Medium: the 24 last hours, the 7 last days and the 12 last weeks. Large:
-/// the 24 last hours, the 7 and 30 last days, the 26 last weeks with their
-/// months, and up to five projects that cost the most in 30 days, as on
-/// Vue d'ensemble. `vibrant` is true when the desktop draws the widget
-/// without color (another app in front): the levels then become shades of
-/// the text color, which read without the colors.
+/// Each large one answers one question, with one large figure:
+/// - `large`: how much now, and how often? The 24 last hours, the 13 last
+///   weeks, then the 7 and 30 last days in small.
+/// - `projects`: where does it go? The 30 last days and the three projects
+///   that cost the most, each with its share of the total.
+/// - `days`: more than usual? Today, and the 14 last days as bars.
+///
+/// `medium` has the 24 last hours, the 7 last days and the 12 last weeks.
+/// `vibrant` is true when the desktop draws the widget without color (another
+/// app in front): the levels then become shades of the text color.
 public struct WidgetCard: View {
-    public enum Size: String, CaseIterable, Sendable { case medium, large }
+    public enum Size: String, CaseIterable, Sendable { case medium, large, projects, days }
 
     let snapshot: WidgetSnapshot?
     let size: Size
@@ -30,12 +34,20 @@ public struct WidgetCard: View {
 
     /// Width of the figures beside the medium widget's map.
     private static let mediumFiguresWidth: CGFloat = 104
+    /// Projects in the large widget: more, and none stands out.
+    private static let projectCount = 3
+    /// The empty part of a bar.
+    private static let faint = 0.1
+    /// The color that draws the eye: the map's, or the text's without color.
+    private var strong: Color { vibrant ? .primary : HeatmapPalette.fill(level: 3) }
 
     public var body: some View {
         if let snapshot {
             switch size {
             case .medium: medium(snapshot)
             case .large: large(snapshot)
+            case .projects: projects(snapshot)
+            case .days: days(snapshot)
             }
         } else {
             empty
@@ -53,62 +65,99 @@ public struct WidgetCard: View {
                 footer(snapshot)
             }
             .frame(width: Self.mediumFiguresWidth, alignment: .leading)
-            WeeksGrid(snapshot: snapshot, columns: WidgetSnapshot.mediumColumns, vibrant: vibrant, months: false)
+            WeeksGrid(snapshot: snapshot, columns: WidgetSnapshot.mediumColumns, vibrant: vibrant)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         }
     }
 
     private func large(_ snapshot: WidgetSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 8) {
-                figure("Last 24 Hours", snapshot.last24h)
-                figure("Last 7 Days", snapshot.last7Days)
-                figure("Last 30 Days", snapshot.last30Days)
+        VStack(alignment: .leading, spacing: 0) {
+            hero(Text("Last 24 Hours"), snapshot.last24h)
+            Spacer(minLength: 8)
+            WeeksGrid(snapshot: snapshot, columns: WidgetSnapshot.columns, vibrant: vibrant)
+            Spacer(minLength: 8)
+            HStack(alignment: .top, spacing: 24) {
+                small("Last 7 Days", snapshot.last7Days)
+                small("Last 30 Days", snapshot.last30Days)
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Last \(WidgetSnapshot.columns) Weeks", comment: "Title of the widget’s heatmap")
-                    .font(.headline)
-                WeeksGrid(snapshot: snapshot, columns: WidgetSnapshot.columns, vibrant: vibrant, months: true)
-            }
-            // As many projects as the height allows: five, or fewer when the
-            // « À jour à » line takes its place at the bottom.
-            ViewThatFits(in: .vertical) {
-                topProjects(snapshot, count: 5)
-                topProjects(snapshot, count: 4)
-                topProjects(snapshot, count: 3)
-            }
-            Spacer(minLength: 0)
-            footer(snapshot)
+            footer(snapshot).padding(.top, 8)
         }
     }
 
-    private func topProjects(_ snapshot: WidgetSnapshot, count: Int) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Most Expensive Projects, Last 30 Days", comment: "Title in the large widget")
-                .font(.headline)
+    private func projects(_ snapshot: WidgetSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            hero(Text("Last 30 Days"), snapshot.last30Days)
+            Spacer(minLength: 8)
             if snapshot.topProjects.isEmpty {
                 Text(UsageText.noResponsesShort(.days30))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
-            ForEach(Array(snapshot.topProjects.prefix(count).enumerated()), id: \.offset) { _, project in
-                HStack(spacing: 8) {
-                    Text(project.name)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    if let parent = project.parent {
-                        Text(parent)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 8)
-                    Text(Formats.dollars(project.cost))
-                        .monospacedDigit()
+            VStack(alignment: .leading, spacing: 20) {
+                ForEach(Array(snapshot.topProjects.prefix(Self.projectCount).enumerated()), id: \.offset) { _, project in
+                    projectRow(project, total: snapshot.last30Days)
                 }
-                .font(.callout)
-                .accessibilityElement(children: .combine)
             }
+            Spacer(minLength: 8)
+            footer(snapshot).padding(.top, 8)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func projectRow(_ project: WidgetSnapshot.Project, total: Double) -> some View {
+        VStack(alignment: .leading, spacing: 6) {   // grid: ok a bar sits close under its name
+            HStack(spacing: 8) {
+                Text(project.name)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                // Two projects with the same name: the folder that tells them apart, not its whole path.
+                if let parent = project.parent {
+                    Text((parent as NSString).lastPathComponent)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                Text(Formats.roundDollars(project.cost))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+            }
+            .font(.body)
+            GeometryReader { proxy in
+                Capsule().fill(Color.primary.opacity(Self.faint))
+                Capsule().fill(strong)
+                    .frame(width: total > 0 ? proxy.size.width * min(project.cost / total, 1) : 0)
+            }
+            .frame(height: 8)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func days(_ snapshot: WidgetSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            hero(dayTitle(snapshot), snapshot.days.last ?? 0)
+            Spacer(minLength: 16)
+            DayBars(days: snapshot.days, last: strong, others: Color.primary.opacity(vibrant ? 0.3 : 0.16))
+            HStack {
+                if let first = snapshot.todayKey?.adding(days: 1 - snapshot.days.count) {
+                    Text(Formats.shortDayMonth(first))
+                }
+                Spacer()
+                dayTitle(snapshot)
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .padding(.top, 4)
+            footer(snapshot).padding(.top, 8)
+        }
+    }
+
+    /// "Today", or the day of the figures when the file is from another day.
+    private func dayTitle(_ snapshot: WidgetSnapshot) -> Text {
+        guard let day = snapshot.todayKey, day != DayKey(now) else {
+            return Text("Today", comment: "Above the cost of the day, and under its bar, in a widget")
+        }
+        return Text(Formats.shortDayMonth(day))
     }
 
     private var empty: some View {
@@ -124,6 +173,35 @@ public struct WidgetCard: View {
     }
 
     // MARK: Parts
+
+    /// The one figure of a large widget, read from across the room.
+    private func hero(_ title: Text, _ dollars: Double) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            title
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Text(Formats.roundDollars(dollars))
+                .font(.system(size: 52, weight: .semibold, design: .rounded))
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .contentTransition(.numericText())
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func small(_ title: LocalizedStringKey, _ dollars: Double) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(Formats.roundDollars(dollars))
+                .font(.title3.weight(.medium))
+                .monospacedDigit()
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
+    }
 
     private func figure(_ title: LocalizedStringKey, _ dollars: Double) -> some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -174,7 +252,6 @@ struct WeeksGrid: View {
     let snapshot: WidgetSnapshot
     let columns: Int
     let vibrant: Bool
-    let months: Bool
 
     private static let rows = HeatmapLayout.rowCount
     /// Gap between cases, as a share of a case's pitch.
@@ -182,21 +259,8 @@ struct WeeksGrid: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if months, let labels = monthLabels {
-                GeometryReader { proxy in
-                    let pitch = proxy.size.width / CGFloat(columns)
-                    ForEach(labels, id: \.column) { label in
-                        Text(Formats.monthShort(label.month))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .fixedSize()
-                            .offset(x: CGFloat(label.column) * pitch)   // grid: ok a month label sits over its column
-                    }
-                }
-                .frame(height: 12)
-            }
             Canvas { context, canvasSize in
-                let pitch = min(canvasSize.width / CGFloat(columns), canvasSize.height / CGFloat(Self.rows))
+                let pitch = min(canvasSize.width / (CGFloat(columns) - Self.gapShare), canvasSize.height / (CGFloat(Self.rows) - Self.gapShare))
                 let side = pitch * (1 - Self.gapShare)
                 for column in 0..<columns {
                     for row in 0..<Self.rows {
@@ -208,7 +272,7 @@ struct WeeksGrid: View {
                     }
                 }
             }
-            .aspectRatio(CGFloat(columns) / CGFloat(Self.rows), contentMode: .fit)
+            .aspectRatio((CGFloat(columns) - Self.gapShare) / (CGFloat(Self.rows) - Self.gapShare), contentMode: .fit)
         }
         .accessibilityElement()
         .accessibilityLabel(Text("Heatmap of the last \(columns) weeks"))
@@ -220,12 +284,33 @@ struct WeeksGrid: View {
         let opacities: [Double] = [0.1, 0.3, 0.5, 0.75, 1]
         return Color.primary.opacity(opacities[min(max(level, 0), 4)])
     }
+}
 
-    private var monthLabels: [HeatmapLayout.MonthLabel]? {
-        guard let today = snapshot.todayKey else { return nil }
-        // A label needs about three columns; one closer to the edge would be cut.
-        return HeatmapLayout(today: today, columns: columns).monthLabels.filter { $0.column <= columns - 3 }
+/// One bar per day, the last one in color, tall as its share of the dearest day.
+struct DayBars: View {
+    let days: [Double]
+    let last: Color
+    let others: Color
+
+    var body: some View {
+        Canvas { context, size in
+            guard let top = days.max(), top > 0 else { return }
+            let pitch = size.width / (CGFloat(days.count) - Self.gapShare)
+            let width = pitch * (1 - Self.gapShare)
+            for (index, cost) in days.enumerated() where cost > 0 {
+                // A day that cost something always shows.
+                let height = max(size.height * cost / top, 2)
+                let rect = CGRect(x: CGFloat(index) * pitch, y: size.height - height, width: width, height: height)
+                context.fill(Path(roundedRect: rect, cornerRadius: min(4, height / 2)),
+                             with: .color(index == days.count - 1 ? last : others))
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(Text("Cost of each of the last \(days.count) days"))
     }
+
+    /// Gap between bars, as a share of a bar's pitch.
+    private static let gapShare: CGFloat = 0.28
 }
 
 public extension WidgetSnapshot {
@@ -241,6 +326,6 @@ public extension WidgetSnapshot {
         }
         return WidgetSnapshot(updatedAt: now, today: layout.today.description, last24h: 12.4, last7Days: 86.15, last30Days: 342.8,
                        topProjects: [Project(name: "Agenda", cost: 128.4), Project(name: "Site", cost: 74.1), Project(name: "Notes", cost: 31.95)],
-                       levels: levels)
+                       levels: levels, days: [9.2, 6.1, 14.8, 11.5, 3.4, 0, 12.9, 17.6, 10.2, 15.3, 8.7, 5.5, 16.4, 12.4])
     }
 }

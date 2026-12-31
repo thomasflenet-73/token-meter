@@ -319,13 +319,17 @@ enum SelfTest {
                 } else if level != -1 { wrong += 1 }
             }
         }
-        check("S-027 every case of the 26 weeks has the Activité page's level in dollars", wrong == 0 && filled > 0, "\(wrong) wrong cases")
+        check("S-027 every case of the 13 weeks has the Activité page's level in dollars", wrong == 0 && filled > 0, "\(wrong) wrong cases")
+        let days = (0..<WidgetSnapshot.dayCount).map { activity.usage[today.adding(days: $0 + 1 - WidgetSnapshot.dayCount)]?.cost ?? 0 }
+        check("S-027 the widget's bars are the Activité page's 14 last days in dollars",
+              read.days.count == days.count && zip(read.days, days).allSatisfy { abs($0 - $1) < 1e-9 } && read.days.contains { $0 > 0 }, "\(read.days)")
         let medium = (0..<WidgetSnapshot.mediumColumns).allSatisfy { column in
             (0..<7).allSatisfy { read.level(column: column, row: $0, of: WidgetSnapshot.mediumColumns)
                 == read.level(column: column + WidgetSnapshot.columns - WidgetSnapshot.mediumColumns, row: $0, of: WidgetSnapshot.columns) }
         }
         check("S-027 the medium widget shows the last 12 of those weeks", medium)
-        let now = Date.now
+        // Noon: one hour earlier is the same day, even when the checks run just after midnight.
+        let now = Lang.current.calendar.startOfDay(for: .now).addingTimeInterval(12 * 3600)
         check("S-027 WidgetKit is asked again at most every 10 minutes (the widget also reads every 15)",
               WidgetFeed.reloadInterval <= 15 * 60 && WidgetFeed.delay(lastReload: nil, now: now) == 0
                 && abs(WidgetFeed.delay(lastReload: now.addingTimeInterval(-60), now: now) - 540) < 1e-6

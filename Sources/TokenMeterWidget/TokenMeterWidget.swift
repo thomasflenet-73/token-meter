@@ -3,12 +3,14 @@ import TokenMeterUI
 import SwiftUI
 import WidgetKit
 
-/// The desktop widget (S-027). It reads the file the app writes
-/// (`WidgetSnapshot`) and nothing else: in its sandbox it cannot see the logs.
+/// The desktop widgets (S-027), one per question (`WidgetCard`). They read the file the app writes
+/// (`WidgetSnapshot`) and nothing else: in their sandbox they cannot see the logs.
 @main
 struct TokenMeterWidgets: WidgetBundle {
     var body: some Widget {
         MapWidget()
+        ProjectsWidget()
+        DaysWidget()
     }
 }
 
@@ -17,12 +19,40 @@ struct MapWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: Self.kind, provider: Provider()) { entry in
-            EntryView(entry: entry)
+            EntryView(entry: entry, large: .large)
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("Heatmap")
         .description("The last weeks of the heatmap and what your coding agents cost recently.")
         .supportedFamilies([.systemMedium, .systemLarge])
+    }
+}
+
+struct ProjectsWidget: Widget {
+    static let kind = "ProjetsLesPlusChers"
+
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: Self.kind, provider: Provider()) { entry in
+            EntryView(entry: entry, large: .projects)
+                .containerBackground(.background, for: .widget)
+        }
+        .configurationDisplayName("Projects")
+        .description("What the last 30 days cost, and the three projects that cost the most.")
+        .supportedFamilies([.systemLarge])
+    }
+}
+
+struct DaysWidget: Widget {
+    static let kind = "JourParJour"
+
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: Self.kind, provider: Provider()) { entry in
+            EntryView(entry: entry, large: .days)
+                .containerBackground(.background, for: .widget)
+        }
+        .configurationDisplayName("Day by Day")
+        .description("What today costs, next to the last two weeks.")
+        .supportedFamilies([.systemLarge])
     }
 }
 
@@ -58,11 +88,12 @@ struct Provider: TimelineProvider {
 
 struct EntryView: View {
     let entry: Entry
+    let large: WidgetCard.Size
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
-        WidgetCard(snapshot: entry.snapshot, size: family == .systemLarge ? .large : .medium,
+        WidgetCard(snapshot: entry.snapshot, size: family == .systemLarge ? large : .medium,
                    now: entry.date, vibrant: renderingMode != .fullColor)
     }
 }

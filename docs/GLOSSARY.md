@@ -29,7 +29,7 @@ Les mots vivent dans le catalogue `Localization/Localizable.xcstrings` : la clé
 | Case | Square | Un jour sur la carte de chaleur | cellule, carré, pixel / cell, tile |
 | Mesure | Measure | Ce que compte la carte de chaleur : Dollars, Tokens ou Réponses | métrique, unité, mode / metric, unit |
 | Série | Streak | Des jours d'affilée avec au moins une réponse | suite, chaîne / run, chain |
-| Widget | Widget | La carte de chaleur et les chiffres récents posés sur le bureau du Mac (mot d'Apple) | gadget, vignette |
+| Widget | Widget | Un des trois panneaux à poser sur le bureau du Mac : Carte de chaleur, Projets, Jour par jour (mot d'Apple) | gadget, vignette |
 | En fond | In the background | Token Meter qui tourne sans fenêtre ni icône dans le Dock, pour tenir le widget à jour | en arrière-plan, caché / hidden, asleep |
 | Lecture des journaux | Reading logs | Le passage où Token Meter lit les journaux pour remplir sa base | import, indexation, synchronisation / import, indexing, sync |
 | Activité | Activity | La page de la carte de chaleur et des habitudes | Heatmap, Historique / History |
