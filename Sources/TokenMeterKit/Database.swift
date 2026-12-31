@@ -59,7 +59,8 @@ struct JournalWrite: Sendable {
 }
 
 /// Totals of one group of responses: same 15-minute slot, provider, model,
-/// mode, geo and price tier.
+/// mode, geo and price tier. Responses with web searches make their own
+/// group: when that search has no price, only their cost is unknown.
 struct UsageGroup: Sendable {
     var slot: Int
     var provider: String? = nil
@@ -873,7 +874,7 @@ actor Database {
         if let c = groupsCache, c.version == version { return c.groups }
         let s = try statement("""
         SELECT slot, provider, model, mode, geo, \(Self.tier) AS long_prompt, \(Self.sums), agent
-        FROM responses WHERE \(Self.counted) GROUP BY slot, provider, model, mode, geo, agent, long_prompt
+        FROM responses WHERE \(Self.counted) GROUP BY slot, provider, model, mode, geo, agent, long_prompt, web_searches > 0
         """)
         defer { sqlite3_reset(s) }
         var groups: [UsageGroup] = []
@@ -904,7 +905,7 @@ actor Database {
                SUM(r.cache_read), SUM(r.web_searches), SUM(r.reasoning), MIN(r.ts), MAX(r.ts), r.agent
         FROM responses r LEFT JOIN sessions s ON s.agent = r.agent AND s.id = r.session
         WHERE r.\(Self.counted)
-        GROUP BY r.slot, r.provider, r.model, r.mode, r.geo, r.agent, long_prompt, s.project
+        GROUP BY r.slot, r.provider, r.model, r.mode, r.geo, r.agent, long_prompt, r.web_searches > 0, s.project
         """)
         var groups: [ProjectGroup] = []
         var rc = sqlite3_step(s)
@@ -941,7 +942,7 @@ actor Database {
     func groups(since: Double) throws -> [UsageGroup] {
         let s = try statement("""
         SELECT slot, provider, model, mode, geo, \(Self.tier) AS long_prompt, \(Self.sums), agent
-        FROM responses WHERE ts >= ? AND \(Self.counted) GROUP BY slot, provider, model, mode, geo, agent, long_prompt
+        FROM responses WHERE ts >= ? AND \(Self.counted) GROUP BY slot, provider, model, mode, geo, agent, long_prompt, web_searches > 0
         """)
         defer { sqlite3_reset(s) }
         sqlite3_bind_double(s, 1, since)
@@ -953,6 +954,53 @@ actor Database {
                                      agent: agent(s, 14)))
         }
         return groups
+    }
+
+    /// What one amount is made of (ticket 12): its responses read one by one,
+    /// cut agents left out, never kept.
+    func origin(of scope: AmountScope, prices: PriceTable, timeZone: TimeZone) throws -> AmountOrigin {
+        var tally = OriginTally(scope: scope, prices: prices, timeZone: timeZone)
+        var conditions = ["r.\(Self.counted)"]
+        var numbers: [Double] = []
+        var words: [String] = []
+        if case let .last24Hours(since) = scope.span {
+            conditions.append("r.ts >= ?")
+            numbers.append(since.timeIntervalSince1970)
+        }
+        let slots = OriginTally.slots(of: scope, timeZone: timeZone)
+        if let first = slots.first { conditions.append("r.slot >= ?"); numbers.append(Double(first)) }
+        if let end = slots.end { conditions.append("r.slot < ?"); numbers.append(Double(end)) }
+        if let agent = scope.agent { conditions.append("r.agent = ?"); words.append(agent.rawValue) }
+        switch scope.project {
+        case .any: break
+        case .unknown: conditions.append("s.project IS NULL")
+        case let .path(path): conditions.append("s.project = ?"); words.append(path)
+        }
+        let s = try statement("""
+        SELECT r.id, r.ts, r.slot, r.model, r.mode, r.geo, s.project, r.session, r.agent, r.is_subagent,
+               r.input, r.output, r.cache_write_5m, r.cache_write_1h, r.cache_read, r.web_searches, r.reasoning, r.reported_cost,
+               (SELECT COUNT(*) FROM lines l WHERE l.response_id = r.id), i.at
+        FROM responses r LEFT JOIN sessions s ON s.agent = r.agent AND s.id = r.session LEFT JOIN imports i ON i.id = r.import_id
+        WHERE \(conditions.joined(separator: " AND "))
+        """)
+        defer { sqlite3_reset(s) }
+        var i: Int32 = 1
+        for number in numbers { sqlite3_bind_double(s, i, number); i += 1 }
+        for word in words { bind(s, i, word); i += 1 }
+        func n(_ k: Int32) -> Int { Int(sqlite3_column_int64(s, k)) }
+        func real(_ k: Int32) -> Double? { sqlite3_column_type(s, k) == SQLITE_NULL ? nil : sqlite3_column_double(s, k) }
+        var rc = sqlite3_step(s)
+        while rc == SQLITE_ROW {
+            tally.add(OriginRow(
+                id: sqlite3_column_int64(s, 0), ts: sqlite3_column_double(s, 1), slot: n(2), model: text(s, 3) ?? ModelName.unknown,
+                mode: text(s, 4), geo: text(s, 5), project: text(s, 6), session: text(s, 7) ?? "", agent: agent(s, 8), isSubagent: n(9) != 0,
+                tokens: TokenCounts(input: n(10), output: n(11), cacheWrite5m: n(12), cacheWrite1h: n(13), cacheRead: n(14),
+                                    webSearches: n(15), reasoning: n(16)),
+                reportedCost: real(17), lines: n(18), imported: real(19).map { Date(timeIntervalSince1970: $0) }))
+            rc = sqlite3_step(s)
+        }
+        if rc != SQLITE_DONE { throw lastError(rc) }
+        return tally.result()
     }
 
     private func dataVersion() throws -> Int {

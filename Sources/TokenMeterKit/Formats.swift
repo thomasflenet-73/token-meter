@@ -9,9 +9,15 @@ public enum Formats {
     /// same in every language.
     public static let separator = " · "
 
-    /// "$12.40", "12,40 $": dollars with cents, the narrow "$" sign.
+    /// "$12.40", "12,40 $": dollars with cents, the narrow "$" sign. Rounded
+    /// by `Cents`, so an amount and the panel that explains it never differ by a cent.
     public static func dollars(_ value: Double, lang: Lang = .current) -> String {
-        value.formatted(.currency(code: "USD").presentation(.narrow).locale(lang.locale))
+        dollars(cents: Cents.of(value), lang: lang)
+    }
+
+    /// The same, from whole cents.
+    public static func dollars(cents: Int, lang: Lang = .current) -> String {
+        (Double(cents) / 100).formatted(.currency(code: "USD").presentation(.narrow).locale(lang.locale))
     }
 
     /// "8,450 tokens" up to 9,999, then "12.3K tokens", "1.2M tokens"

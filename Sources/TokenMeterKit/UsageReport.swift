@@ -346,26 +346,32 @@ public struct UsageReport: Sendable {
             sessions[s.project ?? "", default: 0] += 1
         }
         return totals.map { key, sums in
-            let path = paths[key] ?? nil
             let span = projectSpans[key]
-            if let numbers, let path {
-                // Discreet: a number, never the name, the parent or the path. A
-                // project the numbers do not know yet still hides its name.
-                let number = numbers.number(of: path) ?? 0
-                return ProjectUsage(
-                    path: path, name: lang.text("Project \(number)", comment: "Discreet mode: a project's name replaced by its number"),
-                    parent: nil, totals: sums, sessions: sessions[key] ?? 0,
-                    firstUsed: span?.first, lastUsed: span?.last, number: number,
-                    agents: AgentOrder.sorted(agents[key] ?? []))
-            }
-            let name = path.map(Self.name(of:)) ?? lang.text("Unknown project", comment: "Responses whose project folder is not known")
-            return ProjectUsage(
-                path: path, name: name,
-                parent: path.flatMap { sharedNames.contains(Self.nameKey(of: $0)) ? parentText(of: $0) : nil },
-                totals: sums, sessions: sessions[key] ?? 0,
-                firstUsed: span?.first, lastUsed: span?.last, agents: AgentOrder.sorted(agents[key] ?? []))
+            var project = named(paths[key] ?? nil)
+            project.totals = sums
+            project.sessions = sessions[key] ?? 0
+            project.firstUsed = span?.first
+            project.lastUsed = span?.last
+            project.agents = AgentOrder.sorted(agents[key] ?? [])
+            return project
         }
         .sorted(by: Self.costOrder)
+    }
+
+    /// A project as every page names it, without figures. In discreet mode: a
+    /// number, never the name, the parent or the path; a project the numbers
+    /// do not know yet still hides its name.
+    public func named(_ path: String?) -> ProjectUsage {
+        if let numbers, let path {
+            let number = numbers.number(of: path) ?? 0
+            return ProjectUsage(
+                path: path, name: lang.text("Project \(number)", comment: "Discreet mode: a project's name replaced by its number"),
+                parent: nil, totals: Totals(), sessions: 0, firstUsed: nil, lastUsed: nil, number: number)
+        }
+        return ProjectUsage(
+            path: path, name: path.map(Self.name(of:)) ?? lang.text("Unknown project", comment: "Responses whose project folder is not known"),
+            parent: path.flatMap { sharedNames.contains(Self.nameKey(of: $0)) ? parentText(of: $0) : nil },
+            totals: Totals(), sessions: 0, firstUsed: nil, lastUsed: nil)
     }
 
     /// One project, whatever the period (for the detail when the period hides it).

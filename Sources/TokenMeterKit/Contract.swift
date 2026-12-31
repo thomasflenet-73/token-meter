@@ -354,6 +354,9 @@ public protocol UsageEngine: Sendable {
     func agents() async throws -> [AgentStatus]
     /// The agents whose logs changed form (P-017, ticket 09).
     func formatAlerts() async throws -> [FormatAlert]
+    /// What an amount is made of (P-025, ticket 12). Its total is the amount
+    /// the pages show for the same scope. Costs from PriceTable at call time.
+    func origin(of scope: AmountScope) async throws -> AmountOrigin
 }
 
 extension UsageEngine {
@@ -371,6 +374,7 @@ extension UsageEngine {
     }
     public func agents() async throws -> [AgentStatus] { [] }
     public func formatAlerts() async throws -> [FormatAlert] { [] }
+    public func origin(of scope: AmountScope) async throws -> AmountOrigin { AmountOrigin() }
 }
 
 // MARK: M2: where the usage goes (S-011 to S-015)

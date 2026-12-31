@@ -2,7 +2,7 @@ import Foundation
 
 /// Dollars per million tokens (glossary: « Prix »). For OpenAI, `cacheWrite5m`
 /// is the 30-minute cache write and `cacheWrite1h` the 12-hour one.
-public struct Price: Sendable, Equatable, Codable {
+public struct Price: Sendable, Hashable, Codable {
     public var input, cacheWrite5m, cacheWrite1h, cacheRead, output: Double
 
     public init(input: Double, cacheWrite5m: Double, cacheWrite1h: Double, cacheRead: Double, output: Double) {
@@ -97,6 +97,36 @@ public struct PriceCorrection: Sendable, Equatable, Codable {
         self.pricing = pricing
         self.made = made
     }
+}
+
+/// Where an applied price comes from (ticket 12).
+public enum PriceOrigin: Sendable, Hashable {
+    /// Set by hand in Settings > Prices.
+    case byHand(made: Date)
+    /// Read on the publisher's own page, on that day (yyyy-MM-dd).
+    case publisher(url: String, date: String)
+    /// From a price table ("models.dev", "litellm"…) as it was on that date.
+    case table(name: String, date: Date)
+}
+
+/// The price a response was really counted with: every rule applied (long
+/// prompt, mode, region, peak hours), and where the base price comes from.
+public struct AppliedPrice: Sendable, Hashable {
+    /// Dollars per million tokens.
+    public var price: Price
+    /// Dollars per web search; nil when the provider's price is not known.
+    public var webSearch: Double?
+    /// Set when the higher price of long prompts applies: its threshold, in tokens.
+    public var longPromptThreshold: Int?
+    /// The service mode, when it has its own price: "fast", "flex", "ultrafast".
+    public var mode: String?
+    /// 1.1x for a response served in the United States.
+    public var isRegion: Bool
+    /// The peak hours of a provider that has them.
+    public var isPeak: Bool
+    public var source: PriceOrigin
+    /// The day this price started, when the model had another one before.
+    public var since: Date?
 }
 
 /// The price of a service mode, as a factor of the standard price, from a
@@ -298,27 +328,11 @@ public struct PriceTable: Sendable {
     /// its price in the rules ("fast", "flex", "ultrafast"), else unknown.
     public func cost(_ tokens: TokenCounts, model: String, mode: String?, inferenceGeo: String?, longPrompt: Bool,
                      at date: Date = Date()) -> Double? {
-        guard let id = resolve(model), let pricing = pricing(for: id, at: date) else { return nil }
-        let entry = models[id]
-        let provider = entry?.provider ?? "anthropic"
-        let isLong = longPrompt && pricing.long != nil
-        var price = isLong ? pricing.long! : pricing.price
-        if let mode {
-            if let factor = rules.modeFactor(model: id, mode: mode, at: date, long: isLong) {
-                price = price.scaled(by: factor)
-            } else if !(mode == "fast" && provider == "anthropic" && !rules.hasMode(model: id, mode: mode)) {
-                // A mode without a price: unknown. Claude's speed on a model
-                // that has no fast price changes nothing (docs/REGLES.md).
-                return nil
-            }
-        }
-        if inferenceGeo == "us", rules.hasRegionSurcharge(model: id, provider: provider, released: entry?.released) {
-            price = price.scaled(by: 1.1)
-        }
-        if let peak = rules.peakHours[provider], peak.contains(date) { price = price.scaled(by: peak.factor) }
+        guard let found = effective(model: model, mode: mode, inferenceGeo: inferenceGeo, longPrompt: longPrompt, at: date) else { return nil }
+        let price = found.price
         var searches = 0.0
         if tokens.webSearches > 0 {
-            guard let each = rules.webSearch[provider] else { return nil }
+            guard let each = found.webSearch else { return nil }
             searches = Double(tokens.webSearches) * each
         }
         let perMillion = Double(tokens.input) * price.input
@@ -327,6 +341,67 @@ public struct PriceTable: Sendable {
             + Double(tokens.cacheRead) * price.cacheRead
             + Double(tokens.output) * price.output
         return perMillion / 1_000_000 + searches
+    }
+
+    /// The price of a response once every rule is applied, and which rules
+    /// changed it. `cost` multiplies it by the tokens; `applied` says it.
+    private struct Effective {
+        var id: String
+        var price: Price
+        var webSearch: Double?
+        var threshold: Int?
+        var mode: String?
+        var isRegion = false
+        var isPeak = false
+    }
+
+    private func effective(model: String, mode: String?, inferenceGeo: String?, longPrompt: Bool, at date: Date) -> Effective? {
+        guard let id = resolve(model), let pricing = pricing(for: id, at: date) else { return nil }
+        let entry = models[id]
+        let provider = entry?.provider ?? "anthropic"
+        let isLong = longPrompt && pricing.long != nil
+        var found = Effective(id: id, price: isLong ? pricing.long! : pricing.price, webSearch: rules.webSearch[provider])
+        if isLong { found.threshold = pricing.threshold ?? Self.longPromptThreshold }
+        if let mode {
+            if let factor = rules.modeFactor(model: id, mode: mode, at: date, long: isLong) {
+                found.price = found.price.scaled(by: factor)
+                found.mode = mode
+            } else if !(mode == "fast" && provider == "anthropic" && !rules.hasMode(model: id, mode: mode)) {
+                // A mode without a price: unknown. Claude's speed on a model
+                // that has no fast price changes nothing (docs/REGLES.md).
+                return nil
+            }
+        }
+        if inferenceGeo == "us", rules.hasRegionSurcharge(model: id, provider: provider, released: entry?.released) {
+            found.price = found.price.scaled(by: 1.1)
+            found.isRegion = true
+        }
+        if let peak = rules.peakHours[provider], peak.contains(date) {
+            found.price = found.price.scaled(by: peak.factor)
+            found.isPeak = true
+        }
+        return found
+    }
+
+    /// The price `cost` uses for the same response, with where it comes from
+    /// and its date (ticket 12). nil when the price is unknown.
+    public func applied(model: String, mode: String?, inferenceGeo: String?, longPrompt: Bool, at date: Date) -> AppliedPrice? {
+        guard let found = effective(model: model, mode: mode, inferenceGeo: inferenceGeo, longPrompt: longPrompt, at: date) else { return nil }
+        let source: PriceOrigin
+        var since: Date?
+        if let correction = corrections[found.id] ?? corrections[PriceRules.undated(found.id)] {
+            source = .byHand(made: correction.made)
+        } else {
+            let point = models[found.id]?.point(at: date)
+            since = point?.since
+            if let checked = point?.checked {
+                source = .publisher(url: checked.url, date: checked.date)
+            } else {
+                source = .table(name: point?.origin ?? self.source, date: self.date)
+            }
+        }
+        return AppliedPrice(price: found.price, webSearch: found.webSearch, longPromptThreshold: found.threshold, mode: found.mode,
+                            isRegion: found.isRegion, isPeak: found.isPeak, source: source, since: since)
     }
 
     /// The same, with Claude's speed: fast or standard.

@@ -351,6 +351,17 @@ public final class LogEngine: UsageEngine, Sendable {
         return result
     }
 
+    public func origin(of scope: AmountScope) async throws -> AmountOrigin {
+        await settled()
+        guard try await readerDB.open() else { return AmountOrigin() }
+        do {
+            return try await readerDB.origin(of: scope, prices: prices, timeZone: timeZone)
+        } catch {
+            note(error, .explaining)
+            throw error
+        }
+    }
+
     /// Prices every group, then sums by day, project and model (dated ids
     /// folded into their model, `ModelName.key`).
     static func snapshot(from groups: [ProjectGroup], spans: [SessionSpanRow],
