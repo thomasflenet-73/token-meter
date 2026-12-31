@@ -27,12 +27,15 @@ struct HabitsView: View {
 
     @ViewBuilder
     private func charts(_ usage: UsageModel, _ measure: Measure) -> some View {
+        // P-025: a bar is an amount in dollars only.
+        let scope = measure == .dollars ? usage.scope() : nil
         HabitChart(
             title: String(localized: "Busiest Hours", comment: "Chart title"),
             subtitle: HabitText.hoursSubtitle(measure, usage.period),
             bars: usage.hours.map { hour in
                 HabitChart.Bar(id: hour.hour, label: Formats.hour(hour.hour), value: hour.totals.value(measure),
-                               sentence: HabitText.hour(hour, measure))
+                               sentence: HabitText.hour(hour, measure),
+                               scope: hour.totals.responses > 0 ? scope?.with(hour: hour.hour) : nil)
             },
             axisLabels: stride(from: 0, to: 24, by: 3).map { Formats.hour($0) },
             measure: measure)
@@ -41,7 +44,8 @@ struct HabitsView: View {
             subtitle: HabitText.weekdaysSubtitle(measure, usage.period),
             bars: usage.weekdays.map { day in
                 HabitChart.Bar(id: day.weekday, label: Formats.weekdayShort(day.weekday), value: day.average(measure),
-                               sentence: HabitText.weekday(day, measure))
+                               sentence: HabitText.weekday(day, measure),
+                               scope: day.activeDays > 0 ? scope?.with(weekday: day.weekday) : nil)
             },
             axisLabels: nil,
             measure: measure)
@@ -56,6 +60,8 @@ private struct HabitChart: View {
         var value: Double
         /// What the bubble and VoiceOver say.
         var sentence: String
+        /// What a click on it explains.
+        var scope: AmountScope?
     }
 
     let title: String
@@ -98,6 +104,7 @@ private struct HabitChart: View {
                 }
             }
             .frame(height: ChartStyle.smallHeight)
+            .explainsBar(bars.first { $0.label == hovered }?.scope)
             .accessibilityLabel(Text(verbatim: title + ", " + subtitle))
             .accessibilityValue(bars.filter { $0.value > 0 }.map(\.sentence).joined(separator: ", "))
         }

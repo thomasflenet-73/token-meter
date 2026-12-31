@@ -57,7 +57,8 @@ struct ActivityView: View {
     /// The total on the left, the measure on the right; in a narrow window
     /// the measure goes under the total, so the sentence is never cut.
     private func header(_ activity: ActivityModel) -> some View {
-        PageHeader(value: HeatmapText.totalValue(activity.data), caption: HeatmapText.span(), dimmed: !activity.data.hasData) {
+        PageHeader(value: HeatmapText.totalValue(activity.data), caption: HeatmapText.span(), dimmed: !activity.data.hasData,
+                   scope: activity.measure == .dollars && activity.data.activeDays > 0 ? model.usage.yearScope : nil) {
             measurePicker(activity)
         }
     }
@@ -112,6 +113,7 @@ private struct LegendCase: View {
 /// The tiles above the map: the current streak, the longest one (S-018),
 /// the active days of the year and what an active day adds up to on the measure.
 private struct StatTiles: View {
+    @Environment(AppModel.self) private var model
     let streaks: Streaks
     let data: HeatmapData
 
@@ -154,6 +156,7 @@ private struct StatTiles: View {
         return StatTile(title: String(localized: "Average per Active Day", comment: "Tile above the heatmap"),
                         value: days > 0 ? HabitText.value(data.total / Double(days), data.measure)
                             : String(localized: "None", comment: "No streak: the value of a tile"),
-                        detail: HeatmapText.span(), symbol: "chart.bar")
+                        detail: HeatmapText.span(), symbol: "chart.bar",
+                        scope: data.measure == .dollars && days > 0 ? model.usage.yearScope.averaged() : nil)
     }
 }

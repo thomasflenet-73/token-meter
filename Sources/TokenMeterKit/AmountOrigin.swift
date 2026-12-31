@@ -507,7 +507,7 @@ public enum OriginText {
     /// What was set aside as repeated.
     public static func duplicates(_ origin: AmountOrigin, lang: Lang = .current) -> String {
         origin.duplicates > 0
-            ? lang.text("\(origin.duplicates) repeated log lines were set aside: a response written several times counts once.",
+            ? lang.text("\(origin.duplicates) repeated log lines set aside: a response written several times counts once.",
                         comment: "Panel that explains an amount: the duplicates")
             : lang.text("No repeated log line: every response was written once.", comment: "Panel that explains an amount: no duplicates")
     }
@@ -579,6 +579,17 @@ public enum OriginText {
     /// "and 1,234 other responses"
     public static func others(_ count: Int, lang: Lang = .current) -> String {
         lang.text("\(count) other responses", comment: "Last line of the list of the most expensive responses")
+    }
+
+    /// "3 web searches", under a response that made some.
+    public static func searches(_ count: Int, lang: Lang = .current) -> String {
+        lang.text("\(count) web searches", comment: "Under a response: a count of web searches")
+    }
+
+    /// "Codex announces $0.01", under one response.
+    public static func announced(_ cost: Double, agent: AgentID, lang: Lang = .current) -> String {
+        let name = AgentNames.name(agent), amount = amount(cost, lang: lang)
+        return lang.text("\(name) announces \(amount)", comment: "Under a response: the cost its agent writes in its logs")
     }
 
     /// The session, by the start of its id: enough to find its log.

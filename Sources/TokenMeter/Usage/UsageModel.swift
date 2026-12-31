@@ -338,7 +338,9 @@ final class MiniMapModel: HeatmapSource {
     var bubbleDismissed = false
     /// The small map opens no detail.
     var selectedDay: DayKey? { get { nil } set {} }
-    func toggleDetail(_ day: DayKey) {}
+    func toggleDetail(_ day: DayKey) { onClick?(day) }
+    /// What a click on a day does on Vue d'ensemble.
+    @ObservationIgnored var onClick: ((DayKey) -> Void)?
     func closeDetail() {}
 
     init(data: HeatmapData) { self.data = data }

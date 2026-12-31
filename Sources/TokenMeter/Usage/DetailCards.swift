@@ -9,6 +9,8 @@ struct CostBarsCard: View {
     let series: [SeriesPoint]
     /// The days of the axis; nil: the page's (`UsageModel.chartRange`).
     var range: ClosedRange<DayKey>? = nil
+    /// The amounts of the card: the whole period (a bar takes its days).
+    let scope: AmountScope
     @State private var hovered: Date?
 
     var body: some View {
@@ -51,6 +53,7 @@ struct CostBarsCard: View {
                 }
             }
             .frame(height: ChartStyle.smallHeight)
+            .explainsBar(shownPoint.map { scope.bar($0.start, bucket) })
             .accessibilityLabel(UsageText.chartTitle(bucket))
             .accessibilityValue("\(series.count) bars, \(Formats.dollars(series.reduce(0) { $0 + $1.totals.cost })) in all")
         }
@@ -61,6 +64,8 @@ struct CostBarsCard: View {
 struct ModelSplitCard: View {
     @Environment(AppModel.self) private var model
     let models: [ModelUsage]
+    /// The amounts of the card, every model together.
+    let scope: AmountScope
 
     var body: some View {
         Card(String(localized: "By Model", comment: "Card of a project’s detail")) {
@@ -71,7 +76,7 @@ struct ModelSplitCard: View {
                         ModelSwatch(color: model.usage.color(of: item.id))
                         Text(item.name)
                         Spacer(minLength: Space.md)
-                        Text(UsageText.cost(item))
+                        Amount(UsageText.cost(item), scope.with(model: item.id))
                             .foregroundStyle(item.hasPrice ? .primary : .secondary)
                         Text(UsageText.share(item))
                             .foregroundStyle(.secondary)
@@ -90,6 +95,8 @@ struct ModelSplitCard: View {
 /// What each agent made in a project (its detail, ticket 08).
 struct AgentSplitCard: View {
     let shares: [AgentShare]
+    /// The amounts of the card, every agent together.
+    let scope: AmountScope
 
     var body: some View {
         Card(String(localized: "By Agent", comment: "Card of a project’s detail: what each agent made in it")) {
@@ -100,7 +107,7 @@ struct AgentSplitCard: View {
                             AgentSwatch(agent: item.id)
                             Text(item.name)
                             Spacer(minLength: Space.md)
-                            Text(AgentText.cost(item.totals))
+                            Amount(AgentText.cost(item.totals), scope.with(agent: item.id))
                             Text(item.share.map { Formats.percent($0) } ?? "")
                                 .foregroundStyle(.secondary)
                                 .frame(width: 52, alignment: .trailing)

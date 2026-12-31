@@ -142,7 +142,16 @@ final class AppModel {
     @ObservationIgnored var holdsRelease = false
 
     /// Help > Report a Problem (P-035): the sheet on the main window.
-    var showsReport = false
+    var showsReport: Bool {
+        get { sheet == .report }
+        set { if newValue { sheet = .report } else if sheet == .report { sheet = nil } }
+    }
+
+    /// The sheet of the main window, one at a time: the problem report, or
+    /// « D'où vient ce chiffre ? » (`explain`).
+    var sheet: MainSheet?
+    /// Snapshots only: made-up figures for the panel that explains an amount.
+    @ObservationIgnored var sampleOrigin: AmountOrigin?
 
     var sidebar: SidebarItem? {
         didSet { if let sidebar, sidebar != oldValue { Preferences.Page.save(sidebar) } }

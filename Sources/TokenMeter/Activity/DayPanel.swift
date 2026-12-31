@@ -22,8 +22,11 @@ struct DayPanel: View {
                     .foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    Text(HabitText.dayTotals(detail))
-                        .monospacedDigit()
+                    HStack(spacing: 0) {
+                        Amount(HabitText.dayCost(detail), scope)
+                        Text(Formats.separator + UsageText.detail(detail.totals)).monospacedDigit()
+                    }
+                    .accessibilityElement(children: .combine)
                     if let hours = HabitText.activeHours(detail) {
                         Text(hours)
                             .monospacedDigit()
@@ -40,6 +43,9 @@ struct DayPanel: View {
         .accessibilityLabel("Detail of \(Formats.longDate(detail.day))")
     }
 
+    /// The amounts of the day, of the filter's agent.
+    private var scope: AmountScope { AmountScope(.day(detail.day), agent: model.usage.agent) }
+
     /// « Mardi 3 novembre 2026 », "Tuesday, November 3, 2026"
     private var title: String { Formats.capitalized(Formats.longDate(detail.day)) }
 
@@ -49,7 +55,7 @@ struct DayPanel: View {
                 line {
                     ProjectName(project: project)
                 } cost: {
-                    Text(Formats.dollars(project.cost))
+                    Amount(Formats.dollars(project.cost), scope.with(project: project.id))
                 }
             }
         }
@@ -62,7 +68,7 @@ struct DayPanel: View {
                     }
                     .help(item.id)
                 } cost: {
-                    Text(UsageText.cost(item))
+                    Amount(UsageText.cost(item), scope.with(model: item.id))
                         .foregroundStyle(item.hasPrice ? .primary : .secondary)
                 }
             }

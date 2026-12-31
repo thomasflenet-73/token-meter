@@ -85,6 +85,8 @@ struct PageHeader<Control: View>: View {
     let caption: String
     var detail: String?
     var dimmed = false
+    /// What a click on the figure explains (P-025), nil for a figure that is not an amount.
+    var scope: AmountScope?
     @ViewBuilder let control: Control
 
     var body: some View {
@@ -103,9 +105,18 @@ struct PageHeader<Control: View>: View {
 
     private var text: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            Text("\(Text(value).font(TextStyle.pageValue).foregroundStyle(dimmed ? .secondary : .primary))\u{00A0}\u{00A0}\(Text(caption).font(TextStyle.pageCaption).foregroundStyle(.secondary))")
-                .monospacedDigit()
-                .accessibilityAddTraits(.isHeader)
+            HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
+                Amount(value, scope)
+                    .font(TextStyle.pageValue)
+                    .foregroundStyle(dimmed ? .secondary : .primary)
+                    .lineLimit(1)
+                    .fixedSize()
+                Text(caption)
+                    .font(TextStyle.pageCaption)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
             if let detail {
                 Text(detail)
                     .font(TextStyle.note)
@@ -199,15 +210,18 @@ struct StatTile<Badge: View>: View {
     var detail: String?
     var symbol: String?
     var large = false
+    /// What a click on the figure explains (P-025), nil for a figure that is not an amount.
+    var scope: AmountScope?
     @ViewBuilder let badge: Badge
 
-    init(title: String, value: String, detail: String? = nil, symbol: String? = nil, large: Bool = false,
+    init(title: String, value: String, detail: String? = nil, symbol: String? = nil, large: Bool = false, scope: AmountScope? = nil,
          @ViewBuilder badge: () -> Badge = { EmptyView() }) {
         self.title = title
         self.value = value
         self.detail = detail
         self.symbol = symbol
         self.large = large
+        self.scope = scope
         self.badge = badge()
     }
 
@@ -247,7 +261,7 @@ struct StatTile<Badge: View>: View {
     }
 
     private var figure: some View {
-        Text(value)
+        Amount(value, scope)
             .font(large ? TextStyle.figure : TextStyle.tileFigure)
             .monospacedDigit()
             .contentTransition(.numericText())

@@ -45,7 +45,8 @@ struct ModelsView: View {
         let totals = usage.periodTotals
         let count = usage.models.count
         return PageHeader(value: Formats.dollars(totals.cost), caption: UsageText.span(usage.period),
-                          detail: String(localized: "\(count) models", comment: "A count of models") + Formats.separator + UsageText.detail(totals)) {
+                          detail: String(localized: "\(count) models", comment: "A count of models") + Formats.separator + UsageText.detail(totals),
+                          scope: usage.scope()) {
             PeriodPicker()
         }
     }
@@ -65,9 +66,8 @@ struct ModelsView: View {
             }
             .width(min: 112, ideal: 176)
             TableColumn("Cost", value: \.cost) { model in
-                Text(UsageText.cost(model))
+                Amount(UsageText.cost(model), self.model.usage.scope().with(model: model.id))
                     .foregroundStyle(model.hasPrice ? .primary : .secondary)
-                    .monospacedDigit()
             }
             // Wide enough for « Unknown price » beside the sort arrow.
             .width(min: 104, ideal: 116)
@@ -116,7 +116,7 @@ struct ModelsView: View {
                 Section {
                     ForEach(group.models) { TableRow($0) }
                 } header: {
-                    ProviderHeader(group: group)
+                    ProviderHeader(group: group, scope: usage.scope().with(provider: group.provider))
                 }
             }
         }
@@ -211,6 +211,7 @@ struct ModelsView: View {
                 }
             }
             .frame(height: ChartStyle.height)
+            .explainsBar(shown.flatMap { start in pieces.contains { $0.start == start } ? usage.scope().bar(start, bucket) : nil })
             .accessibilityLabel(UsageText.chartTitleByModel(bucket))
             .accessibilityValue(legend.map { model in
                 "\(model.name) \(Formats.dollars(pieces.filter { $0.model == model.model }.reduce(0) { $0 + $1.cost }))"
@@ -250,15 +251,18 @@ struct ModelsView: View {
 /// The line above the models of a provider: its name, what they cost together, their share.
 private struct ProviderHeader: View {
     let group: ModelGroup
+    let scope: AmountScope
 
     var body: some View {
         HStack(spacing: Space.sm) {
             Text(group.provider.name())
             if group.totals.cost > 0 || group.models.contains(where: \.hasPrice) {
-                Text([Formats.dollars(group.totals.cost), group.share.map { Formats.percent($0) }]
-                    .compactMap { $0 }.joined(separator: Formats.separator))
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+                HStack(spacing: 0) {
+                    Amount(Formats.dollars(group.totals.cost), scope)
+                    if let share = group.share { Text(Formats.separator + Formats.percent(share)) }
+                }
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
             }
         }
         .accessibilityElement(children: .combine)

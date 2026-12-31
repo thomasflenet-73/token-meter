@@ -52,6 +52,7 @@ struct TokenMeterApp: App {
             ToolbarCommands()
             CommandGroup(replacing: .newItem) {}
             HelpCommands(model: model)
+            OriginCommands(model: model)
             // P-031: what the banner of a new version does, without the mouse.
             // No `.disabled`: a menu bar item keeps the state it had at launch (the
             // self-test showed it). With no banner, ignoring does nothing.

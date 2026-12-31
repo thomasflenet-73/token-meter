@@ -167,10 +167,11 @@ struct HeatmapView: View {
             }
         }
         .onTapGesture { point in
-            // The Activité map opens the detail of the clicked day (S-019); a gap or the small map does nothing.
-            guard takesKeyboard, let cell = geometry.cell(at: point),
+            // The Activité map opens the detail of the clicked day (S-019), the small map explains its
+            // amount (P-025); a gap does nothing.
+            guard let cell = geometry.cell(at: point),
                   let day = data.layout.day(column: cell.column, row: cell.row) else { return }
-            activity.focusDay = day
+            if takesKeyboard { activity.focusDay = day }
             activity.toggleDetail(day)
         }
         .focusable(takesKeyboard)

@@ -50,7 +50,12 @@ struct ContentView: View {
                 }
             }
         }
-        .sheet(isPresented: Binding(get: { model.showsReport }, set: { model.showsReport = $0 })) { ReportSheet() }
+        .sheet(item: Binding(get: { model.sheet }, set: { model.sheet = $0 })) { sheet in
+            switch sheet {
+            case .report: ReportSheet()
+            case let .origin(scope): OriginSheet(scope: scope, sample: model.sampleOrigin)
+            }
+        }
         .task {
             model.activity.start()
             SelfTest.runIfRequested(model: model, openSettings: openSettings)

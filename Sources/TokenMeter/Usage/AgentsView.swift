@@ -48,7 +48,8 @@ struct AgentsView: View {
         // The agents counted in the total beside it: a cut agent is listed, not counted.
         let count = lines.count
         return PageHeader(value: Formats.dollars(totals.cost), caption: UsageText.span(usage.period),
-                          detail: String(localized: "\(count) agents", comment: "A count of agents") + Formats.separator + UsageText.detail(totals)) {
+                          detail: String(localized: "\(count) agents", comment: "A count of agents") + Formats.separator + UsageText.detail(totals),
+                          scope: usage.agentScope(nil)) {
             PeriodPicker()
         }
     }
@@ -65,7 +66,7 @@ struct AgentsView: View {
                 HStack(spacing: Space.sm) {
                     ShareBar(fraction: most > 0 && agent.enabled ? agent.cost / most : 0, color: AgentColor.color(agent.id))
                         .frame(width: 56)
-                    AgentFigure(agent: agent, text: AgentText.cost(agent.totals))
+                    AgentFigure(agent: agent, text: AgentText.cost(agent.totals), scope: usage.agentScope(agent.id))
                         .frame(minWidth: 64, alignment: .trailing)
                 }
             }
@@ -142,16 +143,18 @@ struct AgentName: View {
 private struct AgentFigure: View {
     let agent: AgentUsage
     let text: String
+    /// Set for its cost: a click explains it, « Inconnu » included.
+    var scope: AmountScope?
 
     var body: some View {
         if !agent.enabled {
             EmptyView()
         } else if agent.figuresUnknown {
-            Text(AgentText.unknown())
+            Amount(AgentText.unknown(), scope, help: AgentText.unknownHelp(agent))
                 .foregroundStyle(.secondary)
                 .help(AgentText.unknownHelp(agent))
         } else {
-            Text(text).monospacedDigit()
+            Amount(text, scope)
         }
     }
 }
@@ -270,9 +273,10 @@ struct AgentDetailView: View {
                     } else {
                         figures(agent, report: report, period: usage.period)
                         // The axis of every agent together, whatever the filter: it holds this agent's days.
-                        CostBarsCard(series: report.series(usage.period), range: usage.chartRange(of: usage.fullReport))
-                        ModelSplitCard(models: report.models(usage.period))
-                        projectList(projects)
+                        CostBarsCard(series: report.series(usage.period), range: usage.chartRange(of: usage.fullReport),
+                                     scope: usage.agentScope(agent.id))
+                        ModelSplitCard(models: report.models(usage.period), scope: usage.agentScope(agent.id))
+                        projectList(projects, scope: usage.agentScope(agent.id))
                     }
                     Button("Agent Settings…") {
                         model.settingsTab = .agents
@@ -328,10 +332,11 @@ struct AgentDetailView: View {
         return StatTile(title: String(localized: "Cost \(UsageText.span(period))", comment: "A tile; the hole is a period, as in: over the last 30 days"),
                         value: AgentText.cost(agent.totals),
                         detail: UsageText.detail(agent.totals) + Formats.separator + HeatmapText.sessions(agent.sessions)
-                            + Formats.separator + AgentText.activeDays(active))
+                            + Formats.separator + AgentText.activeDays(active),
+                        scope: model.usage.agentScope(agent.id))
     }
 
-    private func projectList(_ projects: [ProjectUsage]) -> some View {
+    private func projectList(_ projects: [ProjectUsage], scope: AmountScope) -> some View {
         let most = projects.map(\.cost).max() ?? 0
         let more = projects.count - Self.projectCount
         return Card(String(localized: "By Project", comment: "Card of an agent’s detail: what it cost in each project")) {
@@ -341,8 +346,7 @@ struct AgentDetailView: View {
                         HStack(spacing: Space.md) {
                             ProjectName(project: project)
                             Spacer(minLength: Space.md)
-                            Text(Formats.dollars(project.cost))
-                                .monospacedDigit()
+                            Amount(Formats.dollars(project.cost), scope.with(project: project.id))
                         }
                         ShareBar(fraction: most > 0 ? project.cost / most : 0)
                     }

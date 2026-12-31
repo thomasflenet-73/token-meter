@@ -66,7 +66,14 @@ struct OverviewView: View {
             .gridArea("page")
         }
         .navigationTitle(SidebarItem.vueEnsemble.title)
-        .onAppear { weeks.data = usage.miniMapData }
+        .onAppear {
+            weeks.data = usage.miniMapData
+            // P-025: in dollars, a day of the small map is an amount like the others.
+            weeks.onClick = { [model] day in
+                guard model.activity.measure == .dollars, (model.activity.usage[day]?.responses ?? 0) > 0 else { return }
+                model.explain(AmountScope(.day(day), agent: model.usage.agent))
+            }
+        }
         .onChange(of: usage.miniMapData) { _, data in weeks.data = data }
     }
 
@@ -74,18 +81,18 @@ struct OverviewView: View {
 
     private func figures(_ overview: Overview) -> some View {
         HStack(alignment: .top, spacing: Space.gutter) {
-            figure(String(localized: "Last 24 Hours", comment: "A figure of the Overview"), overview.last24h, before: overview.previous24h,
+            figure(String(localized: "Last 24 Hours", comment: "A figure of the Overview"), overview.last24h, scope: model.usage.dayScope, before: overview.previous24h,
                    against: String(localized: "compared with the 24 hours before", comment: "After a change: +12% compared with the 24 hours before"))
-            figure(String(localized: "Last 7 Days", comment: "A figure of the Overview"), overview.last7Days, before: overview.previous7Days,
+            figure(String(localized: "Last 7 Days", comment: "A figure of the Overview"), overview.last7Days, scope: model.usage.scope(.days7), before: overview.previous7Days,
                    against: String(localized: "compared with the 7 days before", comment: "After a change: +12% compared with the 7 days before"))
-            figure(String(localized: "Last 30 Days", comment: "A figure of the Overview"), overview.last30Days, before: overview.previous30Days,
+            figure(String(localized: "Last 30 Days", comment: "A figure of the Overview"), overview.last30Days, scope: model.usage.scope(.days30), before: overview.previous30Days,
                    against: String(localized: "compared with the 30 days before", comment: "After a change: +12% compared with the 30 days before"))
         }
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func figure(_ title: String, _ totals: Totals, before: Totals, against: String) -> some View {
-        StatTile(title: title, value: Formats.dollars(totals.cost), detail: UsageText.detail(totals), large: true) {
+    private func figure(_ title: String, _ totals: Totals, scope: AmountScope, before: Totals, against: String) -> some View {
+        StatTile(title: title, value: Formats.dollars(totals.cost), detail: UsageText.detail(totals), large: true, scope: scope) {
             if let trend = Overview.trend(totals, before: before) {
                 TrendBadge(text: trend.text, up: trend.up, against: against)
             }
@@ -134,6 +141,7 @@ struct OverviewView: View {
                 }
             }
             .frame(height: ChartStyle.height)
+            .explainsBar(shownPoint.map { model.usage.scope(.days30).bar($0.start, .day) })
             .accessibilityLabel("Cost per day over the last 30 days")
             .accessibilityValue("\(overview.daily.count) active days, \(Formats.dollars(overview.last30Days.cost)) in all")
         }
@@ -175,7 +183,7 @@ struct OverviewView: View {
                                 Text(UsageText.detail(item.totals))
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
-                                Text(AgentText.cost(item.totals))
+                                Amount(AgentText.cost(item.totals), model.usage.scope(.days30).with(agent: item.id))
                                     .frame(minWidth: 72, alignment: .trailing)
                                 Text(item.share.map { Formats.percent($0) } ?? "")
                                     .foregroundStyle(.secondary)
@@ -212,29 +220,34 @@ struct OverviewView: View {
             } else {
                 VStack(alignment: .leading, spacing: Space.md) {
                     ForEach(overview.topProjects) { project in
-                        Button {
-                            model.usage.selectedProject = project.id
-                            model.sidebar = .projets
-                        } label: {
-                            VStack(alignment: .leading, spacing: Space.sm) {
-                                HStack(spacing: Space.md) {
-                                    ProjectName(project: project)
-                                    Spacer(minLength: Space.md)
-                                    Text(Formats.dollars(project.cost))
-                                        .monospacedDigit()
+                        // Two buttons side by side: the name opens the project, the amount explains itself.
+                        VStack(alignment: .leading, spacing: Space.sm) {
+                            HStack(spacing: Space.md) {
+                                Button { open(project) } label: {
+                                    HStack(spacing: 0) {
+                                        ProjectName(project: project)
+                                        Spacer(minLength: 0)
+                                    }
+                                    .contentShape(.rect)
                                 }
-                                ShareBar(fraction: most > 0 ? project.cost / most : 0)
+                                .buttonStyle(.plain)
+                                .help("Open \(project.name) in Projects")
+                                Amount(Formats.dollars(project.cost), model.usage.scope(.days30).with(project: project.id))
                             }
-                            .contentShape(.rect)
+                            ShareBar(fraction: most > 0 ? project.cost / most : 0)
+                                .contentShape(.rect)
+                                .onTapGesture { open(project) }
                         }
-                        .buttonStyle(.plain)
-                        .help("Open \(project.name) in Projects")
-                        .accessibilityElement(children: .combine)
                     }
                 }
             }
         }
         .frame(minWidth: 240)
+    }
+
+    private func open(_ project: ProjectUsage) {
+        model.usage.selectedProject = project.id
+        model.sidebar = .projets
     }
 
     // MARK: Modèles sur 30 jours
@@ -270,7 +283,7 @@ struct OverviewView: View {
                                 ModelSwatch(color: usage.color(of: item.id))
                                 Text(item.name).lineLimit(1)
                                 Spacer(minLength: Space.md)
-                                Text(UsageText.cost(item))
+                                Amount(UsageText.cost(item), usage.scope(.days30).with(model: item.id))
                                     .foregroundStyle(item.hasPrice ? .primary : .secondary)
                                 Text(UsageText.share(item))
                                     .foregroundStyle(.secondary)
