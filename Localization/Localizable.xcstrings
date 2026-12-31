@@ -140,6 +140,22 @@
         }
       }
     },
+    "%@ itself announces %@ for %@. Token Meter has no price for this usage, and leaves it out of the amount." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ itself announces %2$@ for %3$@. Token Meter has no price for this usage, and leaves it out of the amount."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ annonce lui-même %@ pour %@. Token Meter n’a pas de prix pour cet usage, et ne le met pas dans le montant."
+          }
+        }
+      }
+    },
     "%@ mode" : {
       "localizations" : {
         "fr" : {
@@ -3154,12 +3170,12 @@
         }
       }
     },
-    "No repeated log line: every response was written once." : {
+    "No repeated log line in this amount." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucune ligne en double : chaque réponse n’a été écrite qu’une fois."
+            "value" : "Aucune ligne en double dans ce montant."
           }
         }
       }

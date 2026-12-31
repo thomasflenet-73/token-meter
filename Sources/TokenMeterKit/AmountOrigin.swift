@@ -517,7 +517,7 @@ public enum OriginText {
         origin.duplicates > 0
             ? lang.text("\(origin.duplicates) repeated log lines set aside: a response written several times counts once.",
                         comment: "Panel that explains an amount: the duplicates")
-            : lang.text("No repeated log line: every response was written once.", comment: "Panel that explains an amount: no duplicates")
+            : lang.text("No repeated log line in this amount.", comment: "Panel that explains an amount: no duplicates")
     }
 
     /// The responses without a price.
@@ -562,13 +562,17 @@ public enum OriginText {
     public static func reported(_ cost: ReportedCost, lang: Lang = .current) -> String {
         let agent = AgentNames.name(cost.agent), count = Formats.responses(cost.responses, lang: lang)
         let theirs = amount(cost.reported, lang: lang), ours = amount(cost.ours, lang: lang)
+        if cost.unknownPriceResponses == cost.responses {
+            return lang.text("\(agent) itself announces \(theirs) for \(count). Token Meter has no price for this usage, and leaves it out of the amount.",
+                             comment: "The cost an agent writes in its logs, when we have no price: agent, amount, count of responses")
+        }
         return lang.text("\(agent) itself announces \(theirs) for \(count). Token Meter counts \(ours) for the same ones, and shows its own figure.",
                          comment: "The cost an agent writes in its logs, beside ours: agent, amount, count of responses, amount")
     }
 
     /// Among them, those Token Meter has no price for: the two amounts do not cover the same responses.
     public static func reportedUnknown(_ cost: ReportedCost, lang: Lang = .current) -> String? {
-        guard cost.unknownPriceResponses > 0 else { return nil }
+        guard cost.unknownPriceResponses > 0, cost.unknownPriceResponses < cost.responses else { return nil }
         let count = Formats.responses(cost.unknownPriceResponses, lang: lang)
         return lang.text("Without a known price among them: \(count). They are in the agent’s figure, not in ours.",
                          comment: "Under the cost an agent announces: a count of responses")
@@ -577,7 +581,8 @@ public enum OriginText {
     /// An amount that never reads as nothing: "< $0.01" for less than half a cent.
     public static func amount(_ dollars: Double, cents: Int? = nil, lang: Lang = .current) -> String {
         let cents = cents ?? Cents.of(dollars)
-        if cents == 0, dollars > 0 {
+        // What is left of a subtraction is not an amount.
+        if cents == 0, dollars > 1e-9 {
             let least = Formats.dollars(cents: 1, lang: lang)
             return lang.text("< \(least)", comment: "A share too small to show: less than 0.1%")
         }

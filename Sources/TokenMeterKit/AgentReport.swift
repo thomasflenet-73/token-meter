@@ -249,13 +249,13 @@ public enum AgentText {
         lang.text("\(count) active days", comment: "A count of days with at least one response, in an agent's detail")
     }
 
-    /// « Tous les agents », the filter's first choice.
     /// A cost of totals: « Prix inconnu » when every response has no price (never 0 $).
     public static func cost(_ totals: Totals, lang: Lang = .current) -> String {
         totals.responses > 0 && totals.unknownPriceResponses == totals.responses
             ? lang.text("Unknown price", comment: "A model with no price") : Formats.dollars(totals.cost, lang: lang)
     }
 
+    /// « Tous les agents », the filter's first choice.
     public static func all(lang: Lang = .current) -> String {
         lang.text("All Agents", comment: "The filter by agent: every agent together")
     }

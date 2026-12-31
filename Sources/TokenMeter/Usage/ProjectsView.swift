@@ -42,7 +42,7 @@ struct ProjectsView: View {
     private func header(_ usage: UsageModel) -> some View {
         let totals = usage.periodTotals
         let count = usage.projects.count
-        return PageHeader(value: Formats.dollars(totals.cost), caption: UsageText.span(usage.period),
+        return PageHeader(value: AgentText.cost(totals), caption: UsageText.span(usage.period),
                           detail: String(localized: "\(count) projects", comment: "A count of projects") + Formats.separator + UsageText.detail(totals),
                           scope: usage.scope()) {
             PeriodPicker()
@@ -61,7 +61,7 @@ struct ProjectsView: View {
                 HStack(spacing: Space.sm) {
                     ShareBar(fraction: most > 0 ? project.cost / most : 0)
                         .frame(width: 56)
-                    Amount(Formats.dollars(project.cost), usage.scope().with(project: project.id))
+                    Amount(AgentText.cost(project.totals), usage.scope().with(project: project.id))
                         .frame(minWidth: 64, alignment: .trailing)
                 }
             }
@@ -213,7 +213,7 @@ struct ProjectDetailView: View {
 
     private func figures(_ project: ProjectUsage, period: Period) -> some View {
         StatTile(title: String(localized: "Cost \(UsageText.span(period))", comment: "A tile; the hole is a period, as in: over the last 30 days"),
-                 value: Formats.dollars(project.cost),
+                 value: AgentText.cost(project.totals),
                  detail: UsageText.detail(project.totals) + Formats.separator + HeatmapText.sessions(project.sessions),
                  scope: model.usage.scope(period).with(project: project.id))
     }

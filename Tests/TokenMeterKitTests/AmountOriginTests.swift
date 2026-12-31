@@ -281,6 +281,7 @@ struct AmountOriginTests {
     @Test func theNotesCountInTheLanguage() {
         var origin = AmountOrigin()
         #expect(OriginText.duplicates(origin, lang: Langs.fr).hasPrefix("Aucune ligne en double"))
+        #expect(OriginText.duplicates(origin, lang: Langs.enUS) == "No repeated log line in this amount.")
         #expect(OriginText.unpriced(origin, lang: Langs.fr) == "Toutes les réponses ont un prix.")
         origin.duplicates = 1
         origin.totals = Totals(responses: 3, cost: 38.52, unknownPriceResponses: 1)
@@ -297,9 +298,16 @@ struct AmountOriginTests {
         #expect(plain(OriginText.reported(cost, lang: Langs.fr))
             == "OpenCode annonce lui-même 0,07 $ pour 8 réponses. Token Meter compte 0,05 $ pour les mêmes, et affiche son propre chiffre.")
         #expect(OriginText.reportedUnknown(cost, lang: Langs.fr) == nil)
+        // No price at all: never "Token Meter counts $0.00".
+        let none = ReportedCost(agent: .openCode, responses: 8, reported: 0.07, ours: 0, unknownPriceResponses: 8)
+        #expect(plain(OriginText.reported(none, lang: Langs.fr))
+            == "OpenCode annonce lui-même 0,07 $ pour 8 réponses. Token Meter n’a pas de prix pour cet usage, et ne le met pas dans le montant.")
+        #expect(OriginText.reportedUnknown(none, lang: Langs.fr) == nil)
         // Less than half a cent is never shown as nothing.
         #expect(plain(OriginText.amount(0.001, lang: Langs.fr)) == "< 0,01 $")
         #expect(plain(OriginText.amount(0, lang: Langs.fr)) == "0,00 $")
+        // What a subtraction leaves is not an amount.
+        #expect(plain(OriginText.amount(1e-14, lang: Langs.fr)) == "0,00 $")
     }
 
     /// A mode without a price hides neither the model's known cost nor its share.

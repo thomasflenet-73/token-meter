@@ -45,6 +45,8 @@ struct JournalWrite: Sendable {
     var tailHash: Data
     var cursor: String?
     var responses: [ReadResponse]
+    /// The lines that only repeat a response: kept in `lines`, nothing else.
+    var repeats: [RepeatedLine] = []
     var unrecognized: [UnrecognizedLine] = []
     /// The file is one session, `session` (a journal). False for a source
     /// that holds several (an agent's database): only the sessions its
@@ -781,6 +783,15 @@ actor Database {
             sqlite3_bind_int64(line, 1, journalID); sqlite3_bind_int64(line, 2, Int64(item.offset)); sqlite3_bind_int64(line, 3, responseID)
             try stepDone(line)
             count += 1
+        }
+
+        // Lines that only repeat a response of the journal.
+        if !w.repeats.isEmpty {
+            let again = try statement("INSERT OR REPLACE INTO lines(journal_id, offset, response_id) SELECT ?, ?, id FROM responses WHERE key=?")
+            for r in w.repeats {
+                sqlite3_bind_int64(again, 1, journalID); sqlite3_bind_int64(again, 2, Int64(r.offset)); bind(again, 3, r.key)
+                try stepDone(again)
+            }
         }
 
         // Lines it did not understand.

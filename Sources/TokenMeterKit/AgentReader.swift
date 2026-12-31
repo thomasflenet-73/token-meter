@@ -39,6 +39,9 @@ struct Discovery: Sendable {
 /// What one line (or row, or reading) gave.
 enum LineOutcome: Sendable {
     case response(Response)
+    /// The line says again a response already given, whose key is this: it
+    /// changes nothing of it, and counts as one more line of it (P-025).
+    case repeated(key: String)
     /// Not a response, and nothing is lost: another kind of line, an answer
     /// with no usage, Claude Code's `<synthetic>` lines.
     case skipped
@@ -60,6 +63,12 @@ struct UnrecognizedLine: Sendable, Equatable {
 struct ReadResponse: Sendable {
     var response: Response
     /// Byte offset of the line (a row id or a reading number in the other forms).
+    var offset: Int
+}
+
+/// A line that says again a response already given, where it is.
+struct RepeatedLine: Sendable, Equatable {
+    var key: String
     var offset: Int
 }
 
@@ -175,12 +184,15 @@ struct GrowingLog: Sendable {
 
         var responses: [ReadResponse] = []
         var unrecognized: [UnrecognizedLine] = []
+        var repeats: [RepeatedLine] = []
         var firstCwd: String?
         let position = scan(fd: fd, from: start) { line, offset in
             switch parse(line, offset, &memory) {
             case .response(let r):
                 if firstCwd == nil { firstCwd = r.cwd }
                 responses.append(ReadResponse(response: r, offset: offset))
+            case .repeated(let key):
+                repeats.append(RepeatedLine(key: key, offset: offset))
             case .unrecognized(let reason, let at):
                 unrecognized.append(UnrecognizedLine(offset: offset, at: at, reason: reason))
             case .skipped:
@@ -197,7 +209,7 @@ struct GrowingLog: Sendable {
             size: seen, position: position.position, mtime: mtime,
             headHash: prints.head, tailHash: prints.tail,
             cursor: remembers ? (try? JSONEncoder().encode(memory)).map { String(decoding: $0, as: UTF8.self) } : nil,
-            responses: responses, unrecognized: unrecognized)
+            responses: responses, repeats: repeats, unrecognized: unrecognized)
         finish(memory, &write)
         return write
     }
@@ -230,6 +242,7 @@ struct GrowingLog: Sendable {
         var memory = fresh
         var responses: [ReadResponse] = []
         var unrecognized: [UnrecognizedLine] = []
+        var repeats: [RepeatedLine] = []
         var firstCwd: String?
         do {
             try Zstd.lines(of: fd, path: file.path, compressedRead: { bytesRead.add($0) }) { line, offset in
@@ -237,6 +250,8 @@ struct GrowingLog: Sendable {
                 case .response(let r):
                     if firstCwd == nil { firstCwd = r.cwd }
                     responses.append(ReadResponse(response: r, offset: offset))
+                case .repeated(let key):
+                    repeats.append(RepeatedLine(key: key, offset: offset))
                 case .unrecognized(let reason, let at):
                     unrecognized.append(UnrecognizedLine(offset: offset, at: at, reason: reason))
                 case .skipped:
@@ -252,7 +267,7 @@ struct GrowingLog: Sendable {
             replace: state != nil, setsProject: !file.isSubagent, firstCwd: firstCwd,
             size: size, position: size, mtime: mtime, headHash: prints.head, tailHash: prints.tail,
             cursor: (try? JSONEncoder().encode(memory)).map { String(decoding: $0, as: UTF8.self) },
-            responses: responses, unrecognized: unrecognized)
+            responses: responses, repeats: repeats, unrecognized: unrecognized)
         finish(memory, &write)
         return write
     }

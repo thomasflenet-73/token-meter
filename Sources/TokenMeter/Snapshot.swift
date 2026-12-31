@@ -396,6 +396,7 @@ enum Snapshot {
             origin.reported = [ReportedCost(agent: .openCode, responses: 84, reported: 12.41, ours: 11.87, unknownPriceResponses: 3)]
             origin.top[0].imported = imported
             origin.top[0].reportedCost = 1.23
+            origin.top[0].agent = .openCode
             model.sampleOrigin = origin
             await shot("annonce", usage.scope(.all))
             model.sampleOrigin = nil

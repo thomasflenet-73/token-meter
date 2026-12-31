@@ -55,7 +55,7 @@ struct DayPanel: View {
                 line {
                     ProjectName(project: project)
                 } cost: {
-                    Amount(Formats.dollars(project.cost), scope.with(project: project.id))
+                    Amount(AgentText.cost(project.totals), scope.with(project: project.id))
                 }
             }
         }

@@ -100,9 +100,29 @@ struct Amount: View {
 extension View {
     /// A click on a bar of this chart explains it. `scope` gives the amount at
     /// a value of the x axis, nil where there is no bar; `hovered` is the value
-    /// under the mouse, for the hand.
-    func explainsBars<X: Plottable>(hovered: X?, _ scope: @escaping (X) -> AmountScope?) -> some View {
-        modifier(BarExplainer(isOnBar: hovered.flatMap(scope) != nil) { chart, x in chart.value(atX: x, as: X.self).flatMap(scope) })
+    /// under the mouse, for the hand. `spoken` gives the same bars without the
+    /// mouse: VoiceOver and Full Keyboard Access list them as the chart's actions.
+    func explainsBars<X: Plottable>(hovered: X?, spoken: [SpokenBar], _ scope: @escaping (X) -> AmountScope?) -> some View {
+        modifier(SpokenBars(bars: spoken)).modifier(BarExplainer(isOnBar: hovered.flatMap(scope) != nil) { chart, x in chart.value(atX: x, as: X.self).flatMap(scope) })
+    }
+}
+
+/// A bar as VoiceOver names it, and what it explains.
+struct SpokenBar {
+    let text: String
+    let scope: AmountScope
+}
+
+struct SpokenBars: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let bars: [SpokenBar]
+
+    func body(content: Content) -> some View {
+        content.accessibilityActions {
+            ForEach(bars, id: \.scope) { bar in
+                Button(bar.text) { model.explain(bar.scope) }
+            }
+        }
     }
 }
 

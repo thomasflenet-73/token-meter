@@ -123,6 +123,23 @@ extension SelfTest {
         check("P-025 a click on a bar of « \(title) » opens its panel", amount.map { value in shown.contains { $0.contains(value) } } ?? false,
               "\(chart.frame) \(amount ?? "nothing opened")")
         _ = await close(model, window)
+        // Without the mouse: the chart lists its bars as actions, each with its amount.
+        func actions(_ node: Node) -> [NSAccessibilityCustomAction] {
+            let selector = NSSelectorFromString("accessibilityCustomActions")
+            guard node.object.responds(to: selector) else { return [] }
+            return (node.object.perform(selector)?.takeUnretainedValue() as? [NSAccessibilityCustomAction] ?? []).filter { $0.name.contains("$") }
+        }
+        let spoken = found.map(actions).max { $0.count < $1.count } ?? []
+        guard let action = spoken.last else {
+            check("P-025 the bars of « \(title) » open without the mouse", false, "no action")
+            return
+        }
+        if let handler = action.handler { _ = handler() } else if let selector = action.selector { _ = action.target?.perform(selector, with: action) }
+        await pause(0.6)
+        let same = await expected(model)
+        check("P-025 the bars of « \(title) » open without the mouse (\(spoken.count))",
+              window.attachedSheet != nil && same.map { action.name.contains($0) } ?? false, "\(action.name) \(same ?? "nothing opened")")
+        _ = await close(model, window)
     }
 
     /// The small map of the Overview: in dollars a click on a day explains it, in responses it does nothing.

@@ -53,7 +53,9 @@ struct CostBarsCard: View {
                 }
             }
             .frame(height: ChartStyle.smallHeight)
-            .explainsBars(hovered: hovered) { date in
+            .explainsBars(hovered: hovered, spoken: series.map { point in
+                SpokenBar(text: UsageText.bar(point.totals, start: point.start, bucket: bucket), scope: scope.bar(point.start, bucket))
+            }) { date in
                 let start = ChartStyle.bucketStart(of: date, bucket: bucket)
                 return series.contains { $0.start == start } ? scope.bar(start, bucket) : nil
             }

@@ -104,7 +104,9 @@ private struct HabitChart: View {
                 }
             }
             .frame(height: ChartStyle.smallHeight)
-            .explainsBars(hovered: hovered) { label in bars.first { $0.label == label }?.scope }
+            .explainsBars(hovered: hovered, spoken: bars.compactMap { bar in
+                bar.scope.map { SpokenBar(text: bar.sentence, scope: $0) }
+            }) { label in bars.first { $0.label == label }?.scope }
             .accessibilityLabel(Text(verbatim: title + ", " + subtitle))
             .accessibilityValue(bars.filter { $0.value > 0 }.map(\.sentence).joined(separator: ", "))
         }

@@ -71,7 +71,7 @@ private func responses(_ lines: [Data], session: String = "s") -> (responses: [R
         switch CodexReader.parse(l, session: session, memory: &memory) {
         case .response(let r): out.append(r)
         case .unrecognized: unrecognized += 1
-        case .skipped: break
+        case .skipped, .repeated: break
         }
     }
     return (out, unrecognized, memory)
@@ -202,7 +202,41 @@ struct CodexTests {
         // Lines kept for each response: the copies point to the same response.
         let lines = try await engine.writer.scalar("SELECT COUNT(*) FROM lines")
         #expect(lines > Int64(stored.count))
+        // Session 1: three readings of its five are written twice, and the whole journal has an archived copy.
+        let first = try await engine.writer.scalar("""
+        SELECT COUNT(*) FROM lines l JOIN responses r ON r.id = l.response_id WHERE r.session = '\(sid(1))'
+        """)
+        #expect(first == 16)
         engine.stop()
+    }
+
+    // MARK: P-025: a reading written again is one more line of its response, and changes nothing of it
+
+    @Test func aRepeatedReadingIsCountedAsALine() throws {
+        let one = ["input_tokens": 100, "output_tokens": 10, "total_tokens": 110]
+        let two = ["input_tokens": 200, "output_tokens": 20, "total_tokens": 220]
+        let full = ["total_tokens": 5000]
+        var memory = CodexReader.Memory()
+        func read(_ last: [String: Any]?, _ total: [String: Any]?) -> String {
+            switch CodexReader.parse(reading("2026-11-18T10:00:00.000Z", last: last, total: total), session: "s", memory: &memory) {
+            case .response(let r): "response \(r.key)"
+            case .repeated(let key): "repeated \(key)"
+            case .skipped: "skipped"
+            case .unrecognized: "unrecognized"
+            }
+        }
+        let first = read(one, one)
+        #expect(first.hasPrefix("response"))
+        let again = first.replacingOccurrences(of: "response ", with: "repeated ")
+        #expect(read(one, one) == again && read(one, one) == again)
+        // The reader stops and starts again between the two.
+        memory = try JSONDecoder().decode(CodexReader.Memory.self, from: JSONEncoder().encode(memory))
+        #expect(read(nil, one) == again)
+        // The same usage with a total that moved is a new response.
+        let second = read(one, two)
+        #expect(second.hasPrefix("response") && second != first)
+        // A full context bills nothing, and neither does its repetition.
+        #expect(read(full, full) == "skipped" && read(full, full) == "skipped")
     }
 
     @Test func aForkReadBeforeItsParentGivesItBackItsResponses() async throws {

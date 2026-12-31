@@ -407,6 +407,7 @@ struct MultiAgentTests {
             switch LogLine.classify(Data(text.utf8), journal: "p/s.jsonl", offset: 0, sessionID: "s", isSubagent: false) {
             case .response: "response"
             case .skipped: "skipped"
+            case .repeated: "repeated"
             case .unrecognized(let reason, _): reason
             }
         }

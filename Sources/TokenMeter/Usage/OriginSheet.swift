@@ -295,19 +295,20 @@ private struct OriginResponses: View {
             }
         } figures: {
             let tokens = response.tokens, price = response.applied
-            count(tokens.input, price.map { $0.price.input })
-            count(tokens.output, price.map { $0.price.output })
+            count(tokens.input, price.map { $0.price.input }, .input, model: response.model)
+            count(tokens.output, price.map { $0.price.output }, .output, model: response.model)
             if tokens.cacheWrite5m > 0, tokens.cacheWrite1h > 0 {
                 // Two prices: each count over its own.
                 VStack(alignment: .trailing, spacing: Space.xs) {
-                    count(tokens.cacheWrite5m, price.map { $0.price.cacheWrite5m })
-                    count(tokens.cacheWrite1h, price.map { $0.price.cacheWrite1h })
+                    count(tokens.cacheWrite5m, price.map { $0.price.cacheWrite5m }, .cacheWriteShort, model: response.model)
+                    count(tokens.cacheWrite1h, price.map { $0.price.cacheWrite1h }, .cacheWriteLong, model: response.model)
                 }
             } else {
                 count(tokens.cacheWrite5m + tokens.cacheWrite1h,
-                      price.map { tokens.cacheWrite1h > 0 ? $0.price.cacheWrite1h : $0.price.cacheWrite5m })
+                      price.map { tokens.cacheWrite1h > 0 ? $0.price.cacheWrite1h : $0.price.cacheWrite5m },
+                      tokens.cacheWrite1h > 0 ? .cacheWriteLong : .cacheWriteShort, model: response.model)
             }
-            count(tokens.cacheRead, price.map { $0.price.cacheRead })
+            count(tokens.cacheRead, price.map { $0.price.cacheRead }, .cacheRead, model: response.model)
             if let dollars = response.cost {
                 cost(OriginText.amount(dollars, cents: cents))
             } else {
@@ -350,13 +351,19 @@ private struct OriginResponses: View {
     }
 
     @ViewBuilder private func counts(_ tokens: TokenCounts) -> some View {
-        count(tokens.input, nil)
-        count(tokens.output, nil)
-        count(tokens.cacheWrite5m + tokens.cacheWrite1h, nil)
-        count(tokens.cacheRead, nil)
+        count(tokens.input, nil, named: String(localized: "Input"))
+        count(tokens.output, nil, named: String(localized: "Output"))
+        count(tokens.cacheWrite5m + tokens.cacheWrite1h, nil, named: String(localized: "Cache Write"))
+        count(tokens.cacheRead, nil, named: String(localized: "Cache Read"))
     }
 
-    private func count(_ tokens: Int, _ price: Double?) -> some View {
+    /// The kind says how long a cache write is kept: VoiceOver and the hover help tell the two prices apart.
+    private func count(_ tokens: Int, _ price: Double?, _ kind: CostKind, model: String) -> some View {
+        count(tokens, price, named: OriginText.kind(kind, model: model)).help(OriginText.kind(kind, model: model))
+    }
+
+    /// `named` is the column, read before the figures: VoiceOver reads the row in one go.
+    private func count(_ tokens: Int, _ price: Double?, named name: String) -> some View {
         VStack(alignment: .trailing, spacing: Space.xs) {
             Text(Formats.tokenCount(tokens))
             if tokens > 0, let price {
@@ -364,6 +371,10 @@ private struct OriginResponses: View {
             }
         }
         .frame(width: OriginColumn.tokens, alignment: .trailing)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: name))
+        .accessibilityValue(Text(verbatim: ([Formats.tokenCount(tokens)] + (tokens > 0 ? price.map { [Formats.pricePerMillion($0)] } ?? [] : []))
+            .joined(separator: Formats.separator)))
     }
 
     private func cost(_ text: String) -> some View {

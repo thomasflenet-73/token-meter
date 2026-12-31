@@ -80,6 +80,7 @@ import Testing
         switch LogLine.classify(Data(text.utf8), journal: "j", offset: 0, sessionID: "s", isSubagent: false) {
         case .response: "response"
         case .skipped: "skipped"
+        case .repeated: "repeated"
         case .unrecognized(let reason, let at): "\(reason) \(at.map { String(Int($0.timeIntervalSince1970)) } ?? "no date")"
         }
     }

@@ -35,7 +35,7 @@ import Foundation
 ///   compaction).
 /// - A session with no token reading at all is marked incomplete (format 4).
 struct CodexReader: AgentReader {
-    static let info = AgentInfo(id: .codex, name: "Codex", form: .growingLog, precision: .exact, readerVersion: 2)
+    static let info = AgentInfo(id: .codex, name: "Codex", form: .growingLog, precision: .exact, readerVersion: 3)
     var info: AgentInfo { Self.info }
     /// `sessions` and `archived_sessions` of every Codex home, in order.
     let roots: [URL]
@@ -169,6 +169,8 @@ struct CodexReader: AgentReader {
         var total: Usage?
         /// The running total rebuilt from the requests, for readings with no total.
         var rebuilt = Usage()
+        /// The key of the last reading, nil when it was not a response: the same reading again repeats it.
+        var lastKey: String?
         /// Token readings with usage seen, repeated ones included.
         var readings = 0
         /// Compaction usage waiting for its `compacted` line, by response id.
@@ -374,7 +376,13 @@ struct CodexReader: AgentReader {
         if let last, advanced { delta = last }
         else if let total { delta = total - (memory.total ?? Usage()) }
         if let total { memory.total = total }
-        guard var usage = delta?.normalized, !usage.billsNothing else { return .skipped }
+        guard var usage = delta?.normalized, !usage.billsNothing else {
+            // The same reading again repeats its response; a new one that bills nothing is no response.
+            if !advanced, let key = memory.lastKey { return .repeated(key: key) }
+            memory.lastKey = nil
+            return .skipped
+        }
+        memory.lastKey = nil
         if usage.total == 0 { usage.total = usage.input + usage.output }
         let running: Usage
         if let total { running = total; memory.rebuilt = total } else { memory.rebuilt = memory.rebuilt + usage; running = memory.rebuilt }
@@ -393,6 +401,7 @@ struct CodexReader: AgentReader {
             ?? Self.model(infoObject) ?? memory.model
         let key = "\(AgentID.codex.rawValue):" + running.list.map(String.init).joined(separator: ",")
             + "/" + usage.list.map(String.init).joined(separator: ",")
+        memory.lastKey = key
         return .response(response(key: key, usage: usage, at: at, model: model, mode: memory.mode, session: session, memory: memory))
     }
 

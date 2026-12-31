@@ -44,7 +44,7 @@ struct ModelsView: View {
     private func header(_ usage: UsageModel) -> some View {
         let totals = usage.periodTotals
         let count = usage.models.count
-        return PageHeader(value: Formats.dollars(totals.cost), caption: UsageText.span(usage.period),
+        return PageHeader(value: AgentText.cost(totals), caption: UsageText.span(usage.period),
                           detail: String(localized: "\(count) models", comment: "A count of models") + Formats.separator + UsageText.detail(totals),
                           scope: usage.scope()) {
             PeriodPicker()
@@ -211,7 +211,10 @@ struct ModelsView: View {
                 }
             }
             .frame(height: ChartStyle.height)
-            .explainsBars(hovered: usage.hoveredModelDate) { date in
+            .explainsBars(hovered: usage.hoveredModelDate, spoken: Dictionary(grouping: pieces, by: \.start).sorted { $0.key < $1.key }.map { start, pieces in
+                SpokenBar(text: UsageText.bar(Totals(responses: 1, cost: pieces.reduce(0) { $0 + $1.cost }), start: start, bucket: bucket),
+                          scope: usage.scope().bar(start, bucket))
+            }) { date in
                 let start = ChartStyle.bucketStart(of: date, bucket: bucket)
                 return pieces.contains { $0.start == start } ? usage.scope().bar(start, bucket) : nil
             }
@@ -261,7 +264,7 @@ private struct ProviderHeader: View {
             Text(group.provider.name())
             if group.totals.cost > 0 || group.models.contains(where: \.hasPrice) {
                 HStack(spacing: 0) {
-                    Amount(Formats.dollars(group.totals.cost), scope)
+                    Amount(AgentText.cost(group.totals), scope)
                     if let share = group.share { Text(Formats.separator + Formats.percent(share)) }
                 }
                 .foregroundStyle(.secondary)

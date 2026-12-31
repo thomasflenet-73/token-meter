@@ -47,7 +47,7 @@ struct AgentsView: View {
         let totals = lines.reduce(into: Totals()) { $0.add($1.totals) }
         // The agents counted in the total beside it: a cut agent is listed, not counted.
         let count = lines.count
-        return PageHeader(value: Formats.dollars(totals.cost), caption: UsageText.span(usage.period),
+        return PageHeader(value: AgentText.cost(totals), caption: UsageText.span(usage.period),
                           detail: String(localized: "\(count) agents", comment: "A count of agents") + Formats.separator + UsageText.detail(totals),
                           scope: usage.agentScope(nil)) {
             PeriodPicker()
@@ -346,7 +346,7 @@ struct AgentDetailView: View {
                         HStack(spacing: Space.md) {
                             ProjectName(project: project)
                             Spacer(minLength: Space.md)
-                            Amount(Formats.dollars(project.cost), scope.with(project: project.id))
+                            Amount(AgentText.cost(project.totals), scope.with(project: project.id))
                         }
                         ShareBar(fraction: most > 0 ? project.cost / most : 0)
                     }

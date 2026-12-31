@@ -269,10 +269,10 @@ public enum HabitText {
 
     /// The first part of `dayTotals`, the amount alone.
     public static func dayCost(_ detail: DayDetail, lang: Lang = .current) -> String {
-        detail.totals.cost > 0 ? Formats.dollars(detail.totals.cost, lang: lang) : lang.text("No known cost")
+        AgentText.cost(detail.totals, lang: lang)
     }
 
-    /// "$12.40 · 12.3K tokens · 84 responses", with "No known cost" when nothing has a price.
+    /// "$12.40 · 12.3K tokens · 84 responses", with "Unknown price" when nothing has a price.
     public static func dayTotals(_ detail: DayDetail, lang: Lang = .current) -> String {
         dayCost(detail, lang: lang) + Formats.separator + UsageText.detail(detail.totals, lang: lang)
     }

@@ -92,7 +92,7 @@ struct OverviewView: View {
     }
 
     private func figure(_ title: String, _ totals: Totals, scope: AmountScope, before: Totals, against: String) -> some View {
-        StatTile(title: title, value: Formats.dollars(totals.cost), detail: UsageText.detail(totals), large: true, scope: scope) {
+        StatTile(title: title, value: AgentText.cost(totals), detail: UsageText.detail(totals), large: true, scope: scope) {
             if let trend = Overview.trend(totals, before: before) {
                 TrendBadge(text: trend.text, up: trend.up, against: against)
             }
@@ -141,7 +141,9 @@ struct OverviewView: View {
                 }
             }
             .frame(height: ChartStyle.height)
-            .explainsBars(hovered: hovered) { date in
+            .explainsBars(hovered: hovered, spoken: overview.daily.map { point in
+                SpokenBar(text: UsageText.bar(point.totals, start: point.start, bucket: .day), scope: model.usage.scope(.days30).bar(point.start, .day))
+            }) { date in
                 let start = ChartStyle.bucketStart(of: date, bucket: .day)
                 return overview.daily.contains { $0.start == start } ? model.usage.scope(.days30).bar(start, .day) : nil
             }
@@ -235,7 +237,7 @@ struct OverviewView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .help("Open \(project.name) in Projects")
-                                Amount(Formats.dollars(project.cost), model.usage.scope(.days30).with(project: project.id))
+                                Amount(AgentText.cost(project.totals), model.usage.scope(.days30).with(project: project.id))
                             }
                             ShareBar(fraction: most > 0 ? project.cost / most : 0)
                                 .contentShape(.rect)
