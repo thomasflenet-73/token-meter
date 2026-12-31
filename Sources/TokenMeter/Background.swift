@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import ServiceManagement
+import SwiftUI
 import TokenMeterKit
 
 /// Token Meter in the background, to keep the widget up to date (S-025, S-026).
@@ -20,6 +21,11 @@ enum Background {
     /// Opened at login: the window stays closed.
     static var launchedHidden: Bool { CommandLine.arguments.contains(launchArgument) }
 
+    /// At login, SwiftUI makes the main window and Token Meter closes it before
+    /// anyone sees it (`FirstWindowCloser`). Not `.defaultLaunchBehavior(.suppressed)`:
+    /// opening the app by hand then brought no window at all (tools/selftest-login.sh).
+    fileprivate(set) static var closesFirstWindow = launchedHidden
+
     /// True while the app wants its Dock icon (a window is open).
     private(set) static var dockWanted = !launchedHidden
 
@@ -28,9 +34,11 @@ enum Background {
         NSApp.windows.filter { $0 !== closing && $0.isVisible && !($0 is NSPanel) && $0.canBecomeKey && $0.level == .normal }
     }
 
-    /// After a window closed: no window left, no Dock icon.
+    /// After a window closed: no window left, no Dock icon. A window reduced
+    /// into the Dock is still there, and needs the icon and the menus.
     static func windowClosed(_ window: NSWindow) {
-        guard visibleWindows(excluding: window).isEmpty else { return }
+        guard visibleWindows(excluding: window).isEmpty,
+              !NSApp.windows.contains(where: { $0 !== window && $0.isMiniaturized }) else { return }
         setDock(false)
     }
 
@@ -52,6 +60,31 @@ enum Background {
         NSApp.setActivationPolicy(wanted ? .regular : .accessory)
         if wanted { NSApp.activate() }
     }
+}
+
+/// Behind the main window of an app opened at login: makes it transparent before
+/// it shows, then closes it, once. Later windows are left alone.
+struct FirstWindowCloser: NSViewRepresentable {
+    final class Probe: NSView {
+        override func viewWillMove(toWindow window: NSWindow?) {
+            super.viewWillMove(toWindow: window)
+            guard let window, Background.closesFirstWindow else { return }
+            Background.closesFirstWindow = false
+            window.alphaValue = 0
+            Task {
+                // SwiftUI shows it a moment later: closed before, it would come back.
+                let start = ContinuousClock.now
+                while !window.isVisible, ContinuousClock.now - start < .seconds(10) {
+                    try? await Task.sleep(for: .milliseconds(20))
+                }
+                window.close()
+                window.alphaValue = 1
+            }
+        }
+    }
+
+    func makeNSView(context: Context) -> Probe { Probe() }
+    func updateNSView(_ view: Probe, context: Context) {}
 }
 
 /// `TokenMeter --login`, what the launch agent runs: opens the app like the
@@ -105,7 +138,19 @@ final class LoginItem {
         set { set(newValue) }
     }
 
+    /// With « Reopen windows when logging back in », macOS would open Token
+    /// Meter itself, with its window: when the login file does it, macOS must not.
+    private var relaunchLeftToFile = false
+    private func followRelaunch() {
+        guard relaunchLeftToFile != agent.isInstalled else { return }
+        relaunchLeftToFile = agent.isInstalled
+        let left = relaunchLeftToFile
+        // Later: at launch, this runs before the app itself exists.
+        Task { if left { NSApp.disableRelaunchOnLogin() } else { NSApp.enableRelaunchOnLogin() } }
+    }
+
     func reload() {
+        followRelaunch()
         guard agent.isInstalled else {
             if case .failed = state {} else { state = .off }
             return

@@ -51,10 +51,9 @@ struct TokenMeterApp: App {
                 .themed()
                 .overlay { if GridOverlay.enabled { GridOverlay() } }
                 .frame(minWidth: 760, minHeight: 480)
+                .background { if Background.closesFirstWindow { FirstWindowCloser() } }
         }
         .defaultSize(width: 1100, height: 720)
-        // Opened at login (S-026): no window, only the widget's feed.
-        .defaultLaunchBehavior(Background.launchedHidden ? .suppressed : .automatic)
         .windowToolbarStyle(.unified)
         .commands {
             SidebarCommands()
@@ -136,6 +135,11 @@ struct TokenMeterApp: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // Opened at login (S-026): no icon in the Dock, not even for a moment.
+        if Background.launchedHidden { NSApp.setActivationPolicy(.accessory) }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         let center = NotificationCenter.default
         center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in

@@ -50,10 +50,14 @@ public struct LoginAgent: Sendable {
     }
 
     /// The app moved since the file was written: the file follows it. Does
-    /// nothing when the file is right, or absent (the person's choice).
+    /// nothing when the file is right, absent (the person's choice), or names
+    /// another copy of the app that is still there.
     @discardableResult
     public func followApp() throws -> Bool {
-        guard isInstalled, NSDictionary(contentsOf: file) != content as NSDictionary else { return false }
+        let written = NSDictionary(contentsOf: file)
+        guard isInstalled, written != content as NSDictionary else { return false }
+        if let other = (written?["ProgramArguments"] as? [String])?.first, other != program.path,
+           FileManager.default.fileExists(atPath: other) { return false }
         try install()
         return true
     }

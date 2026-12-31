@@ -44,6 +44,17 @@ import Testing
         #expect((NSDictionary(contentsOf: moved.file)?["ProgramArguments"] as? [String])?.first == moved.program.path)
     }
 
+    @Test func openingAnotherCopyDoesNotTakeItsPlace() throws {
+        let folder = URL.temporaryDirectory.appending(path: "login-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let program = folder.appending(path: "TokenMeter")
+        let first = agent(program.path, in: folder)
+        try first.install()
+        try Data().write(to: program)   // the first copy is still there
+        #expect(try !agent(in: folder).followApp())
+        #expect((NSDictionary(contentsOf: first.file)?["ProgramArguments"] as? [String])?.first == program.path)
+    }
+
     @Test func aFolderThatCannotBeWrittenFails() throws {
         let blocked = URL.temporaryDirectory.appending(path: "login-\(UUID().uuidString)")
         try Data().write(to: blocked)   // a file where the folder should be

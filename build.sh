@@ -100,6 +100,11 @@ sign "$app" org.tokenmeter.app
 [[ -z "$lot" ]] && { pkill -x TokenMeterWidget || true; }
 echo "installed $app (signed ad hoc)"
 
+# Closing its window does not quit Token Meter: an older version may still run.
+if [[ -z "$lot" && " $* " != *" --open "* ]] && pgrep -qf "^$app/Contents/MacOS/$exe"; then
+  echo "Token Meter is running in its older version: quit it (Command-Q) and open it again, or use --open"
+fi
+
 if [[ " $* " == *" --open "* ]]; then
   osascript -e "quit app \"$name\"" 2>/dev/null || true
   sleep 0.5
