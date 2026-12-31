@@ -14,6 +14,13 @@ public enum Formats {
         value.formatted(.currency(code: "USD").presentation(.narrow).locale(lang.locale))
     }
 
+    /// "$117", "117 $" from 10 dollars, with cents below ("$1.45"): the large
+    /// widgets, read from afar.
+    public static func roundDollars(_ value: Double, lang: Lang = .current) -> String {
+        guard value >= 10 else { return dollars(value, lang: lang) }
+        return value.formatted(.currency(code: "USD").presentation(.narrow).precision(.fractionLength(0)).locale(lang.locale))
+    }
+
     /// "8,450 tokens" up to 9,999, then "12.3K tokens", "1.2M tokens"
     /// (French: "8 450 tokens", "12,3 k tokens", "1,2 M tokens").
     public static func tokens(_ count: Int, lang: Lang = .current) -> String {

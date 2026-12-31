@@ -533,24 +533,26 @@ enum Snapshot {
     }
 
     /// The desktop widget (S-027), drawn from the file the app just wrote for it:
-    /// widget-<medium|large>-<light|dark>.png, the same without color as the
+    /// widget-<medium|large|projects|days>-<light|dark>.png, the same without color as the
     /// desktop shows it behind other windows (-vibrant), an old file (-ancien),
     /// and the widget before Token Meter's first file (widget-vide). With the
-    /// discreet mode on, the large one again, the only size with projects (-discret).
+    /// discreet mode on, the projects one again, the only one with names (-discret).
     private static func widgetShots(_ feed: WidgetFeed, dir: String, discreet: Bool = false) {
-        guard let snapshot = feed.written else {
+        guard var snapshot = feed.written else {
             print("SNAPSHOT no widget file")
             return
         }
         // macOS widget sizes, in points, with the system's 16 pt margins.
-        let sizes: [WidgetCard.Size: CGSize] = [.medium: CGSize(width: 338, height: 158), .large: CGSize(width: 338, height: 354)]   // grid: ok the sizes macOS gives widgets
+        func frame(_ size: WidgetCard.Size) -> CGSize { CGSize(width: 338, height: size == .medium ? 158 : 354) }   // grid: ok the sizes macOS gives widgets
+        // The day of the fake logs, or the bars would carry a date instead of "Today".
+        snapshot.updatedAt = Store.today
         var old = snapshot
         old.updatedAt = snapshot.updatedAt.addingTimeInterval(-2 * 3600)
         let now = snapshot.updatedAt
         for scheme in [ColorScheme.light, .dark] {
             let mode = scheme == .light ? "light" : "dark"
             for size in WidgetCard.Size.allCases {
-                let frame = sizes[size]!
+                let frame = frame(size)
                 func shot(_ name: String, _ card: WidgetCard) {
                     let view = card
                         .padding(16)
@@ -567,7 +569,7 @@ enum Snapshot {
                     print("SNAPSHOT \(path)")
                 }
                 if discreet {
-                    if size == .large { shot("widget-large-discret", WidgetCard(snapshot: snapshot, size: size, now: now)) }
+                    if size == .projects { shot("widget-projects-discret", WidgetCard(snapshot: snapshot, size: size, now: now)) }
                     continue
                 }
                 shot("widget-\(size.rawValue)", WidgetCard(snapshot: snapshot, size: size, now: now))
@@ -575,7 +577,7 @@ enum Snapshot {
                 shot("widget-\(size.rawValue)-ancien", WidgetCard(snapshot: old, size: size, now: now))
             }
             if discreet { continue }
-            let frame = sizes[.medium]!
+            let frame = frame(.medium)
             let empty = WidgetCard(snapshot: nil, size: .medium, now: now)
                 .padding(16).frame(width: frame.width, height: frame.height)
                 .background(scheme == .light ? Color(white: 0.97) : Color(white: 0.14), in: .rect(cornerRadius: 20))

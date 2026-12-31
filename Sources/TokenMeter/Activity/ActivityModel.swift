@@ -19,9 +19,7 @@ final class ActivityModel: HeatmapSource {
     /// suite when the store is overridden, so the self-test can read it back.
     enum MeasureStore {
         static let key = "activity.measure"
-        static var defaults: UserDefaults {
-            Store.isOverridden ? (UserDefaults(suiteName: "org.tokenmeter.app.tests") ?? .standard) : .standard
-        }
+        static var defaults: UserDefaults { Preferences.defaults }
         static func load() -> Measure {
             defaults.string(forKey: key).flatMap(Measure.init(rawValue:)) ?? .dollars
         }

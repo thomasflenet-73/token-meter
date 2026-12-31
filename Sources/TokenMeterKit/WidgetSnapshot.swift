@@ -1,16 +1,18 @@
 import Foundation
 
-/// What the desktop widget shows (S-027): the 26 last weeks of the map in
+/// What the desktop widgets show (S-027): the 13 last weeks of the map in
 /// dollars, colored like the Activité page, the 24 last hours, the 7 and 30
-/// last days, and the three projects that cost the most in the 30 last days,
-/// as on Vue d'ensemble. The app writes it to its own folder after every load
+/// last days, the projects that cost the most in the 30 last days, as on Vue
+/// d'ensemble, and the cost of each of the 14 last days. The app writes it to its own folder after every load
 /// (`WidgetFeed`); the widget only reads it. The widget runs in a sandbox and
 /// cannot read the logs or the database itself.
 public struct WidgetSnapshot: Codable, Sendable, Equatable {
     public static let fileName = "widget.json"
-    /// Weeks in the large widget. The medium one shows the last 12.
-    public static let columns = 26
+    /// Weeks in the large map. The medium one shows the last 12.
+    public static let columns = 13
     public static let mediumColumns = 12
+    /// Bars of the day by day widget.
+    public static let dayCount = 14
 
     /// When the app wrote it.
     public var updatedAt: Date
@@ -25,6 +27,8 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
     /// Column-major, `columns` × 7 (the region's first day of the week first): 0 empty, 1 to 4 the
     /// colors, -1 for a day after today.
     public var levels: [Int]
+    /// Dollars of each of the `dayCount` last days, midnight to midnight, today last.
+    public var days: [Double]
 
     public struct Project: Codable, Sendable, Equatable {
         public var name: String
@@ -40,7 +44,7 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
     }
 
     public init(updatedAt: Date, today: String, last24h: Double, last7Days: Double, last30Days: Double,
-                topProjects: [Project], levels: [Int]) {
+                topProjects: [Project], levels: [Int], days: [Double]) {
         self.updatedAt = updatedAt
         self.today = today
         self.last24h = last24h
@@ -48,6 +52,7 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
         self.last30Days = last30Days
         self.topProjects = topProjects
         self.levels = levels
+        self.days = days
     }
 
     /// The snapshot of these figures. The levels use the year's cut points in
@@ -63,9 +68,10 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
         let top = overview.topProjects.prefix(Overview.topCount).map {
             Project(name: $0.name, parent: $0.parent, cost: $0.cost)
         }
+        let days = (0..<dayCount).reversed().map { usage[today.adding(days: -$0)]?.cost ?? 0 }
         return WidgetSnapshot(updatedAt: now, today: today.description, last24h: overview.last24h.cost,
                               last7Days: overview.last7Days.cost, last30Days: overview.last30Days.cost,
-                              topProjects: top, levels: levels)
+                              topProjects: top, levels: levels, days: days)
     }
 
     /// The level of a case of the last `count` weeks (`column` 0 = the oldest

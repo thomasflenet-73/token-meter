@@ -1729,6 +1729,16 @@
         }
       }
     },
+    "Cost of each of the last %lld days" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coût de chacun des %lld derniers jours"
+          }
+        }
+      }
+    },
     "Cost per Day" : {
       "localizations" : {
         "fr" : {
@@ -1857,6 +1867,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Détail du jour"
+          }
+        }
+      }
+    },
+    "Day by Day" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jour par jour"
           }
         }
       }
@@ -2311,17 +2331,6 @@
         }
       }
     },
-    "Last %lld Weeks" : {
-      "comment" : "Title of the widget’s heatmap",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld dernières semaines"
-          }
-        }
-      }
-    },
     "Last 12 Weeks" : {
       "comment" : "Card of the Overview: the small heatmap",
       "localizations" : {
@@ -2571,17 +2580,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Projets les plus chers"
-          }
-        }
-      }
-    },
-    "Most Expensive Projects, Last 30 Days" : {
-      "comment" : "Title in the large widget",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Projets les plus chers sur 30 jours"
           }
         }
       }
@@ -3936,6 +3934,17 @@
         }
       }
     },
+    "Today" : {
+      "comment" : "Above the cost of the day, and under its bar, in a widget",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aujourd’hui"
+          }
+        }
+      }
+    },
     "Token Meter" : {
       "localizations" : {
         "fr" : {
@@ -4420,6 +4429,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Valeur"
+          }
+        }
+      }
+    },
+    "What the last 30 days cost, and the three projects that cost the most." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le coût des 30 derniers jours et les trois projets les plus chers."
+          }
+        }
+      }
+    },
+    "What today costs, next to the last two weeks." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le coût du jour, à côté des deux dernières semaines."
           }
         }
       }

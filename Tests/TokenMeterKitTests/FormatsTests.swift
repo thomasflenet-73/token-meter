@@ -18,6 +18,10 @@ private let th = "\u{202F}"   // narrow no-break space, the French thousands sep
         #expect(Formats.dollars(0, lang: fr) == "0,00\(nb)$")
         #expect(Formats.dollars(999.999, lang: fr) == "1\(th)000,00\(nb)$")
         #expect(Formats.dollars(12.4, lang: us) == "$12.40")
+        // The large widgets: no cents from 10 dollars.
+        #expect(Formats.roundDollars(1234.56, lang: fr) == "1\(th)235\(nb)$")
+        #expect(Formats.roundDollars(117.48, lang: us) == "$117")
+        #expect(Formats.roundDollars(1.45, lang: us) == "$1.45")
         #expect(Formats.dollars(1_234_567.891, lang: us) == "$1,234,567.89")
         // English words, French region: the French way of writing numbers.
         #expect(Formats.dollars(1234.56, lang: enFR) == "$1\(nb)234,56")
