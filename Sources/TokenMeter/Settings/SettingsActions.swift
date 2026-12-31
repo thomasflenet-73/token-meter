@@ -64,7 +64,7 @@ extension AppModel {
     // MARK: Data
 
     func backUpNow() async throws -> URL? {
-        try await engine.backUpNow()
+        try await noting(.backingUp) { try await engine.backUpNow() }
     }
 
     /// Puts a backup in place; the database of the moment is kept first.
@@ -75,6 +75,7 @@ extension AppModel {
             try await engine.restore(from: backup)
         } catch {
             // Nothing was replaced, but the engine stopped: it watches again.
+            note(Problem(error, doing: .restoring))
             activity.restart()
             throw error
         }
@@ -99,6 +100,7 @@ extension AppModel {
             try await engine.eraseEverything(alsoFiles: prices?.files ?? [])
         } catch {
             // The engine stopped: it reads and watches again with what is left.
+            note(Problem(error, doing: .erasing))
             activity.restart()
             throw error
         }
@@ -114,7 +116,7 @@ extension AppModel {
     }
 
     func importCompteur(from source: URL) async throws -> CompteurImportResult {
-        try await engine.importCompteur(from: source)
+        try await noting(.importing) { try await engine.importCompteur(from: source) }
     }
 
     /// The database's place and size, `-wal` included.

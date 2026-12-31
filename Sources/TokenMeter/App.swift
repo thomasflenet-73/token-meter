@@ -10,6 +10,7 @@ import SwiftUI
 //   APP_SNAPSHOT=<dir> TokenMeter   save a PNG of every sidebar page and Settings tab in light and dark mode, then quit
 //   TokenMeter --fond               start without a window or Dock icon (the login agent, S-026; off until ticket 13)
 //   TokenMeter --selftest           run the self-test on a /tmp store and quit with 0 or 1 (tools/selftest.sh)
+//   APP_CRASHES=<dir> TokenMeter    the crash reports Help > Report a Problem reads (only with APP_STORE, else none)
 //   APP_ACCENT=<id> TokenMeter      run with another accent from Theme.all (UI/Theme.swift)
 //   APP_SHOW_WINDOWS=1 TokenMeter   show the windows of a test run (with APP_STORE they are transparent and stay behind: TestWindows)
 //   APP_GRID=1 TokenMeter           draw the 8 pt grid and the layout probes over the window
@@ -27,6 +28,7 @@ struct TokenMeterApp: App {
     @ObservedObject private var discreetMenu = DiscreetMenuState.shared
     /// View > Agent, the same way (ticket 08).
     @ObservedObject private var agentMenu = AgentMenuState.shared
+
 
     init() {
         TestLanguage.apply()
@@ -49,6 +51,16 @@ struct TokenMeterApp: App {
             SidebarCommands()
             ToolbarCommands()
             CommandGroup(replacing: .newItem) {}
+            HelpCommands(model: model)
+            // P-031: what the banner of a new version does, without the mouse.
+            // No `.disabled`: a menu bar item keeps the state it had at launch (the
+            // self-test showed it). With no banner, ignoring does nothing.
+            CommandGroup(after: .appInfo) {
+                if AppModel.canCheckReleases {
+                    Button(UpdateText.copyMenu) { model.copyUpdateCommand() }
+                    Button(UpdateText.ignore) { model.ignoreRelease() }
+                }
+            }
             CommandGroup(after: .sidebar) {
                 Menu("Measure") {
                     ForEach(Array(Measure.allCases.enumerated()), id: \.element) { index, measure in

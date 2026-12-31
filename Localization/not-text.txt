@@ -46,3 +46,8 @@ ModelCatalog.swift | Meta | the name of a company that makes models: a proper na
 SampleUsage.swift | Atlas | a made-up project name of the snapshots, never seen by the person
 SampleUsage.swift | Lumen | a made-up project name of the snapshots, never seen by the person
 SampleUsage.swift | Orbit | a made-up project name of the snapshots, never seen by the person
+ProblemReport.swift | yyyy-MM-dd HH:mm:ss.SS Z | the date pattern of macOS's crash reports, not a sentence
+ProblemReport.swift | Token Meter %arg (%arg) | the app's name and version: the same in every language
+ProblemReport.swift | macOS %arg | the system's name and version: the same in every language
+ReleaseChecker.swift | brew update && brew upgrade %arg/apps/token-meter && token-meter | a command for Terminal: the same in every language
+ReleaseChecker.swift | bad release | an internal reason code of a refused version.json, never shown as is

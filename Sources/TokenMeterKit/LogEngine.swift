@@ -47,6 +47,15 @@ public final class LogEngine: UsageEngine, Sendable {
     private let gate = Mutex<Task<Void, Error>?>(nil)
     /// The writer is open and checked: no need to go through the gate.
     private let ready = Mutex(false)
+    /// Told of every failure the pages do not show (P-035, « Signaler un problème »).
+    private let problemHandler = Mutex<(@Sendable (Problem) -> Void)?>(nil)
+
+    public func onProblem(_ handler: @escaping @Sendable (Problem) -> Void) { problemHandler.withLock { $0 = handler } }
+
+    private func note(_ error: Error, _ doing: Problem.Doing) {
+        if error is CancellationError || Task.isCancelled { return }
+        problemHandler.withLock { $0 }?(Problem(error, doing: doing))
+    }
 
     struct Control {
         var task: Task<Void, Never>?
@@ -491,7 +500,7 @@ public final class LogEngine: UsageEngine, Sendable {
         calendar.timeZone = timeZone
         let day = DayKey(now, calendar: calendar)
         guard lastBackupDay.withLock({ $0 }) != day else { return }
-        _ = try? await backUpToday()
+        do { _ = try await backUpToday() } catch { note(error, .backingUp) }
     }
 
     /// What the app should tell the person after a damaged database was
@@ -683,6 +692,7 @@ public final class LogEngine: UsageEngine, Sendable {
         await writer.close()
         await readerDB.close()
         try Repair.replace(databaseURL, now: now)
+        problemHandler.withLock { $0 }?(Problem(at: Date(), doing: .repairingDatabase, detail: ""))
         try await writer.open()
         try await keepPendingNotice()
         // The copy put back may read an agent the person cut since.
@@ -749,6 +759,7 @@ public final class LogEngine: UsageEngine, Sendable {
             _ = try await writer.agentRows(known: readers.map(\.info.id))
         } catch {
             // No usable database: nothing can be kept. Not a journal problem.
+            note(error, .openingDatabase)
             events.yield(.finished(sessions: Set(everything.map { Self.group($0) }).count, unreadable: []))
             return
         }
@@ -783,6 +794,7 @@ public final class LogEngine: UsageEngine, Sendable {
             if !initialFlagSet { try await writer.setMeta(Self.initialReadKey, "1"); initialFlagSet = true }
         } catch {
             if Task.isCancelled { return }
+            note(error, .readingLogs)
             if Self.isDamage(error) {
                 // The copy put in place is completed at once, then shown.
                 try? await repairNow()
@@ -810,6 +822,7 @@ public final class LogEngine: UsageEngine, Sendable {
                 } catch {
                     // Stopped in the middle (a restart, a restore, an erase): who waits is answered.
                     if Task.isCancelled { batch.resume(); break }
+                    note(error, .readingLogs)
                     if Self.isDamage(error) {
                         try? await repairNow()
                         if !wokeAfterRepair {
