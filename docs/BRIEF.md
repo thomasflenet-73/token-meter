@@ -21,16 +21,16 @@ Dans cet ordre quand il faut trancher :
 4. Une vraie app Mac, calme et rapide.
 
 ## Forme
-Une fenêtre avec barre latérale et une fenêtre de réglages. Un widget de bureau viendra plus tard. Français et anglais à terme, selon la langue du Mac. Pas de compte, pas de service en ligne.
+Une fenêtre avec barre latérale et une fenêtre de réglages. Un widget de bureau viendra plus tard. En français et en anglais, selon la langue du Mac. Pas de compte, pas de service en ligne.
 
-Pages de la fenêtre : Vue d'ensemble, Activité (carte de chaleur et habitudes), Projets, Modèles.
+Pages de la fenêtre : Vue d'ensemble, Activité (carte de chaleur et habitudes), Projets, Agents, Modèles.
 
 ## Données
 - Réponse : identifiant (pour ne pas compter deux fois), date et heure, modèle, projet (dossier de travail), session, tokens en entrée, en sortie, écrits en cache (5 min et 1 h), lus en cache, recherches web, vitesse.
 - Projet : chemin du dossier, nom affiché, première et dernière utilisation.
 - Prix : modèle, prix par million de tokens en entrée, en sortie, en écriture de cache 5 min et 1 h, en lecture de cache.
 
-Source aujourd'hui : les journaux de Claude Code dans `~/.claude/projects`, sous-agents compris, lus sans jamais être modifiés. Token Meter garde sa propre copie de l'historique pour ne rien perdre quand un agent fait le ménage, et ne relit que ce qui a changé. Les autres agents arrivent un par un.
+Sources aujourd'hui : les journaux de Claude Code (`~/.claude/projects`, sous-agents compris) et ceux de Codex (`~/.codex`), lus sans jamais être modifiés. Token Meter garde sa propre copie de l'historique pour ne rien perdre quand un agent fait le ménage, et ne relit que ce qui a changé. Les autres agents arrivent un par un.
 
 ## Installation
 Par Homebrew, sans compte Apple Developer : l'app est signée sur la machine qui la fabrique, sans certificat. macOS demande donc une confirmation au premier lancement.
