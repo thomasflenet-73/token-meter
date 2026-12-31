@@ -22,8 +22,11 @@ check() { if [[ $2 == 1 ]]; then echo "PASS $1"; else echo "FAIL $1 ${3:-}"; cod
 for i in {1..60}; do [[ -s $store-widget.json ]] && grep -q '"name"' $store-widget.json && break; sleep 0.25; done
 grep -q '"name"' $store-widget.json 2>/dev/null && ok=1 || ok=0
 check "S-026 started at login, the widget gets its figures" $ok
-seen=$($tool windows $pid)
-check "S-026 started at login, no window opens" $(( seen == 0 )) "$seen windows"
+# The first window is born transparent and closed within half a second, sometimes after the
+# widget's file: wait for it to go (3 s at most), then make sure none comes back for 2 s.
+for i in {1..12}; do seen=$($tool windows $pid); (( seen == 0 )) && break; sleep 0.25; done
+for i in {1..8}; do (( seen == 0 )) || break; sleep 0.25; seen=$($tool windows $pid); done
+check "S-026 started at login, no window stays open" $(( seen == 0 )) "$seen windows"
 $tool reopen $pid
 for i in {1..40}; do seen=$($tool windows $pid); (( seen > 0 )) && break; sleep 0.25; done
 check "S-026 opening the app then brings its window" $(( seen > 0 ))
