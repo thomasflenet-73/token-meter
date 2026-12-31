@@ -35,6 +35,11 @@ import Testing
                 #expect(snapshot.level(column: column, row: row, of: WidgetSnapshot.columns) == (day.flatMap(year.level(of:)) ?? -1))
             }
         }
+        // The figure above the map is the sum of the cases it shows, for 13 weeks and for 12.
+        for count in [WidgetSnapshot.columns, WidgetSnapshot.mediumColumns] {
+            let shown = HeatmapLayout(today: today, columns: count, calendar: paris).days.reduce(0) { $0 + (usage[$1]?.cost ?? 0) }
+            #expect(abs(snapshot.cost(ofLastWeeks: count) - shown) < 1e-9 && shown > 0)
+        }
         // One cost per day, today last; a day with nothing counts zero.
         #expect(snapshot.days.count == WidgetSnapshot.dayCount)
         for (index, cost) in snapshot.days.enumerated() {
@@ -52,6 +57,7 @@ import Testing
                                       last24h: 1.45, last7Days: 6.32, last30Days: 16.03,
                                       topProjects: [.init(name: "Agenda", cost: 9.51)],
                                       levels: Array(repeating: 2, count: WidgetSnapshot.columns * 7),
+                                      weeks: Array(repeating: 1, count: WidgetSnapshot.columns),
                                       days: Array(repeating: 0.5, count: WidgetSnapshot.dayCount))
         let url = FileManager.default.temporaryDirectory.appending(path: "widget-\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: url) }

@@ -316,6 +316,11 @@ enum SelfTest {
             }
         }
         check("S-027 every case of the 13 weeks has the Activité page's level in dollars", wrong == 0 && filled > 0, "\(wrong) wrong cases")
+        let sums = [WidgetSnapshot.columns, WidgetSnapshot.mediumColumns].allSatisfy { count in
+            let shown = HeatmapLayout(today: today, columns: count).days.reduce(0) { $0 + (activity.usage[$1]?.cost ?? 0) }
+            return shown > 0 && abs(read.cost(ofLastWeeks: count) - shown) < 1e-9
+        }
+        check("S-027 the figure above the widget's map is the sum of its cases, large and medium", sums)
         let days = (0..<WidgetSnapshot.dayCount).map { activity.usage[today.adding(days: $0 + 1 - WidgetSnapshot.dayCount)]?.cost ?? 0 }
         check("S-027 the widget's bars are the Activité page's 14 last days in dollars",
               read.days.count == days.count && zip(read.days, days).allSatisfy { abs($0 - $1) < 1e-9 } && read.days.contains { $0 > 0 }, "\(read.days)")

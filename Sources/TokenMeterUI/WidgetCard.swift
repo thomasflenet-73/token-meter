@@ -5,13 +5,13 @@ import SwiftUI
 /// app's snapshot mode, which draws them without WidgetKit.
 ///
 /// Each large one answers one question, with one large figure:
-/// - `large`: how much now, and how often? The 24 last hours, the 13 last
-///   weeks, then the 7 and 30 last days in small.
+/// - `large`: how much, and on which days? The 13 last weeks: their cost, and
+///   a case per day whose color says what it cost. `medium` is the same over
+///   12 weeks. The figure is always the sum of the cases shown.
 /// - `projects`: where does it go? The 30 last days and the three projects
 ///   that cost the most, each with its share of the total.
 /// - `days`: more than usual? Today, and the 14 last days as bars.
 ///
-/// `medium` has the 24 last hours, the 7 last days and the 12 last weeks.
 /// `vibrant` is true when the desktop draws the widget without color (another
 /// app in front): the levels then become shades of the text color.
 public struct WidgetCard: View {
@@ -33,7 +33,7 @@ public struct WidgetCard: View {
     nonisolated public static let staleAfter: TimeInterval = 30 * 60
 
     /// Width of the figures beside the medium widget's map.
-    private static let mediumFiguresWidth: CGFloat = 104
+    private static let mediumFiguresWidth: CGFloat = 108
     /// Projects in the large widget: more, and none stands out.
     private static let projectCount = 3
     /// The empty part of a bar.
@@ -58,11 +58,20 @@ public struct WidgetCard: View {
 
     private func medium(_ snapshot: WidgetSnapshot) -> some View {
         HStack(alignment: .top, spacing: 16) {
-            VStack(alignment: .leading, spacing: 8) {
-                figure("Last 24 Hours", snapshot.last24h)
-                figure("Last 7 Days", snapshot.last7Days)
-                Spacer(minLength: 0)
-                footer(snapshot)
+            VStack(alignment: .leading, spacing: 0) {
+                mapTitle(WidgetSnapshot.mediumColumns)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(Formats.roundDollars(snapshot.cost(ofLastWeeks: WidgetSnapshot.mediumColumns)))
+                    .font(.system(size: 32, weight: .semibold, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .contentTransition(.numericText())
+                Spacer(minLength: 4)
+                squareMeaning
+                MapLegend(vibrant: vibrant)
+                footer(snapshot).padding(.top, 4)
             }
             .frame(width: Self.mediumFiguresWidth, alignment: .leading)
             WeeksGrid(snapshot: snapshot, columns: WidgetSnapshot.mediumColumns, vibrant: vibrant)
@@ -72,16 +81,30 @@ public struct WidgetCard: View {
 
     private func large(_ snapshot: WidgetSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            hero(Text("Last 24 Hours"), snapshot.last24h)
+            hero(mapTitle(WidgetSnapshot.columns), snapshot.cost(ofLastWeeks: WidgetSnapshot.columns))
             Spacer(minLength: 8)
             WeeksGrid(snapshot: snapshot, columns: WidgetSnapshot.columns, vibrant: vibrant)
             Spacer(minLength: 8)
-            HStack(alignment: .top, spacing: 24) {
-                small("Last 7 Days", snapshot.last7Days)
-                small("Last 30 Days", snapshot.last30Days)
+            HStack(spacing: 8) {
+                squareMeaning
+                Spacer(minLength: 8)
+                MapLegend(vibrant: vibrant)
             }
             footer(snapshot).padding(.top, 8)
         }
+    }
+
+    /// What the figure and the map both cover.
+    private func mapTitle(_ weeks: Int) -> Text {
+        Text("Last \(weeks) Weeks", comment: "Above the cost of the weeks the widget’s heatmap shows")
+    }
+
+    private var squareMeaning: some View {
+        Text("One square per day", comment: "Under the widget’s heatmap, beside its legend from Less to More")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
     }
 
     private func projects(_ snapshot: WidgetSnapshot) -> some View {
@@ -190,37 +213,6 @@ public struct WidgetCard: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func small(_ title: LocalizedStringKey, _ dollars: Double) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(Formats.roundDollars(dollars))
-                .font(.title3.weight(.medium))
-                .monospacedDigit()
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .lineLimit(1)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func figure(_ title: LocalizedStringKey, _ dollars: Double) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-            Text(Formats.dollars(dollars))
-                .font(.title2.weight(.semibold))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .contentTransition(.numericText())
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-
     /// Nothing while the file is fresh; when it was last updated otherwise,
     /// so a figure from a closed Token Meter never passes for today's.
     @ViewBuilder
@@ -254,11 +246,28 @@ struct WeeksGrid: View {
     let vibrant: Bool
 
     private static let rows = HeatmapLayout.rowCount
+    /// Columns a month's name needs before the next one.
+    private static let labelColumns = 3
     /// Gap between cases, as a share of a case's pitch.
     private static let gapShare: CGFloat = 0.2
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
+            GeometryReader { proxy in
+                let pitch = proxy.size.width / (CGFloat(columns) - Self.gapShare)
+                ForEach(monthLabels, id: \.column) { label in
+                    // A name near the right edge ends at the edge instead of running past it.
+                    let nearEdge = label.column >= columns - 2
+                    Text(Formats.monthShort(label.month))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
+                        .frame(width: nearEdge ? proxy.size.width : nil, alignment: .trailing)
+                        .offset(x: nearEdge ? 0 : CGFloat(label.column) * pitch)   // grid: ok a month label sits over its column
+                }
+            }
+            .frame(height: 12)
+            .accessibilityHidden(true)
             Canvas { context, canvasSize in
                 let pitch = min(canvasSize.width / (CGFloat(columns) - Self.gapShare), canvasSize.height / (CGFloat(Self.rows) - Self.gapShare))
                 let side = pitch * (1 - Self.gapShare)
@@ -268,7 +277,7 @@ struct WeeksGrid: View {
                         guard level >= 0 else { continue }
                         let rect = CGRect(x: CGFloat(column) * pitch, y: CGFloat(row) * pitch, width: side, height: side)
                         let shape = Path(roundedRect: rect, cornerRadius: min(HeatmapPalette.caseRadius, side / 4))
-                        context.fill(shape, with: .color(color(level)))
+                        context.fill(shape, with: .color(HeatmapPalette.widgetFill(level: level, vibrant: vibrant)))
                     }
                 }
             }
@@ -278,9 +287,46 @@ struct WeeksGrid: View {
         .accessibilityLabel(Text("Heatmap of the last \(columns) weeks"))
     }
 
-    private func color(_ level: Int) -> Color {
-        guard vibrant else { return HeatmapPalette.fill(level: level) }
-        // Without color, five steps of the text color.
+    /// The months, without a name that would run into the next one.
+    private var monthLabels: [HeatmapLayout.MonthLabel] {
+        guard let today = snapshot.todayKey else { return [] }
+        var kept: [HeatmapLayout.MonthLabel] = []
+        for label in HeatmapLayout(today: today, columns: columns).monthLabels {
+            if let last = kept.last, min(label.column, columns - 2) - last.column < Self.labelColumns { continue }
+            kept.append(label)
+        }
+        return kept
+    }
+}
+
+/// "Less ▢▢▢▢▢ More": what the colors of the map say, as on the Activité page.
+struct MapLegend: View {
+    let vibrant: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text("Less", comment: "Legend of the heatmap: Less … More")
+            HStack(spacing: 2) {   // grid: ok the gap between the map's own cases
+                ForEach(Array(HeatmapPalette.levels), id: \.self) { level in
+                    RoundedRectangle(cornerRadius: HeatmapPalette.caseRadius)
+                        .fill(HeatmapPalette.widgetFill(level: level, vibrant: vibrant))
+                        .frame(width: 8, height: 8)
+                }
+            }
+            Text("More", comment: "Legend of the heatmap: Less … More")
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Legend, from less to more"))
+    }
+}
+
+extension HeatmapPalette {
+    /// Without color (another app in front), five steps of the text color.
+    static func widgetFill(level: Int, vibrant: Bool) -> Color {
+        guard vibrant else { return fill(level: level) }
         let opacities: [Double] = [0.1, 0.3, 0.5, 0.75, 1]
         return Color.primary.opacity(opacities[min(max(level, 0), 4)])
     }
@@ -326,6 +372,7 @@ public extension WidgetSnapshot {
         }
         return WidgetSnapshot(updatedAt: now, today: layout.today.description, last24h: 12.4, last7Days: 86.15, last30Days: 342.8,
                        topProjects: [Project(name: "Agenda", cost: 128.4), Project(name: "Site", cost: 74.1), Project(name: "Notes", cost: 31.95)],
-                       levels: levels, days: [9.2, 6.1, 14.8, 11.5, 3.4, 0, 12.9, 17.6, 10.2, 15.3, 8.7, 5.5, 16.4, 12.4])
+                       levels: levels, weeks: [52.4, 61.9, 38.2, 74.6, 55.1, 80.3, 49.7, 66.8, 91.5, 58, 77.2, 84.9, 86.15],
+                       days: [9.2, 6.1, 14.8, 11.5, 3.4, 0, 12.9, 17.6, 10.2, 15.3, 8.7, 5.5, 16.4, 12.4])
     }
 }

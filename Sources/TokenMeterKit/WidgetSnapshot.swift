@@ -27,6 +27,9 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
     /// Column-major, `columns` × 7 (the region's first day of the week first): 0 empty, 1 to 4 the
     /// colors, -1 for a day after today.
     public var levels: [Int]
+    /// Dollars of each week of the map, a week per column: the figure above the
+    /// map is the sum of the cases it shows.
+    public var weeks: [Double]
     /// Dollars of each of the `dayCount` last days, midnight to midnight, today last.
     public var days: [Double]
 
@@ -44,7 +47,7 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
     }
 
     public init(updatedAt: Date, today: String, last24h: Double, last7Days: Double, last30Days: Double,
-                topProjects: [Project], levels: [Int], days: [Double]) {
+                topProjects: [Project], levels: [Int], weeks: [Double], days: [Double]) {
         self.updatedAt = updatedAt
         self.today = today
         self.last24h = last24h
@@ -52,6 +55,7 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
         self.last30Days = last30Days
         self.topProjects = topProjects
         self.levels = levels
+        self.weeks = weeks
         self.days = days
     }
 
@@ -68,10 +72,15 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
         let top = overview.topProjects.prefix(Overview.topCount).map {
             Project(name: $0.name, parent: $0.parent, cost: $0.cost)
         }
+        let costs = (0..<columns).map { column in
+            (0..<HeatmapLayout.rowCount).reduce(0) { sum, row in
+                sum + (weeks.layout.day(column: column, row: row).flatMap { usage[$0]?.cost } ?? 0)
+            }
+        }
         let days = (0..<dayCount).reversed().map { usage[today.adding(days: -$0)]?.cost ?? 0 }
         return WidgetSnapshot(updatedAt: now, today: today.description, last24h: overview.last24h.cost,
                               last7Days: overview.last7Days.cost, last30Days: overview.last30Days.cost,
-                              topProjects: top, levels: levels, days: days)
+                              topProjects: top, levels: levels, weeks: costs, days: days)
     }
 
     /// The level of a case of the last `count` weeks (`column` 0 = the oldest
@@ -82,6 +91,9 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
         guard (0..<HeatmapLayout.rowCount).contains(row), column >= 0, levels.indices.contains(index) else { return -1 }
         return levels[index]
     }
+
+    /// Dollars of the last `count` weeks of the map, the current one included.
+    public func cost(ofLastWeeks count: Int) -> Double { weeks.suffix(count).reduce(0, +) }
 
     /// The day the map ends on, nil if the file is damaged.
     public var todayKey: DayKey? {

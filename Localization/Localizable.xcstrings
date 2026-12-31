@@ -2331,6 +2331,17 @@
         }
       }
     },
+    "Last %lld Weeks" : {
+      "comment" : "Above the cost of the weeks the widget’s heatmap shows",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dernières semaines"
+          }
+        }
+      }
+    },
     "Last 12 Weeks" : {
       "comment" : "Card of the Overview: the small heatmap",
       "localizations" : {
@@ -3081,6 +3092,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Une fois par jour, Token Meter lit sur GitHub un petit fichier public qui donne la dernière version. Rien sur vous ni sur votre usage n'est envoyé."
+          }
+        }
+      }
+    },
+    "One square per day" : {
+      "comment" : "Under the widget’s heatmap, beside its legend from Less to More",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un carré par jour"
           }
         }
       }
@@ -3840,16 +3862,6 @@
         }
       }
     },
-    "The last weeks of the heatmap and what your coding agents cost recently." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les dernières semaines de la carte et ce que vos agents de code ont coûté récemment."
-          }
-        }
-      }
-    },
     "The prices are up to date." : {
       "comment" : "After Update Now",
       "localizations" : {
@@ -4439,6 +4451,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le coût des 30 derniers jours et les trois projets les plus chers."
+          }
+        }
+      }
+    },
+    "What the last weeks cost, with one square per day." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le coût des dernières semaines, avec un carré par jour."
           }
         }
       }
