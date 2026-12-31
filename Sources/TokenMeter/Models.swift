@@ -35,10 +35,11 @@ enum SidebarItem: String, CaseIterable, Identifiable {
 
 /// Where choices are remembered: `UserDefaults.standard`, or a test suite
 /// when the store is overridden, so test and snapshot runs never change what
-/// the person sees and the self-test can read its choices back.
+/// the person sees and the self-test can read its choices back. One suite per
+/// store: two tickets tested at the same time never change each other's choices.
 enum Preferences {
     nonisolated static var defaults: UserDefaults {
-        Store.isOverridden ? (UserDefaults(suiteName: "org.tokenmeter.app.tests") ?? .standard) : .standard
+        Store.isOverridden ? (UserDefaults(suiteName: "org.tokenmeter.app.tests.\(Store.url.deletingPathExtension().lastPathComponent)") ?? .standard) : .standard
     }
 
     /// The last page opened (S-010), Vue d'ensemble the first time.

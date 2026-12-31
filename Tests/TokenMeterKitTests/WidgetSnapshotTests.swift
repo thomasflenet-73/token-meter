@@ -35,6 +35,12 @@ import Testing
                 #expect(snapshot.level(column: column, row: row, of: WidgetSnapshot.columns) == (day.flatMap(year.level(of:)) ?? -1))
             }
         }
+        // One cost per day, today last; a day with nothing counts zero.
+        #expect(snapshot.days.count == WidgetSnapshot.dayCount)
+        for (index, cost) in snapshot.days.enumerated() {
+            #expect(cost == usage[today.adding(days: index + 1 - WidgetSnapshot.dayCount)]?.cost ?? 0)
+        }
+        #expect(snapshot.days.last == 1 && snapshot.days.contains(0))
         // The medium widget's 12 weeks are the last 12 columns.
         #expect(snapshot.level(column: 11, row: 1, of: 12) == snapshot.level(column: last, row: 1, of: WidgetSnapshot.columns))
         #expect(snapshot.level(column: 12, row: 0, of: 12) == -1)
@@ -45,7 +51,8 @@ import Testing
         let snapshot = WidgetSnapshot(updatedAt: Date(timeIntervalSince1970: 1_800_000_000), today: "2026-12-01",
                                       last24h: 1.45, last7Days: 6.32, last30Days: 16.03,
                                       topProjects: [.init(name: "Agenda", cost: 9.51)],
-                                      levels: Array(repeating: 2, count: WidgetSnapshot.columns * 7))
+                                      levels: Array(repeating: 2, count: WidgetSnapshot.columns * 7),
+                                      days: Array(repeating: 0.5, count: WidgetSnapshot.dayCount))
         let url = FileManager.default.temporaryDirectory.appending(path: "widget-\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: url) }
         try snapshot.write(to: url)
