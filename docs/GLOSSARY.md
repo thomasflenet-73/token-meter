@@ -47,6 +47,8 @@ Les mots vivent dans le catalogue `Localization/Localizable.xcstrings` : la clé
 | Projet 1 | Project 1 | Le nom d'un projet en mode discret | anonyme, projet caché / anonymous |
 | Dossier choisi | Chosen Folder | Le dossier qu'on a donné à un agent dans Réglages > Agents ; il remplace les dossiers trouvés | dossier personnalisé / custom folder |
 | Prix corrigé | Price set by hand | Un prix donné à la main dans Réglages > Prix ; il vaut pour tous les jours du modèle | prix personnalisé, surcharge / custom price, override |
+| Nouvelle version | New version | Une version de Token Meter plus récente que celle qui tourne ; un bandeau l'annonce | mise à niveau, release / upgrade, release |
+| Dernières erreurs | Last errors | Ce qui a échoué dans Token Meter, gardé pour le texte de « Signaler un problème » | journal, incidents / log, incidents |
 
 ## Actions
 
@@ -70,6 +72,9 @@ Les mots vivent dans le catalogue `Localization/Localizable.xcstrings` : la clé
 | Restaurer… | Restore… | Remettre une sauvegarde à la place de la base, après avoir gardé une copie de la base du moment (« Avant une restauration », avec la date et l'heure) | revenir en arrière, importer / roll back, import |
 | Importer l'historique de Compteur | Import Compteur History | Ajouter les jours que Compteur avait gardés et que les journaux n'ont plus (seulement si une base de Compteur existe) | migrer, fusionner / migrate, merge |
 | Tout effacer… | Erase All Data… | Effacer la base, ses sauvegardes et les prix corrigés, puis relire les journaux restés sur le Mac. Jamais un journal d'agent | réinitialiser, supprimer / reset, delete all |
+| Copier la commande | Copy Command | Mettre dans le presse-papiers la commande qui installe la nouvelle version, à coller dans Terminal (dans le menu : Copier la commande de mise à jour) | installer, télécharger / install, download |
+| Ignorer cette version | Ignore This Version | Retirer le bandeau jusqu'à la version suivante ; Réglages > Général garde la commande | plus tard, fermer / later, dismiss |
+| Signaler un problème… | Report a Problem… | Montrer puis copier un texte sans nom de projet ni chiffre (menu Aide, ⇧⌘R). Rien n'est envoyé | envoyer un rapport, assistance / send report, support |
 | Quitter Token Meter | Quit Token Meter | Fermer l'app complètement (mot d'Apple) | sortir, arrêter / exit |
 
 ## Formats

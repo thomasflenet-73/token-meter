@@ -132,6 +132,18 @@ final class AppModel {
     /// Snapshots set the banner by hand: the store's own notice must not replace it.
     var holdsRepairNotice = false
 
+    /// Looks for a newer version once a day (P-031, `Updates.swift`).
+    @ObservationIgnored let releases: ReleaseChecker = AppModel.makeReleaseChecker()
+    /// The newer version the banner announces, nil when there is none or it was ignored.
+    var release: Release?
+    /// The newer version, ignored or not: Settings > General still gives its command.
+    var newerRelease: Release?
+    /// Snapshots set the banner by hand.
+    @ObservationIgnored var holdsRelease = false
+
+    /// Help > Report a Problem (P-035): the sheet on the main window.
+    var showsReport = false
+
     var sidebar: SidebarItem? {
         didSet { if let sidebar, sidebar != oldValue { Preferences.Page.save(sidebar) } }
     }
@@ -174,12 +186,15 @@ final class AppModel {
             usage.requestRefresh()
             self?.loadRepairNotice()
         }
+        // P-035: failures the pages do not show are kept for Help > Report a Problem.
+        engine.onProblem { [weak self] problem in Task { @MainActor in self?.note(problem) } }
         // The engine starts here, not with the window: started at login, there is none (S-026).
         activity.start()
         if discreet {
             DiscreetMenuState.shared.update(true)
             usage.setDiscreet(true)
         }
+        keepReleaseCurrent()
         if let prices {
             if pricesOffline {
                 // Test runs: the kept table (corrections included), never a refresh.

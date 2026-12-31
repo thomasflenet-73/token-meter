@@ -260,6 +260,42 @@
         }
       }
     },
+    "%@: found" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : trouvé"
+          }
+        }
+      }
+    },
+    "%@: found, some lines are not recognized" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : trouvé, des lignes ne sont pas reconnues"
+          }
+        }
+      }
+    },
+    "%@: found, the format of its logs changed on %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: found, the format of its logs changed on %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : trouvé, la forme de ses journaux a changé le %@"
+          }
+        }
+      }
+    },
     "%@: no active days" : {
       "localizations" : {
         "fr" : {
@@ -326,6 +362,26 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%@: no logs on this Mac" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : aucun journal sur ce Mac"
+          }
+        }
+      }
+    },
+    "%@: turned off" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : coupé"
           }
         }
       }
@@ -1390,6 +1446,16 @@
         }
       }
     },
+    "Check for New Versions Every Day" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chercher une nouvelle version chaque jour"
+          }
+        }
+      }
+    },
     "Choose" : {
       "comment" : "Button of the folder panel",
       "localizations" : {
@@ -1552,6 +1618,82 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La base de Compteur est seulement lue. Une réponse déjà comptée ne l'est jamais deux fois."
+          }
+        }
+      }
+    },
+    "Copied" : {
+      "comment" : "On a copy button, just after a click",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copié"
+          }
+        }
+      }
+    },
+    "Copy" : {
+      "comment" : "Button: copies the text of the problem report",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier"
+          }
+        }
+      }
+    },
+    "Copy Command" : {
+      "comment" : "Button: copies the command that installs the new version",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier la commande"
+          }
+        }
+      }
+    },
+    "Copy Update Command" : {
+      "comment" : "Menu item: copies the command that installs the new version",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier la commande de mise à jour"
+          }
+        }
+      }
+    },
+    "Copy the command, then paste it in Terminal to update Token Meter" : {
+      "comment" : "Hover help of Copy Command",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier la commande, à coller ensuite dans Terminal pour mettre Token Meter à jour"
+          }
+        }
+      }
+    },
+    "Copy the text above, exactly as it is" : {
+      "comment" : "Hover help of Copy",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier le texte ci-dessus, tel quel"
+          }
+        }
+      }
+    },
+    "Copy this text and paste it in a message to the person who shared Token Meter with you, and add what you were doing. It holds no project name and no usage figure. Nothing is sent by itself." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiez ce texte, collez-le dans un message à la personne qui vous a fait connaître Token Meter, et ajoutez ce que vous étiez en train de faire. Il ne contient ni nom de projet ni chiffre de consommation. Rien ne part tout seul."
           }
         }
       }
@@ -1835,6 +1977,16 @@
         }
       }
     },
+    "Erasing the data, %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacement des données, %@"
+          }
+        }
+      }
+    },
     "Every model of this Mac has a price." : {
       "localizations" : {
         "fr" : {
@@ -1970,6 +2122,28 @@
         }
       }
     },
+    "Hide this banner until the next version" : {
+      "comment" : "Hover help of Ignore This Version",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer ce bandeau jusqu’à la prochaine version"
+          }
+        }
+      }
+    },
+    "Ignore This Version" : {
+      "comment" : "Button and menu item of the banner of a new version",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignorer cette version"
+          }
+        }
+      }
+    },
     "Import Compteur History" : {
       "localizations" : {
         "fr" : {
@@ -2017,6 +2191,27 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Importing Compteur’s history, %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import de l’historique de Compteur, %@"
+          }
+        }
+      }
+    },
+    "In Terminal: %@" : {
+      "comment" : "Banner of a new version; the hole is the command to paste in the Terminal app",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Terminal : %@"
           }
         }
       }
@@ -2202,6 +2397,16 @@
         }
       }
     },
+    "Last errors" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernières erreurs"
+          }
+        }
+      }
+    },
     "Legend, from less to more" : {
       "localizations" : {
         "fr" : {
@@ -2272,6 +2477,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Refaire la sauvegarde du jour avec les chiffres du moment"
+          }
+        }
+      }
+    },
+    "Making a backup, %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegarde, %@"
           }
         }
       }
@@ -2469,6 +2684,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pas de copie : la base a bien moins de réponses que la dernière sauvegarde, qui est gardée."
+          }
+        }
+      }
+    },
+    "No error recorded." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune erreur enregistrée."
           }
         }
       }
@@ -2842,6 +3067,16 @@
         }
       }
     },
+    "Once a day, Token Meter reads a small public file on GitHub that names the newest version. Nothing about you or your usage is sent." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois par jour, Token Meter lit sur GitHub un petit fichier public qui donne la dernière version. Rien sur vous ni sur votre usage n'est envoyé."
+          }
+        }
+      }
+    },
     "Open %@ in Projects" : {
       "localizations" : {
         "fr" : {
@@ -2868,6 +3103,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrir Token Meter à la connexion"
+          }
+        }
+      }
+    },
+    "Opening the database, %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouverture de la base, %@"
           }
         }
       }
@@ -3193,6 +3438,16 @@
         }
       }
     },
+    "Reading the logs, %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture des journaux, %@"
+          }
+        }
+      }
+    },
     "Red" : {
       "comment" : "Accent color",
       "localizations" : {
@@ -3200,6 +3455,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rouge"
+          }
+        }
+      }
+    },
+    "Report a Problem" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signaler un problème"
+          }
+        }
+      }
+    },
+    "Report a Problem…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signaler un problème…"
           }
         }
       }
@@ -3263,6 +3538,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restaurer…"
+          }
+        }
+      }
+    },
+    "Restoring a backup, %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restauration d’une sauvegarde, %@"
           }
         }
       }
@@ -3433,6 +3718,16 @@
         }
       }
     },
+    "Some logs could not be opened." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des journaux n’ont pas pu être ouverts."
+          }
+        }
+      }
+    },
     "System" : {
       "comment" : "Accent color: the one set in System Settings",
       "localizations" : {
@@ -3472,6 +3767,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La page Agents compare toujours tous les agents"
+          }
+        }
+      }
+    },
+    "The database was damaged and replaced, %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La base était abîmée et a été remplacée, %@"
           }
         }
       }
@@ -3627,6 +3932,32 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Token Meter"
+          }
+        }
+      }
+    },
+    "Token Meter %@ is available" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token Meter %@ est disponible"
+          }
+        }
+      }
+    },
+    "Token Meter %@ quit unexpectedly, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Token Meter %1$@ quit unexpectedly, %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token Meter %@ a quitté de façon imprévue, %@"
           }
         }
       }

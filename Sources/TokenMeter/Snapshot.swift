@@ -63,6 +63,8 @@ enum Snapshot {
                 if only?.contains("projets") ?? true { await projectExtras(model, dir: dir, mode: mode) }
                 if only?.contains("modeles") ?? true { await modelExtras(model, dir: dir, mode: mode) }
                 if only?.contains("reparation") ?? true { await repairExtras(model, dir: dir, mode: mode) }
+                if only?.contains("version") ?? true { await releaseExtras(model, dir: dir, mode: mode) }
+                if only?.contains("probleme") ?? true { await reportExtras(model, dir: dir, mode: mode) }
                 if only?.contains("agents") ?? true { await agentExtras(model, dir: dir, mode: mode) }
                 if only?.contains("palette") ?? true { await paletteExtras(model, dir: dir, mode: mode) }
                 if only?.contains("format") ?? true { await formatExtras(model, dir: dir, mode: mode) }
@@ -73,6 +75,9 @@ enum Snapshot {
                 // Réglages > Prix with a price set by hand, on the test run's own files (never the network).
                 try? await model.setCorrection(Pricing(price: Price(input: 2, cacheWrite5m: 2.5, cacheWrite1h: 4, cacheRead: 0.2, output: 8)),
                                                for: "claude-sonnet-4-5")
+                // Réglages > Général with a version ignored: its command is still there (ticket 11).
+                model.holdsRelease = true
+                model.newerRelease = sampleRelease
                 openSettings()
                 try? await Task.sleep(for: .seconds(1))
                 for mode in ["light", "dark"] {
@@ -86,6 +91,8 @@ enum Snapshot {
                     await settingsExtras(model, main: main, dir: dir, mode: mode)
                 }
                 try? await model.removeCorrection(for: "claude-sonnet-4-5")
+                model.newerRelease = nil
+                model.holdsRelease = false
                 model.discreet = false
             }
             if Features.widgetAndLogin, only == nil || only?.contains("widget") == true { widgetShots(model.widget, dir: dir) }
@@ -290,6 +297,67 @@ enum Snapshot {
         capture(to: "\(dir)/effacement-inacheve-\(mode).png")
         model.unfinishedErase = []
         model.holdsRepairNotice = false
+        await settle()
+    }
+
+    static let sampleRelease = Release(version: "1.1", date: "2027-01-15", summary: [
+        "en": "Token Meter now reads Copilot, and the heatmap opens faster.",
+        "fr": "Token Meter lit maintenant Copilot, et la carte de chaleur s’ouvre plus vite.",
+    ])
+
+    /// The banner of a new version (ticket 11): alone, in the narrowest
+    /// window, and under the banner of a replaced database.
+    private static func releaseExtras(_ model: AppModel, dir: String, mode: String) async {
+        func settle() async { try? await Task.sleep(for: .seconds(1)) }
+        model.sidebar = .vueEnsemble
+        model.holdsRelease = true
+        model.release = sampleRelease
+        await settle()
+        capture(to: "\(dir)/version-\(mode).png")
+        if let window = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }) {
+            let original = window.contentView?.bounds.size ?? NSSize(width: 1100, height: 720)
+            window.setContentSize(NSSize(width: 760, height: original.height))
+            await settle()
+            capture(to: "\(dir)/version-etroit-\(mode).png")
+            window.setContentSize(original)
+        }
+        model.holdsRepairNotice = true
+        model.repairNotice = RepairNotice(at: Store.today, backupDay: "2026-11-30")
+        await settle()
+        capture(to: "\(dir)/version-avec-reparation-\(mode).png")
+        model.repairNotice = nil
+        model.holdsRepairNotice = false
+        model.release = nil
+        model.holdsRelease = false
+        await settle()
+    }
+
+    /// Help > Report a Problem (ticket 11): with no error, then with two
+    /// errors, a change of format and a crash.
+    private static func reportExtras(_ model: AppModel, dir: String, mode: String) async {
+        func settle() async { try? await Task.sleep(for: .seconds(1)) }
+        func shot(_ name: String) async {
+            model.showsReport = true
+            await settle()
+            let sheet = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }?.attachedSheet
+            capture(to: "\(dir)/\(name)-\(mode).png", window: sheet)
+            model.showsReport = false
+            await settle()
+        }
+        model.sidebar = .vueEnsemble
+        let kept = AppModel.problems
+        AppModel.problems = []
+        await shot("probleme")
+        AppModel.problems = [
+            Problem(at: Store.today.addingTimeInterval(-7200), doing: .backingUp, detail: "NSCocoaErrorDomain 640 (NSPOSIXErrorDomain 28)"),
+            Problem(at: Store.today.addingTimeInterval(-600), doing: .readingLogs, detail: "SQLite 13: /Users/demo/Projets/Agenda"),
+        ]
+        model.usage.holdsFormatAlerts = true
+        model.usage.formatAlerts = [FormatAlert(agent: .codex, since: DayKey(year: 2026, month: 11, day: 24), unrecognizedLines: 3)]
+        await shot("probleme-erreurs")
+        model.usage.formatAlerts = []
+        model.usage.holdsFormatAlerts = false
+        AppModel.problems = kept
         await settle()
     }
 
@@ -530,6 +598,8 @@ enum Snapshot {
             add(AgentNames.name(row.agent))
         }
         add("Token Meter")
+        // The problem report: names of the system, error codes, functions of the program (ticket 11).
+        add("macOS SQLite NSCocoaErrorDomain NSPOSIXErrorDomain EXC BREAKPOINT SIGTRAP TokenMeter LogEngine pass changes progress closure in start")
         let parent = URL(fileURLWithPath: dir).deletingLastPathComponent()
         if let data = try? JSONSerialization.data(withJSONObject: words.sorted(), options: [.prettyPrinted]) {
             try? data.write(to: parent.appending(path: "data-words.json"))

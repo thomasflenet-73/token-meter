@@ -39,6 +39,9 @@ enum SelfTest {
                 // A run stopped before its end leaves its choices: start from none.
                 Preferences.defaults.removeObject(forKey: AppModel.discreetKey)
                 Preferences.defaults.removeObject(forKey: UsageModel.numbersKey)
+                for key in [AppModel.problemsKey, ReleaseChecker.enabledKey, "updates.state", "updates.ignored"] {
+                    Preferences.defaults.removeObject(forKey: key)
+                }
                 if model.discreet { model.discreet = false }
                 for id in [AgentID.claudeCode, .codex] where Store.chosenFolder(id) != nil { Store.setChosenFolder(id, nil) }
             }
@@ -56,6 +59,7 @@ enum SelfTest {
                 rememberedChoicesChecks(model)
                 await discreetSecondLaunchChecks(model, openSettings: openSettings)
                 await settingsLanguageChecks(model, openSettings: openSettings)
+                await reportChecks(model)
                 await projectDetailWindowChecks(model, rounds: 1)
                 await agentDetailWindowChecks(model, rounds: 1)
             } else {
@@ -77,6 +81,8 @@ enum SelfTest {
                 await correctionChecks(model)
                 await confirmKeyChecks(model)
                 await settingsLanguageChecks(model, openSettings: openSettings)
+                await releaseChecks(model)
+                await reportChecks(model)
                 await discreetChecks(model, openSettings: openSettings)
                 // Choices the second launch must find again (S-010, S-015, P-027: the mode stays on).
                 model.sidebar = .modeles

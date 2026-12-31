@@ -12,6 +12,8 @@ tag="TokenMeter${lot:+-$lot}"
 export APP_LOGS="${APP_LOGS:-$repo/Fixtures/claude/projects}"
 # Ticket 08: Codex's fake home too, so both agents show (APP_CODEX_HOME= leaves it empty: one agent).
 export APP_CODEX_HOME="${APP_CODEX_HOME-$repo/Fixtures/codex/home}"
+# Ticket 11: a made-up crash report for Help > Report a Problem, never this Mac's own.
+export APP_CRASHES="${APP_CRASHES-$repo/Fixtures/crash}"
 export APP_TODAY="${APP_TODAY:-2026-12-01}"
 export TZ="${TZ_OVERRIDE:-Europe/Paris}"
 # Test runs open windows while someone works on this Mac: they must stay invisible

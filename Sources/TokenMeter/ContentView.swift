@@ -22,6 +22,11 @@ struct ContentView: View {
                         model.showFormatAlerts()
                     }
                 }
+                // P-031: the quietest of the banners comes last.
+                if let release = model.release {
+                    UpdateBanner(release: release, command: AppModel.updateCommand,
+                                 copy: { model.copyUpdateCommand() }, ignore: { model.ignoreRelease() })
+                }
                 switch model.sidebar ?? .vueEnsemble {
                 case .vueEnsemble:
                     OverviewView()
@@ -45,6 +50,7 @@ struct ContentView: View {
                 }
             }
         }
+        .sheet(isPresented: Binding(get: { model.showsReport }, set: { model.showsReport = $0 })) { ReportSheet() }
         .task {
             model.activity.start()
             SelfTest.runIfRequested(model: model, openSettings: openSettings)
