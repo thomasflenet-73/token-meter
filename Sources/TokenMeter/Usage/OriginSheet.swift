@@ -20,8 +20,8 @@ struct OriginSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-                .padding(Space.margin)
                 .gridProbe("header", area: "origin")
+                .padding(Space.margin)
             Divider()
             content
             Divider()
@@ -34,7 +34,7 @@ struct OriginSheet: View {
             .padding(.vertical, Space.md)
         }
         .frame(width: 760)
-        .gridArea("origin", inset: 0)
+        .gridArea("origin")
         .noInitialFocus()
         // The pages were counted again: so is the panel, which keeps what it shows meanwhile.
         .task(id: model.usage.loadedAt) { await load() }
@@ -136,16 +136,18 @@ struct OriginSheet: View {
                     VStack(alignment: .leading, spacing: Space.xxl) {
                         if failed { failure }
                         notes(origin)
-                            .gridProbe("notes", area: "origin")
+                            .gridProbe("notes", area: "origin-list")
                         OriginResponses(origin: origin)
-                            .gridProbe("responses", area: "origin")
+                            .gridProbe("responses", area: "origin-list")
                         if !origin.lines.isEmpty {
                             OriginPrices(origin: origin)
-                                .gridProbe("prices", area: "origin")
+                                .gridProbe("prices", area: "origin-list")
                         }
                     }
                     .padding(Space.margin)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    // Its own area: it scrolls under the header.
+                    .gridArea("origin-list")
                 }
                 .fitsContent(max: 440)
             }

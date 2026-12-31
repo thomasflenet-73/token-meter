@@ -169,8 +169,10 @@ struct CodexReader: AgentReader {
         var total: Usage?
         /// The running total rebuilt from the requests, for readings with no total.
         var rebuilt = Usage()
-        /// The key of the last reading, nil when it was not a response: the same reading again repeats it.
+        /// The key of the last reading, nil when it was not a response, and its own usage:
+        /// the same reading again repeats it.
         var lastKey: String?
+        var lastUsage: Usage?
         /// Token readings with usage seen, repeated ones included.
         var readings = 0
         /// Compaction usage waiting for its `compacted` line, by response id.
@@ -377,9 +379,9 @@ struct CodexReader: AgentReader {
         else if let total { delta = total - (memory.total ?? Usage()) }
         if let total { memory.total = total }
         guard var usage = delta?.normalized, !usage.billsNothing else {
-            // The same reading again repeats its response; a new one that bills nothing is no response.
-            if !advanced, let key = memory.lastKey { return .repeated(key: key) }
-            memory.lastKey = nil
+            // The same reading again, usage and total, repeats its response. With another usage
+            // (Codex estimates its context again) or a total that moved, it repeats nothing.
+            if advanced { memory.lastKey = nil } else if let key = memory.lastKey, last == memory.lastUsage { return .repeated(key: key) }
             return .skipped
         }
         memory.lastKey = nil
@@ -402,6 +404,7 @@ struct CodexReader: AgentReader {
         let key = "\(AgentID.codex.rawValue):" + running.list.map(String.init).joined(separator: ",")
             + "/" + usage.list.map(String.init).joined(separator: ",")
         memory.lastKey = key
+        memory.lastUsage = last
         return .response(response(key: key, usage: usage, at: at, model: model, mode: memory.mode, session: session, memory: memory))
     }
 

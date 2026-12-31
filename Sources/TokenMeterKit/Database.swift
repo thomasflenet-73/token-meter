@@ -967,6 +967,26 @@ actor Database {
         return groups
     }
 
+    /// The absent journals whose file is still there under another path: archived
+    /// (`archived_sessions`) or compressed (`.zst`). Their lines are the same
+    /// lines, so they are no duplicates (P-025).
+    private func movedJournals() throws -> [Int64] {
+        let s = try statement("""
+        SELECT j.id, j.path, z.path FROM journals j JOIN journals z ON z.agent = j.agent AND z.session = j.session AND z.absent = 0
+        WHERE j.absent = 1
+        """)
+        defer { sqlite3_reset(s) }
+        func name(_ path: String) -> String {
+            let last = (path as NSString).lastPathComponent
+            return last.hasSuffix(".zst") ? String(last.dropLast(4)) : last
+        }
+        var out: Set<Int64> = []
+        while sqlite3_step(s) == SQLITE_ROW {
+            if name(text(s, 1)!) == name(text(s, 2)!) { out.insert(sqlite3_column_int64(s, 0)) }
+        }
+        return out.sorted()
+    }
+
     /// What one amount is made of (ticket 12): its responses read one by one,
     /// cut agents left out, never kept.
     func origin(of scope: AmountScope, prices: PriceTable, timeZone: TimeZone) throws -> AmountOrigin {
@@ -987,10 +1007,14 @@ actor Database {
         case .unknown: conditions.append("s.project IS NULL")
         case let .path(path): conditions.append("s.project = ?"); words.append(path)
         }
+        // Kept in a table: the statement stays the same, whatever their number.
+        try exec("CREATE TEMP TABLE IF NOT EXISTS moved(id INTEGER PRIMARY KEY)")
+        try exec("DELETE FROM temp.moved")
+        for id in try movedJournals() { try exec("INSERT INTO temp.moved(id) VALUES(\(id))") }
         let s = try statement("""
         SELECT r.id, r.ts, r.slot, r.model, r.mode, r.geo, s.project, r.session, r.agent, r.is_subagent,
                r.input, r.output, r.cache_write_5m, r.cache_write_1h, r.cache_read, r.web_searches, r.reasoning, r.reported_cost,
-               (SELECT COUNT(*) FROM lines l WHERE l.response_id = r.id), i.at
+               (SELECT COUNT(*) FROM lines l WHERE l.response_id = r.id AND l.journal_id NOT IN (SELECT id FROM temp.moved)), i.at
         FROM responses r LEFT JOIN sessions s ON s.agent = r.agent AND s.id = r.session LEFT JOIN imports i ON i.id = r.import_id
         WHERE \(conditions.joined(separator: " AND "))
         """)

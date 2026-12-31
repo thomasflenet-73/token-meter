@@ -231,7 +231,10 @@ struct CodexTests {
         #expect(read(one, one) == again && read(one, one) == again)
         // The reader stops and starts again between the two.
         memory = try JSONDecoder().decode(CodexReader.Memory.self, from: JSONEncoder().encode(memory))
-        #expect(read(nil, one) == again)
+        #expect(read(one, one) == again)
+        // The same total with another usage is an estimate of the context, not a repetition.
+        #expect(read(["total_tokens": 900], one) == "skipped")
+        #expect(read(one, one) == again)
         // The same usage with a total that moved is a new response.
         let second = read(one, two)
         #expect(second.hasPrefix("response") && second != first)
@@ -291,6 +294,40 @@ struct CodexTests {
         await engine.refresh()
         let all = try await engine.writer.allResponses()
         #expect(all.count == 1 && all.first?.mode == "fast" && all.first?.sessionID == sid(30))
+        engine.stop()
+    }
+
+    /// P-025: Codex archives a journal, then compresses it: its lines are still the same lines.
+    @Test func aMovedJournalMakesNoDuplicates() async throws {
+        let ws = try Workspace(copyFixtures: false)
+        let home = ws.root.appendingPathComponent("codex")
+        let day = home.appendingPathComponent("sessions/2026/11/30"), archive = home.appendingPathComponent("archived_sessions")
+        for folder in [day, archive] { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        let one = usage(20000, cached: 5000, output: 400)
+        let data = [line("2026-11-30T09:00:00.000Z", "session_meta", ["id": sid(30), "cwd": "/Users/demo/Projets/api"]),
+                    line("2026-11-30T09:00:01.000Z", "turn_context", ["model": "gpt-5.6-luna"]),
+                    reading("2026-11-30T09:00:30.000Z", last: one, total: one),
+                    reading("2026-11-30T09:00:31.000Z", last: one, total: one)]
+            .reduce(into: Data()) { $0.append($1); $0.append(10) }
+        let name = "rollout-2026-11-30T09-00-00-\(sid(30)).jsonl"
+        let first = day.appendingPathComponent(name), second = archive.appendingPathComponent(name)
+        try data.write(to: first)
+        let engine = ws.codexEngine(home)
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        func duplicates() async throws -> Int {
+            let origin = try await engine.origin(of: AmountScope(.period(.all, today: DayKey(year: 2026, month: 12, day: 1))))
+            #expect(origin.totals.responses == 1)
+            return origin.duplicates
+        }
+        #expect(try await duplicates() == 1)
+        try FileManager.default.moveItem(at: first, to: second)
+        await engine.refresh()
+        #expect(try await duplicates() == 1)
+        try rawZstd(data).write(to: URL(fileURLWithPath: second.path + ".zst"))
+        try FileManager.default.removeItem(at: second)
+        await engine.refresh()
+        #expect(try await duplicates() == 1)
         engine.stop()
     }
 

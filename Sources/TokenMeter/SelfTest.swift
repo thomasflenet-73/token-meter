@@ -330,9 +330,11 @@ enum SelfTest {
               WidgetFeed.reloadInterval <= 15 * 60 && WidgetFeed.delay(lastReload: nil, now: now) == 0
                 && abs(WidgetFeed.delay(lastReload: now.addingTimeInterval(-60), now: now) - 540) < 1e-6
                 && WidgetFeed.delay(lastReload: now.addingTimeInterval(-700), now: now) == 0)
+        // At noon: just after midnight, an hour ago is yesterday, which is said with its date.
+        let noon = Calendar.current.startOfDay(for: now).addingTimeInterval(12 * 3600)
         check("S-027 an old file says when it was updated, a fresh one says nothing",
-              WidgetCard.staleText(updatedAt: now.addingTimeInterval(-600), now: now) == nil
-                && WidgetCard.staleText(updatedAt: now.addingTimeInterval(-3600), now: now)?.contains(Formats.clock(now.addingTimeInterval(-3600))) == true)
+              WidgetCard.staleText(updatedAt: noon.addingTimeInterval(-600), now: noon) == nil
+                && WidgetCard.staleText(updatedAt: noon.addingTimeInterval(-3600), now: noon)?.contains(Formats.clock(noon.addingTimeInterval(-3600))) == true)
     }
 
     /// P-002: the extension `build.sh` made, in the app, or beside a lot's copy.
