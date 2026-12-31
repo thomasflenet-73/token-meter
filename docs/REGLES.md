@@ -218,9 +218,14 @@ Un jour est une `DayKey` dans le fuseau du Mac. Les snapshots et l'auto-test fix
 - Heures : somme sur la période. Jours de la semaine : moyenne par jour actif. La nuit du passage à l'heure d'hiver, les deux « 2 h » vont dans la barre 2 h.
 - Série en cours : jours d'affilée jusqu'à aujourd'hui, ou jusqu'à hier quand aujourd'hui n'a pas encore de réponse. À égalité, la plus longue série est la plus récente. Les jours après aujourd'hui ne comptent pas.
 
-## Graphique de Modèles
+## Couleurs, graphique et tableau de Modèles
 
-Un segment par modèle : pas de regroupement par famille. Les huit couleurs de la palette de référence du skill dataviz vont aux huit modèles qui ont le plus coûté depuis le début (rang sur tout l'historique, pour qu'une période ne repeigne jamais un modèle) ; les suivants sont gris mais gardent leur nom. Des nuances d'une même couleur par famille ont été essayées et écartées : trois versions d'Opus ne se distinguaient pas assez, surtout pour un œil daltonien.
+- Un segment par modèle : jamais de regroupement en « Autres », même au quinzième. La bulle passe sur deux colonnes au-delà de 8 modèles.
+- Une couleur par modèle, choisie le 2026-12-31 devant trois palettes. Des nuances d'une même couleur par famille ont été essayées deux fois et écartées : les versions d'un même modèle se distinguent moins bien.
+- Seize couleurs (`UsagePalette.models`), dans l'ordre où les modèles ont été vus la première fois (`SeenModels`, gardé dans la préférence `models.seen`). Un modèle garde la sienne quels que soient la période, le filtre ou les coûts. Au dix-septième, les couleurs recommencent. Une réponse sans nom de modèle est grise.
+- Une couleur par agent (`UsagePalette.agents`), pastille carrée ; un modèle a une pastille ronde. Le nom est toujours écrit à côté.
+- Le tableau est regroupé par fournisseur (`ModelProvider`, d'après l'identifiant du modèle), avec le coût et la part de chacun, même quand il n'y en a qu'un. Un fournisseur inconnu va dans « Autres fournisseurs » ; ses modèles y gardent chacun leur ligne.
+- La couleur de l'app est la framboise (`ThemeStore.defaultID`). La carte de chaleur la garde quel que soit l'accent choisi. Aucun thème ne porte le nom d'une marque d'agent.
 
 ## Le widget et l'ouverture à la connexion (pas encore dans l'app)
 

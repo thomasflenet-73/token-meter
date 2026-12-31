@@ -36,6 +36,7 @@ Les mots vivent dans le catalogue `Localization/Localizable.xcstrings` : la clé
 | Vue d'ensemble | Overview | La page des totaux récents | Accueil, Tableau de bord / Home, Dashboard |
 | Projets | Projects | La page qui classe les projets par coût | Dossiers / Folders |
 | Modèles | Models | La page qui compare les modèles | IA, Moteurs / Engines |
+| Fournisseur | Provider | L'entreprise qui fait un modèle (Anthropic, OpenAI, Google…) ; les modèles sont regroupés par fournisseur sur la page Modèles | éditeur, marque, famille / vendor, brand, family |
 | Mes habitudes | My Habits | Les heures et les jours où l'on consomme le plus, sur la page Activité | statistiques / stats |
 | Équivalent API | API equivalent | Ce que coûteraient les réponses au prix public de l'API, sans tenir compte d'un abonnement | facture / bill |
 | Machine | Machine | L'ordinateur d'où viennent des réponses : ce Mac, ou le serveur dont Compteur avait gardé les réponses | ordinateur / computer, device |

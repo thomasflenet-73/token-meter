@@ -32,17 +32,15 @@ struct Theme: Identifiable, Hashable {
     var onAccent: Color { darkText ? Color(hex: 0x16161C) : .white }
 
     static let all: [Theme] = [
-        // Claude orange: the app's own accent and its default. White on base is
-        // 4.6:1; deep on the lightest window gray is 5.1:1; light on the dark
-        // window is 6.9:1 (design/DESIGN-SYSTEM.md has the full table).
-        Theme(id: "claude", name: String(localized: "Claude", comment: "Accent color: Claude orange"), shades: .init(light: 0xE8906A, base: 0xBA5836, deep: 0xA34628)),
+        // Raspberry: the app's own accent and its default, the color of its icon and
+        // its heatmap. No agent's brand color. It takes the place of the pink, too close.
+        Theme(id: "raspberry", name: String(localized: "Raspberry", comment: "Accent color: the app's own, a deep pink"), shades: .init(light: 0xFF93B2, base: 0xD43877, deep: 0xA82058)),
         Theme(id: "system", name: String(localized: "System", comment: "Accent color: the one set in System Settings"), shades: nil),
         Theme(id: "blue", name: String(localized: "Blue", comment: "Accent color"), shades: .init(light: 0x7CC0FF, base: 0x0A84FF, deep: 0x0064D2)),
         Theme(id: "indigo", name: String(localized: "Indigo", comment: "Accent color"), shades: .init(light: 0xA5ADFF, base: 0x5E6AD2, deep: 0x4650B8)),
         Theme(id: "violet", name: String(localized: "Purple", comment: "Accent color"), shades: .init(light: 0xB9A6FF, base: 0x7B5CFF, deep: 0x6342E6)),
-        Theme(id: "pink", name: String(localized: "Pink", comment: "Accent color"), shades: .init(light: 0xFF9CCB, base: 0xE84A93, deep: 0xC0306F)),
         Theme(id: "red", name: String(localized: "Red", comment: "Accent color"), shades: .init(light: 0xFF8A9A, base: 0xE11D48, deep: 0xBE123C)),
-        Theme(id: "orange", name: String(localized: "Bright Orange", comment: "Accent color"), shades: .init(light: 0xFFB87A, base: 0xF97316, deep: 0xC2410C)),
+        Theme(id: "orange", name: String(localized: "Orange", comment: "Accent color"), shades: .init(light: 0xFFB87A, base: 0xF97316, deep: 0xC2410C)),
         Theme(id: "yellow", name: String(localized: "Yellow", comment: "Accent color"), shades: .init(light: 0xFFE17A, base: 0xF5B800, deep: 0x946800), darkText: true),
         Theme(id: "mint", name: String(localized: "Mint", comment: "Accent color"), shades: .init(light: 0x8EEBC4, base: 0x2BC48A, deep: 0x0F7A55), darkText: true),
         Theme(id: "teal", name: String(localized: "Teal", comment: "Accent color"), shades: .init(light: 0x8BE9F5, base: 0x06B6D4, deep: 0x0E7490), darkText: true),
@@ -56,13 +54,12 @@ struct Theme: Identifiable, Hashable {
 final class ThemeStore {
     static let shared = ThemeStore()
 
-    /// The accent the app ships with: Claude orange, whatever accent the Mac
-    /// uses (Token Meter is a Claude Code companion, so its brand color wins by
-    /// default). People change it in Réglages > Apparence; "system" follows
-    /// the Mac's accent instead.
-    static let defaultID = "claude"
+    /// The accent the app ships with, whatever accent the Mac uses. People change
+    /// it in Réglages > Apparence; "system" follows the Mac's accent instead. A
+    /// saved accent that no longer exists falls back to it.
+    static let defaultID = "raspberry"
 
-    /// Not used: the brand orange is a regular theme ("claude") and the
+    /// Not used: the app's color is a regular theme ("raspberry") and the
     /// default, so it shows whatever the Mac's accent is. This hook would show
     /// a brand color on the "system" choice while the Mac is Multicolor. Example:
     /// Theme(id: "brand", name: "Brand", shades: .init(light: 0x8EEBC4, base: 0x2BC48A, deep: 0x0F7A55), darkText: true)

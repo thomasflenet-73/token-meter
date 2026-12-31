@@ -35,3 +35,14 @@ Zstd.swift | cannot open | an internal error of the Zstandard decoder, never sho
 TestWindows.swift | a test run cannot hide its windows: NSWindow has no %arg | stops a test run whose windows would show, never seen by the person
 LogLine.swift | no usage | an internal reason code of an unrecognized line, never shown as is
 LogLine.swift | unknown usage | an internal reason code of an unrecognized line, never shown as is
+Contract.swift | Copilot | the name of an agent: a proper name, the same in every language
+Contract.swift | Gemini CLI | the name of an agent: a proper name, the same in every language
+ModelCatalog.swift | Anthropic | the name of a company that makes models: a proper name, the same in every language
+ModelCatalog.swift | Google | the name of a company that makes models: a proper name, the same in every language
+ModelCatalog.swift | Mistral AI | the name of a company that makes models: a proper name, the same in every language
+ModelCatalog.swift | Alibaba | the name of a company that makes models: a proper name, the same in every language
+ModelCatalog.swift | Moonshot AI | the name of a company that makes models: a proper name, the same in every language
+ModelCatalog.swift | Meta | the name of a company that makes models: a proper name, the same in every language
+SampleUsage.swift | Atlas | a made-up project name of the snapshots, never seen by the person
+SampleUsage.swift | Lumen | a made-up project name of the snapshots, never seen by the person
+SampleUsage.swift | Orbit | a made-up project name of the snapshots, never seen by the person

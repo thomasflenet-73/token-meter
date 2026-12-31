@@ -55,8 +55,18 @@ final class UsageModel {
     private(set) var periodTotals = Totals()
     private(set) var models: [ModelUsage] = []
     private(set) var modelSeries: [SeriesPoint] = []
-    /// Each priced model's color slot, by cost over all time (`ModelColor`).
-    private(set) var modelSlots: [String: Int] = [:]
+    /// The models already seen, in the order they were: a model's color comes
+    /// from its place (`ModelColor`), kept for the next launches.
+    @ObservationIgnored private var seenModels = SeenModels(ids: Preferences.defaults.stringArray(forKey: UsageModel.seenModelsKey) ?? [])
+    static let seenModelsKey = "models.seen"
+    /// The place of each model among those already seen.
+    private(set) var modelPlaces: [String: Int] = [:]
+    /// The models of the period, by provider, in the order of the table's headers.
+    var modelGroups: [ModelGroup] { ModelGroup.groups(sortedModels) }
+    /// The bar under the mouse on the Models page.
+    var hoveredModelDate: Date?
+    /// True while a snapshot shows `SampleUsage`: a load must not replace it.
+    @ObservationIgnored private(set) var showsSample = false
     /// « Mes habitudes » on the Activité page (M3), over the period.
     private(set) var hours: [HourUsage] = []
     private(set) var weekdays: [WeekdayUsage] = []
@@ -138,7 +148,7 @@ final class UsageModel {
 
     /// Awaits one load. For the self-test and snapshots.
     func refreshNow() async {
-        guard let snapshot = try? await engine.usageSnapshot() else { return }
+        guard !showsSample, let snapshot = try? await engine.usageSnapshot(), !showsSample else { return }
         let now = Store.today
         last24h = (try? await engine.totalsByAgent(since: now.addingTimeInterval(-24 * 3600))) ?? [:]
         last48h = (try? await engine.totalsByAgent(since: now.addingTimeInterval(-48 * 3600))) ?? last24h
@@ -154,6 +164,23 @@ final class UsageModel {
         rebuild()
         onLoaded?()
         startTicking()
+    }
+
+    /// Snapshots only: the pages on made-up figures, with no engine (five
+    /// agents, fifteen models). nil goes back to the real ones.
+    func showSample(_ sample: SampleUsage?) async {
+        showsSample = sample != nil
+        guard let sample else {
+            seenModels = SeenModels(ids: Preferences.defaults.stringArray(forKey: Self.seenModelsKey) ?? [])
+            await refreshNow()
+            return
+        }
+        seenModels = SeenModels()
+        agentStatuses = sample.statuses
+        fullReport = UsageReport(snapshot: sample.snapshot, today: sample.today)
+        countedAgents = sample.snapshot.agentsWithResponses
+        report = fullReport.only(agent)
+        rebuild()
     }
 
     /// Shows one agent on every page, or every agent (nil). The pages are
@@ -205,7 +232,10 @@ final class UsageModel {
         models = report.models(period)
         modelSeries = report.modelSeries(period)
         // Every agent's models, whatever the filter: a model keeps its color, and an agent's detail has its own.
-        modelSlots = ModelColor.slots(fullReport.models(.all))
+        if seenModels.extend(with: fullReport.models(.all)), !showsSample {
+            Preferences.defaults.set(seenModels.ids, forKey: Self.seenModelsKey)
+        }
+        modelPlaces = seenModels.places
         hours = report.hours(period)
         weekdays = report.weekdays(period)
         streaks = report.streaks
@@ -223,7 +253,7 @@ final class UsageModel {
     var hasHabits: Bool { hours.contains { $0.totals.responses > 0 } }
 
     /// The color of a model, the same on every page and for every period.
-    func color(of model: String) -> Color { ModelColor.color(slot: modelSlots[model]) }
+    func color(of model: String) -> Color { ModelColor.color(place: modelPlaces[model]) }
 
     // MARK: What the pages show
 

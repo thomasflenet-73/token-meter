@@ -20,7 +20,7 @@ for pair in "fr fr_FR" "en en_US"; do
   echo "window checks, ${parts[1]} (${parts[2]}), $rounds rounds"
   rm -rf ~/Library/Saved\ Application\ State/org.tokenmeter.app.savedState
   # After a crash macOS asks to reopen the windows: skip-reopen.sh answers. A run that hangs is stopped.
-  APP_LANGUAGE=${parts[1]} APP_REGION=${parts[2]} APP_SELFTEST_WINDOW_ONLY=$rounds APP_STORE=$store $app --selftest &
+  APP_LANGUAGE=${parts[1]} APP_REGION=${parts[2]} APP_SELFTEST_WINDOW_ONLY=$rounds APP_STORE=$store $app -ApplePersistenceIgnoreState YES --selftest &
   pid=$!
   "$repo/tools/skip-reopen.sh" $pid &
   ( sleep $(( 120 + rounds * 90 )) >/dev/null 2>&1; kill $pid 2>/dev/null && echo "stopped: no answer" ) &

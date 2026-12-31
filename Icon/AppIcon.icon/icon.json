@@ -1,6 +1,6 @@
 {
   "fill": {
-    "automatic-gradient": "srgb:0.56000,0.57000,0.60000,1.00000"
+    "automatic-gradient": "srgb:0.83922,0.22745,0.47059,1.00000"
   },
   "groups": [
     {
@@ -13,7 +13,8 @@
         {
           "glass": true,
           "image-name": "back.svg",
-          "name": "back"
+          "name": "back",
+          "opacity": 0.5
         }
       ],
       "shadow": {

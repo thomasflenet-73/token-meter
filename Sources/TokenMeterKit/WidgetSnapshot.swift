@@ -27,7 +27,7 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
     /// The five projects that cost the most in the 30 last days.
     public var topProjects: [Project]
     /// Column-major, `columns` × 7 (the region's first day of the week first): 0 empty, 1 to 4 the
-    /// oranges, -1 for a day after today.
+    /// colors, -1 for a day after today.
     public var levels: [Int]
 
     public struct Project: Codable, Sendable, Equatable {

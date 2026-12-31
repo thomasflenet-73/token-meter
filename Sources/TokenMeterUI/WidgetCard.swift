@@ -9,7 +9,7 @@ import SwiftUI
 /// months, and up to five projects that cost the most in 30 days, as on
 /// Vue d'ensemble. `vibrant` is true when the desktop draws the widget
 /// without color (another app in front): the levels then become shades of
-/// the text color, which read without the oranges.
+/// the text color, which read without the colors.
 public struct WidgetCard: View {
     public enum Size: String, CaseIterable, Sendable { case medium, large }
 

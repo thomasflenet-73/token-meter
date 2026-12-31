@@ -13,7 +13,7 @@ struct AppearanceSettings: View {
                 VStack(alignment: .trailing, spacing: Space.xs) {
                     HStack(spacing: Space.sm) {
                         ForEach(Theme.all) { theme in
-                            AccentSwatch(theme: theme, selected: store.themeID == theme.id) {
+                            AccentSwatch(theme: theme, selected: store.theme.id == theme.id) {
                                 store.themeID = theme.id
                             }
                         }
@@ -24,13 +24,13 @@ struct AppearanceSettings: View {
                 }
             }
         } footer: {
-            Text("The heatmap keeps Claude orange, whatever the accent color.")
+            Text("The heatmap keeps its raspberry color, whatever the accent color.")
         }
     }
 }
 
 /// The carte de chaleur palette in miniature, with its legend. The map keeps
-/// Claude orange whatever the accent: the accent shows in the selected dot.
+/// its raspberry whatever the accent: the accent shows in the selected dot.
 private struct HeatmapPreview: View {
     private let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
     /// 5 rows of 14 weeks, levels 0 to 4, fixed so the picture never changes.

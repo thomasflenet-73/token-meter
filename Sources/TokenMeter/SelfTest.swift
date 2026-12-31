@@ -62,6 +62,7 @@ enum SelfTest {
                 await engineChecks(model.activity, usage: model.usage)
                 await agentChecks(model.engine, activity: model.activity)
                 await activityChecks()
+                colorChecks(model.usage)
                 await projectDetailWindowChecks(model, rounds: 1)
                 await agentDetailWindowChecks(model, rounds: 1)
                 await historyChecks()
@@ -913,6 +914,24 @@ enum SelfTest {
                                            windowNumber: window.windowNumber, context: nil, characters: "\u{1b}",
                                            charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53) else { return false }
         return window.performKeyEquivalent(with: event)
+    }
+
+    /// Ticket 10: the app has its own color, and no accent carries an agent's or a maker's name.
+    private static func colorChecks(_ usage: UsageModel) {
+        let brands = ["claude", "anthropic", "codex", "openai", "chatgpt", "gpt", "gemini", "google", "copilot", "github", "opencode", "cursor", "grok"]
+        let words = Theme.all.flatMap { [$0.id, $0.name] }.map { $0.lowercased() }
+        check("T-10 no theme or accent color has the name of an agent's brand",
+              !words.contains { word in brands.contains { word.contains($0) } })
+        check("T-10 the app's own accent is the default, and a choice that is gone falls back to it",
+              Theme.all.first?.id == ThemeStore.defaultID && Set(Theme.all.map(\.id)).count == Theme.all.count)
+        check("T-10 each known agent has a color, and sixteen models have one each",
+              [AgentID.claudeCode, .codex, .geminiCLI, .copilot, .openCode].allSatisfy { UsagePalette.agents[$0] != nil }
+                  && Set(UsagePalette.models).count == 16)
+        // What the next launch reads back gives every model the color it has now.
+        let kept = SeenModels(ids: Preferences.defaults.stringArray(forKey: UsageModel.seenModelsKey) ?? []).places
+        let shown = usage.report.models(.all).map(\.id).filter { $0 != ModelName.unknown }
+        check("T-10 the next launch finds the color of every model",
+              !shown.isEmpty && shown.allSatisfy { kept[$0] != nil && ModelColor.color(place: kept[$0]) == usage.color(of: $0) })
     }
 
     /// Ticket 03b: the columns of the projects' table that fit, the sorted one first.

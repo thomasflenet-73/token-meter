@@ -20,13 +20,17 @@ extension View {
 struct Card<Content: View, Accessory: View>: View {
     let title: String?
     let note: String?
+    /// Takes the height it is given, to end level with the card beside it.
+    /// False above a table, which takes the rest.
+    let fills: Bool
     @ViewBuilder let accessory: Accessory
     @ViewBuilder let content: Content
 
-    init(_ title: String? = nil, note: String? = nil,
+    init(_ title: String? = nil, note: String? = nil, fills: Bool = true,
          @ViewBuilder accessory: () -> Accessory = { EmptyView() }, @ViewBuilder content: () -> Content) {
         self.title = title
         self.note = note
+        self.fills = fills
         self.accessory = accessory()
         self.content = content()
     }
@@ -48,7 +52,7 @@ struct Card<Content: View, Accessory: View>: View {
             }
             content
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: fills ? .infinity : nil, alignment: .topLeading)
         .cardSurface()
     }
 

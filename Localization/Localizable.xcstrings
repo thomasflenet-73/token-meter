@@ -1284,17 +1284,6 @@
         }
       }
     },
-    "Bright Orange" : {
-      "comment" : "Accent color",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Orange vif"
-          }
-        }
-      }
-    },
     "Busiest Days" : {
       "comment" : "Chart title",
       "localizations" : {
@@ -1480,17 +1469,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dossier choisi"
-          }
-        }
-      }
-    },
-    "Claude" : {
-      "comment" : "Accent color: Claude orange",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude"
           }
         }
       }
@@ -2894,6 +2872,27 @@
         }
       }
     },
+    "Orange" : {
+      "comment" : "Accent color",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orange"
+          }
+        }
+      }
+    },
+    "Other Providers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autres fournisseurs"
+          }
+        }
+      }
+    },
     "Output" : {
       "localizations" : {
         "fr" : {
@@ -2941,17 +2940,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Période"
-          }
-        }
-      }
-    },
-    "Pink" : {
-      "comment" : "Accent color",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rose"
           }
         }
       }
@@ -3087,6 +3075,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remettre la sauvegarde choisie à la place de la base"
+          }
+        }
+      }
+    },
+    "Raspberry" : {
+      "comment" : "Accent color: the app's own, a deep pink",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Framboise"
           }
         }
       }
@@ -3518,12 +3517,12 @@
         }
       }
     },
-    "The heatmap keeps Claude orange, whatever the accent color." : {
+    "The heatmap keeps its raspberry color, whatever the accent color." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La carte de chaleur garde l’orange de Claude, quelle que soit la couleur d’accent."
+            "value" : "La carte de chaleur garde sa couleur framboise, quelle que soit la couleur d’accent."
           }
         }
       }
