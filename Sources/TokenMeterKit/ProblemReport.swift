@@ -69,14 +69,13 @@ public struct Problem: Sendable, Equatable, Codable {
 public enum PersonalTraces {
     static let mark = "[…]"
 
-    /// Paths first (up to the end of the line, a quote or a colon: a folder's
-    /// name can hold spaces), then anything left with a slash, folder names
-    /// as Claude Code writes them (`-Users-…`), e-mail addresses, and `words`
-    /// (project names, the account's name) as whole words, case ignored.
+    /// From the first word with a slash to the end of its line (a folder's name
+    /// can hold spaces, quotes and colons: nothing says where a path ends),
+    /// folder names as Claude Code writes them (`-Users-…`), e-mail addresses,
+    /// and `words` (project names, the account's name) as whole words, case ignored.
     public static func clean(_ text: String, words: [String] = []) -> String {
         var out = text
-        for pattern in [#"(?:file:/)?(?<![\p{L}\p{N}])~?/[^\n"“”«»':]*"#, #"[^\s"“”«»':(),]*/[^\s"“”«»':(),]*"#,
-                        #"-Users-\S*"#, #"[^\s@]+@[^\s@]+"#] {
+        for pattern in [#"[^\s"“”«»'(]*/[^\n]*"#, #"-Users-\S*"#, #"[^\s@]+@[^\s@]+"#] {
             out = replace(pattern, in: out)
         }
         let known = Set(words.map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.count >= 2 })
@@ -167,7 +166,10 @@ public struct ProblemReport: Sendable, Equatable {
     public var build: String
     /// "27.0.1 (26A434)"
     public var system: String
+    /// What the database says of each agent; empty when it cannot be opened.
     public var agents: [AgentStatus]
+    /// The agents with logs on the Mac, whatever the database holds.
+    public var withLogs: Set<AgentID>
     public var formatAlerts: [FormatAlert]
     /// Journals the last read could not open.
     public var hasUnreadableLogs: Bool
@@ -176,12 +178,13 @@ public struct ProblemReport: Sendable, Equatable {
     /// Words that must not show, whatever an error says: project names, the account's name.
     public var hiddenWords: [String]
 
-    public init(version: String, build: String, system: String, agents: [AgentStatus] = [], formatAlerts: [FormatAlert] = [],
+    public init(version: String, build: String, system: String, agents: [AgentStatus] = [], withLogs: Set<AgentID> = [], formatAlerts: [FormatAlert] = [],
                 hasUnreadableLogs: Bool = false, problems: [Problem] = [], crash: CrashSummary? = nil, hiddenWords: [String] = []) {
         self.version = version
         self.build = build
         self.system = system
         self.agents = agents
+        self.withLogs = withLogs
         self.formatAlerts = formatAlerts
         self.hasUnreadableLogs = hasUnreadableLogs
         self.problems = problems
@@ -204,7 +207,9 @@ public struct ProblemReport: Sendable, Equatable {
         var blocks = [["Token Meter \(version) (\(build))", "macOS \(system)"].joined(separator: "\n")]
 
         blocks.append(([lang.text("Agents", comment: "Problem report: title above the list of agents")]
-                       + agents.map { agentLine($0, lang: lang) }).joined(separator: "\n"))
+                       + agents.map { agentLine($0, lang: lang) }
+                       + AgentOrder.readable.filter { id in !agents.contains { $0.info.id == id } }
+                           .map { foundLine($0, found: withLogs.contains($0), lang: lang) }).joined(separator: "\n"))
 
         var errors: [String] = []
         if hasUnreadableLogs { errors.append(lang.text("Some logs could not be opened.", comment: "Problem report")) }
@@ -219,7 +224,7 @@ public struct ProblemReport: Sendable, Equatable {
         if let crash {
             let title = lang.text("Token Meter \(crash.version) quit unexpectedly, \(Formats.dateAndTime(crash.at, lang: lang))",
                                   comment: "Problem report. The holes: a version number, then a date and time")
-            blocks.append(([title, crash.kind] + crash.functions.map { PersonalTraces.clean($0, words: hiddenWords) }).joined(separator: "\n"))
+            blocks.append(([title, crash.kind] + crash.functions).joined(separator: "\n"))
         }
         return blocks.joined(separator: "\n\n")
     }
@@ -227,9 +232,8 @@ public struct ProblemReport: Sendable, Equatable {
     private func agentLine(_ agent: AgentStatus, lang: Lang) -> String {
         let name = AgentNames.name(agent.info.id)
         if !agent.enabled { return lang.text("\(name): turned off", comment: "Problem report; the hole is an agent's name") }
-        if agent.sessions == 0 && agent.responses == 0 {
-            return lang.text("\(name): no logs on this Mac", comment: "Problem report; the hole is an agent's name")
-        }
+        let found = agent.sessions > 0 || agent.responses > 0 || withLogs.contains(agent.info.id)
+        guard found else { return foundLine(agent.info.id, found: false, lang: lang) }
         if let alert = formatAlerts.first(where: { $0.agent == agent.info.id }) {
             let date = Formats.shortDate(alert.since, lang: lang)
             return lang.text("\(name): found, the format of its logs changed on \(date)", comment: "Problem report; the holes are an agent's name and a date")
@@ -237,6 +241,12 @@ public struct ProblemReport: Sendable, Equatable {
         if agent.unrecognizedLines > 0 {
             return lang.text("\(name): found, some lines are not recognized", comment: "Problem report; the hole is an agent's name")
         }
-        return lang.text("\(name): found", comment: "Problem report; the hole is an agent's name")
+        return foundLine(agent.info.id, found: true, lang: lang)
+    }
+
+    private func foundLine(_ id: AgentID, found: Bool, lang: Lang) -> String {
+        let name = AgentNames.name(id)
+        return found ? lang.text("\(name): found", comment: "Problem report; the hole is an agent's name")
+                     : lang.text("\(name): no logs on this Mac", comment: "Problem report; the hole is an agent's name")
     }
 }

@@ -48,10 +48,13 @@ import Testing
     @Test func pathsNamesAndAddressesAreTakenOut() {
         let words = ["Carnets de route", "Agenda", "demo", "api"]
         for (dirty, clean) in [
-            ("unable to open /Users/demo/Projets/Carnets de route/x.jsonl: denied", "unable to open […]: denied"),
+            ("unable to open /Users/demo/Projets/Carnets de route/x.jsonl: denied", "unable to open […]"),
             ("file:///Users/demo/a b/c", "[…]"),
-            ("“~/Projets/Agenda” is missing", "“[…]” is missing"),
-            ("Clients/api failed", "[…] failed"),
+            ("“~/Projets/Agenda” is missing", "“[…]"),
+            ("Clients/api failed", "[…]"),
+            ("in /Users/demo/Projets/L'Atelier Martin/db.sqlite", "in […]"),
+            ("'/Users/demo/Client: Dupont SA/x'", "'[…]"),
+            ("at /Users/demo/a «b» Secret/x\nnext line", "at […]\nnext line"),
             ("folder -Users-demo-Projets-Agenda gone", "folder […] gone"),
             ("write to someone" + "@" + "example.org now", "write to […] now"),
             ("AGENDA and api, not capital", "[…] and […], not capital"),
@@ -70,6 +73,15 @@ import Testing
         do { _ = try Data(contentsOf: URL(fileURLWithPath: path)) } catch { thrown = error }
         #expect(thrown.map(Problem.describe) == "NSCocoaErrorDomain 260 (NSPOSIXErrorDomain 2)")
         for case let error? in [thrown] { #expect(!Problem.describe(error).contains("sqlite")) }
+    }
+
+    /// The database cannot be opened: the agents still show, from the logs on the Mac.
+    @Test func withoutADatabaseTheAgentsComeFromTheDisk() {
+        let text = ProblemReport(version: "1", build: "1", system: "27", withLogs: [.claudeCode]).text(lang: Langs.enUS)
+        #expect(text.contains("Claude Code: found\nCodex: no logs on this Mac"))
+        // A first read that failed: nothing in the database yet, but logs on the Mac.
+        let empty = ProblemReport(version: "1", build: "1", system: "27", agents: [Self.agent(.codex, responses: 0, sessions: 0)], withLogs: [.codex])
+        #expect(empty.text(lang: Langs.enUS).contains("Codex: found"))
     }
 
     @Test func theLastThreeProblemsAreKept() {
@@ -108,6 +120,7 @@ import Testing
         engine.onProblem { problem in heard.withLock { $0.append(problem) } }
         for await event in engine.start() { if case .finished = event { break } }
         let problems = heard.withLock { $0 }
+        #expect(engine.agentsWithLogs() == [.claudeCode])
         #expect(problems.contains { $0.doing == .openingDatabase && !$0.detail.isEmpty })
         #expect(!problems.contains { $0.detail.contains("Agenda") || $0.detail.contains("/") })
         await engine.close()

@@ -72,7 +72,8 @@ public struct Release: Sendable, Equatable, Codable {
         var release = try JSONDecoder().decode(Release.self, from: data)
         guard VersionNumber(release.version) != nil, release.day != nil else { throw PriceSourceError(reason: "bad release") }
         release.summary = release.summary.compactMapValues { text in
-            let line = text.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).joined(separator: " ")
+            // Not `isWhitespace`: French keeps its non-breaking space before a colon.
+            let line = text.split(whereSeparator: { $0 == " " || $0 == "\t" || $0.isNewline }).joined(separator: " ")
                 .filter { !$0.unicodeScalars.contains { $0.properties.generalCategory == .control || $0.properties.generalCategory == .format } }
             return line.isEmpty || line.count > longestSummary ? nil : line
         }

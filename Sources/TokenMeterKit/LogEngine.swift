@@ -183,6 +183,13 @@ public final class LogEngine: UsageEngine, Sendable {
         return out
     }
 
+    /// The agents with at least one journal on the Mac, without the
+    /// database: the problem report must say them when it cannot be opened.
+    public func agentsWithLogs() -> Set<AgentID> {
+        let current = self.readers
+        return Set((current.isEmpty ? makeReaders() : current).filter { !$0.discover().isEmpty }.map(\.info.id))
+    }
+
     /// The agents whose logs changed form, with the day their figures are
     /// probably too low since (P-017, `FormatWatch`). Cut agents never show.
     public func formatAlerts() async throws -> [FormatAlert] {

@@ -111,6 +111,7 @@ extension AppModel {
             await engine.setPrices(.standard)
         }
         repairNotice = nil
+        Self.problems = []
         activity.restart()
         await loadAgents()
     }

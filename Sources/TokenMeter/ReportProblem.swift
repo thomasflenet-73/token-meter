@@ -31,7 +31,10 @@ extension AppModel {
     }
 
     func problemReport() async -> ProblemReport {
-        await loadAgents()
+        // Not `loadAgents()`: with a database that cannot be opened, the agents come from the disk.
+        let statuses = (try? await engine.agents()) ?? []
+        let engine = engine
+        let withLogs = await Task.detached { engine.agentsWithLogs() }.value
         let folder = Self.crashFolder
         let today = Store.today
         let crash = await Task.detached { folder.flatMap { CrashSummary.latest(in: $0, now: today) } }.value
@@ -40,7 +43,8 @@ extension AppModel {
             hidden += [project.name, project.parent, project.path.map { ($0 as NSString).lastPathComponent }].compactMap(\.self)
         }
         return ProblemReport(version: AppVersion.number, build: AppVersion.build, system: ProblemReport.currentSystem,
-                             agents: agents, formatAlerts: usage.formatAlerts, hasUnreadableLogs: !activity.unreadable.isEmpty,
+                             agents: AgentOrder.sorted(statuses.map(\.info.id)).compactMap { id in statuses.first { $0.info.id == id } },
+                             withLogs: withLogs, formatAlerts: usage.formatAlerts, hasUnreadableLogs: !activity.unreadable.isEmpty,
                              problems: Self.problems, crash: crash, hiddenWords: hidden)
     }
 }

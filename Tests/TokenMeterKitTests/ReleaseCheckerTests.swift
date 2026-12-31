@@ -65,6 +65,8 @@ import Testing
         // Lines and invisible characters go; a key of a later version is ignored.
         let odd = try? Release.read(Data(#"{"version":"1.1","date":"2027-01-15","new":1,"summary":{"en":"One\n\n two\u202e."}}"#.utf8))
         #expect(odd?.summary["en"] == "One two.")
+        let french = try? Release.read(Data("{\"version\":\"1.1\",\"date\":\"2027-01-15\",\"summary\":{\"en\":\"a\",\"fr\":\"Neuf\u{a0}: Copilot\"}}".utf8))
+        #expect(french?.summary["fr"] == "Neuf\u{a0}: Copilot")
     }
 
     @Test func aNewerVersionIsAnnouncedThenGoesOnceInstalled() async {
