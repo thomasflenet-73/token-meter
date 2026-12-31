@@ -203,8 +203,8 @@ final class ActivityModel: HeatmapSource {
     /// The sentence of a case: the same for the bubble and for VoiceOver.
     func sentence(for day: DayKey) -> String { data.sentence(for: day) }
 
-    /// After new answers: loads the totals again, or, with no window and no
-    /// widget (`Background.nobodyLooks`), waits until a window comes back.
+    /// After new answers: loads the totals again, or, with no window
+    /// (`Background.nobodyLooks`), waits until one comes back or the next 5-minute turn.
     func refreshIfSomeoneLooks() {
         if Background.nobodyLooks { staleWhileHidden = true; return }
         requestRefresh()

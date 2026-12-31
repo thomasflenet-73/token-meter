@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds Token Meter (every target, the widget included, so its code keeps compiling) and installs it to ~/Applications/Token Meter.app.
+# Builds Token Meter and its desktop widget, and installs it to ~/Applications/Token Meter.app.
 # Build products live in ~/Library/Developer/TokenMeter, outside the repo
 # (and outside Dropbox or iCloud, which would try to sync them).
 #
@@ -12,9 +12,13 @@
 #
 # The app is always signed without a certificate (ad hoc): a certificate
 # carries its owner's name and is not made to share an app.
-# The desktop widget and the login agent stay out of the app until ticket 13
-# (Features in Sources/TokenMeter/Background.swift). When the widget goes in,
-# compile the catalog into its .appex too: its Bundle.main is the extension.
+# Each signature also names the app by its identifier alone (-r), so macOS sees
+# the next version as the same app: without a certificate, it would otherwise
+# go by the exact bytes, which change at every build.
+#
+# The desktop widget goes in Contents/PlugIns. A lot's copy keeps it beside the
+# app instead (lots/<name>/TokenMeterWidget.appex), so the widget gallery never
+# shows two Token Meters.
 set -euo pipefail
 here=${0:A:h}
 name="Token Meter"
@@ -38,7 +42,8 @@ grep -E "error|warning|Build complete" "$build_log" | grep -v "^\[" || true
 rm -f "$build_log"
 [[ "$build_ok" == 1 ]] || { echo "build failed"; exit 1; }
 bin="$scratch/$config/$exe"
-[[ -x "$bin" ]] || { echo "build failed"; exit 1; }
+widget_bin="$scratch/$config/TokenMeterWidget"
+[[ -x "$bin" && -x "$widget_bin" ]] || { echo "build failed"; exit 1; }
 # swift build can report success while an edited file failed to compile. Catch that.
 stale=$(find "$here/Sources" -name '*.swift' -newer "$bin" | head -1)
 if [[ -n "$stale" ]]; then
@@ -72,8 +77,27 @@ xcrun xcstringstool compile "$here/Localization/Localizable.xcstrings" --output-
 cp -X "$here/LICENSE" "$app/Contents/Resources/LICENSE.txt"
 cp -X "$here/CREDITS.md" "$app/Contents/Resources/CREDITS.md"
 cp -X "$here/Sources/CZstd/LICENSE" "$app/Contents/Resources/Zstandard-LICENSE.txt"
-xattr -cr "$app"
-codesign --force --sign - "$app" 2>&1 | grep -v "replacing existing signature" || true
+# The widget: an extension with its own Info.plist, words and sandbox. Signed first: the app's signature covers it.
+widget="$app/Contents/PlugIns/TokenMeterWidget.appex"
+[[ -n "$lot" ]] && widget="$appdir/TokenMeterWidget.appex"
+rm -rf "$widget"
+mkdir -p "$widget/Contents/MacOS" "$widget/Contents/Resources"
+cp "$widget_bin" "$widget/Contents/MacOS/TokenMeterWidget"
+strip -S "$widget/Contents/MacOS/TokenMeterWidget"
+version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+sed -e "s/__BUILD__/$build_number/" -e "s/__VERSION__/$version/" "$here/Bundle/Widget-Info.plist.in" > "$widget/Contents/Info.plist"
+# Its Bundle.main is the extension: without the words here, it would be in English on a French Mac.
+cp -R "$app/Contents/Resources/en.lproj" "$app/Contents/Resources/fr.lproj" "$widget/Contents/Resources/"
+xattr -cr "$app" "$widget"
+sign() {  # sign <bundle> <identifier> [options]
+  local target=$1 id=$2; shift 2
+  codesign --force --sign - -r="designated => identifier \"$id\"" "$@" "$target" 2>&1 | grep -v "replacing existing signature" || true
+  codesign --verify --strict "$target" || { echo "build failed: $target is not signed"; exit 1; }
+}
+sign "$widget" org.tokenmeter.app.widget --entitlements "$here/Bundle/Widget.entitlements"
+sign "$app" org.tokenmeter.app
+# macOS keeps the old widget running after an update, until it needs the memory: the new one takes its place.
+[[ -z "$lot" ]] && { pkill -x TokenMeterWidget || true; }
 echo "installed $app (signed ad hoc)"
 
 if [[ " $* " == *" --open "* ]]; then

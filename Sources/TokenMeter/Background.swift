@@ -1,33 +1,23 @@
 import AppKit
 import Observation
 import ServiceManagement
-
-/// What the app ships with. The desktop widget, the login agent and the life in
-/// the background that feeds the widget (S-025 to S-027) are kept in the code
-/// but left out of the app until ticket 13: no widget in `build.sh`, no login
-/// agent in the bundle, no Général tab, no widget file, and closing the
-/// window quits. Ticket 13 turns this on and packs the widget again.
-enum Features {
-    static let widgetAndLogin = false
-}
+import TokenMeterKit
 
 /// Token Meter in the background, to keep the widget up to date (S-025, S-026).
-/// Only with `Features.widgetAndLogin`.
 ///
 /// Closing the window does not quit: the app leaves the Dock and keeps
 /// reading the logs and feeding the widget. Opening
 /// Token Meter again (Finder, Spotlight, Launchpad) brings the window and the
 /// Dock icon back. Command-Q quits for real.
 ///
-/// At login, a launch agent (`Contents/Library/LaunchAgents/<agentPlist>`,
-/// registered with `SMAppService`) starts the app with `--fond`: no window, no
-/// Dock icon. Test runs (APP_STORE) never change the Dock icon and never
-/// register the agent; `dockWanted` and `LoginItem` record what they would do.
+/// At login, a launch agent (`LoginAgent`) opens the app with `--fond`: no
+/// window, no Dock icon. Test runs (APP_STORE) never change the Dock icon and
+/// write the agent's file next to their store; `dockWanted` records what they
+/// would do.
 enum Background {
     static let launchArgument = "--fond"
-    static let agentPlist = "org.tokenmeter.app.fond.plist"
 
-    /// Started by the launch agent at login: the window stays closed.
+    /// Opened at login: the window stays closed.
     static var launchedHidden: Bool { CommandLine.arguments.contains(launchArgument) }
 
     /// True while the app wants its Dock icon (a window is open).
@@ -40,14 +30,15 @@ enum Background {
 
     /// After a window closed: no window left, no Dock icon.
     static func windowClosed(_ window: NSWindow) {
-        guard Features.widgetAndLogin, visibleWindows(excluding: window).isEmpty else { return }
+        guard visibleWindows(excluding: window).isEmpty else { return }
         setDock(false)
     }
 
-    /// Ticket 09 (chapter 7, at rest): no window open and no widget to feed,
-    /// so nothing shows the pages. They are not built again after each new
-    /// answer then, only when a window comes back. The logs are still read.
-    static var nobodyLooks: Bool { !Features.widgetAndLogin && visibleWindows().isEmpty }
+    /// Ticket 09 (chapter 7, at rest): no window open, so only the widget
+    /// shows figures. They are not computed again after each new answer then,
+    /// but every 5 minutes (`UsageModel.tick`), often enough for a widget
+    /// redrawn every 10 minutes at most. The logs are still read at once.
+    static var nobodyLooks: Bool { visibleWindows().isEmpty }
 
     /// A window is shown again (reopen, Settings): the Dock icon comes back.
     static func windowShown() {
@@ -61,10 +52,28 @@ enum Background {
         NSApp.setActivationPolicy(wanted ? .regular : .accessory)
         if wanted { NSApp.activate() }
     }
+}
 
-    /// The agent's plist inside the app, for the self-test.
-    static var agentPlistURL: URL {
-        Bundle.main.bundleURL.appending(path: "Contents/Library/LaunchAgents/\(agentPlist)")
+/// `TokenMeter --login`, what the launch agent runs: opens the app like the
+/// Finder would, without a window, then quits. macOS then knows a single Token
+/// Meter: opening it by hand brings back the one already there, and removing
+/// the agent never closes it. Does nothing when Token Meter already runs.
+enum LoginRelay {
+    static var requested: Bool { CommandLine.arguments.contains(LoginAgent.argument) }
+
+    static func run() {
+        let app = Bundle.main.bundleURL.standardizedFileURL
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
+            .contains { $0.processIdentifier != getpid() && $0.bundleURL?.standardizedFileURL == app }
+        guard !running, !Store.isOverridden else { return }
+        let how = NSWorkspace.OpenConfiguration()
+        // No window from the last session either, nor the question macOS asks after a crash.
+        how.arguments = [Background.launchArgument, "-ApplePersistenceIgnoreState", "YES"]
+        how.activates = false
+        how.addsToRecentItems = false
+        let opened = DispatchSemaphore(value: 0)
+        NSWorkspace.shared.openApplication(at: app, configuration: how) { @Sendable _, _ in opened.signal() }
+        _ = opened.wait(timeout: .now() + 30)
     }
 }
 
@@ -73,17 +82,23 @@ enum Background {
 final class LoginItem {
     enum State: Equatable {
         case off, on
-        /// Registered, waiting for the person to allow it in System Settings.
+        /// The file is there, but the person turned it off in System Settings.
         case needsApproval
         case failed(String)
     }
 
     private(set) var state: State = .off
-    private let service = SMAppService.agent(plistName: Background.agentPlist)
-    /// Test runs keep the choice here instead of registering the agent.
-    private static let testKey = "login.item"
+    /// A failure, for Help > Report a Problem.
+    @ObservationIgnored var onFailure: ((any Error) -> Void)?
+    /// Test runs write next to their store, never in the person's folder.
+    let agent = LoginAgent(
+        folder: Store.isOverridden ? URL(fileURLWithPath: Store.url.path + "-LaunchAgents", isDirectory: true) : LoginAgent.standardFolder,
+        program: Bundle.main.executableURL ?? Bundle.main.bundleURL)
 
-    init() { reload() }
+    init() {
+        _ = try? agent.followApp()
+        reload()
+    }
 
     var isOn: Bool {
         get { state == .on || state == .needsApproval }
@@ -91,30 +106,22 @@ final class LoginItem {
     }
 
     func reload() {
-        if Store.isOverridden {
-            state = Preferences.defaults.bool(forKey: Self.testKey) ? .on : .off
+        guard agent.isInstalled else {
+            if case .failed = state {} else { state = .off }
             return
         }
-        switch service.status {
-        case .enabled: state = .on
-        case .requiresApproval: state = .needsApproval
-        default: if case .failed = state {} else { state = .off }
-        }
+        let refused = !Store.isOverridden && SMAppService.statusForLegacyPlist(at: agent.file) == .requiresApproval
+        state = refused ? .needsApproval : .on
     }
 
     private func set(_ on: Bool) {
-        if Store.isOverridden {
-            Preferences.defaults.set(on, forKey: Self.testKey)
-            reload()
-            return
-        }
+        state = .off
         do {
-            if on { try service.register() } else { try service.unregister() }
-            state = .off
+            if on { try agent.install() } else { try agent.remove() }
             reload()
         } catch {
             state = .failed(error.localizedDescription)
-            reload()
+            onFailure?(error)
         }
     }
 

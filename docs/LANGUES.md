@@ -49,4 +49,4 @@ Ensuite : relire les accords en français (un mot masculin à la place d'un fém
 
 ## Le widget
 
-Le widget a son propre paquet (l'extension `.appex`), donc son propre `Bundle.main`. Quand le ticket 13 le met dans l'app, `build.sh` doit compiler le même catalogue dans les `Resources` de l'extension, sinon il s'affichera en anglais sur un Mac français.
+Le widget a son propre paquet (l'extension `.appex`), donc son propre `Bundle.main`. `build.sh` y met les mêmes mots que dans l'app (`en.lproj`, `fr.lproj`), sinon il s'afficherait en anglais sur un Mac français. L'auto-test le vérifie.

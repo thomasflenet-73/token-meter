@@ -6,7 +6,7 @@ extension SelfTest {
     private static func settle() async { try? await Task.sleep(for: .seconds(0.8)) }
 
     /// A menu bar item by its title, and whether it can be chosen now.
-    private static func menuItem(_ title: String) -> NSMenuItem? {
+    static func menuItem(_ title: String) -> NSMenuItem? {
         func find(_ menu: NSMenu) -> NSMenuItem? {
             menu.update()
             for item in menu.items {

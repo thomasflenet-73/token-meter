@@ -87,12 +87,8 @@ enum SelfTest {
                 // Choices the second launch must find again (S-010, S-015, P-027: the mode stays on).
                 model.sidebar = .modeles
                 model.usage.period = .months12
-                if Features.widgetAndLogin {
-                    await widgetChecks(model)
-                    await backgroundChecks(model)
-                } else {
-                    await leftOutChecks(model)
-                }
+                await widgetChecks(model)
+                await backgroundChecks(model)
             }
 
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
@@ -276,9 +272,9 @@ enum SelfTest {
     private static func widgetChecks(_ model: AppModel) async {
         let usage = model.usage, activity = model.activity, feed = model.widget
         await usage.refreshNow()
-        let read = feed.file.flatMap(WidgetSnapshot.read)
+        let read = WidgetSnapshot.read(from: feed.file)
         check("S-027 the app writes the widget's file next to the test store, never in the real one",
-              read != nil && (feed.file?.path.hasPrefix("/tmp") ?? false))
+              read != nil && feed.file.path.hasPrefix("/tmp"))
         guard let read else { return }
         let o = usage.overview
         check("S-027 the widget's figures are Vue d'ensemble's (24 h, 7 and 30 days)",
@@ -286,6 +282,24 @@ enum SelfTest {
                 && abs(read.last30Days - o.last30Days.cost) < 1e-9 && read.last30Days > 0)
         check("S-027 the widget's projects are Vue d'ensemble's top projects",
               read.topProjects.map(\.name) == o.topProjects.map(\.name) && !read.topProjects.isEmpty)
+        // Ticket 08: the widget shows every agent, whatever the filter of the window.
+        if model.showsAgentFilter {
+            model.agentFilter = .codex
+            await usage.refreshNow()
+            let filtered = WidgetSnapshot.read(from: feed.file)
+            // Not `sameFigures`: the agents add up in any order, and the last decimals of a sum follow it.
+            let close = filtered.map { f in
+                f.levels == read.levels && f.topProjects.map(\.name) == read.topProjects.map(\.name)
+                    && zip([f.last24h, f.last7Days, f.last30Days] + f.topProjects.map(\.cost),
+                           [read.last24h, read.last7Days, read.last30Days] + read.topProjects.map(\.cost)).allSatisfy { abs($0 - $1) < 1e-9 }
+            } ?? false
+            check("S-027 with the window on one agent, the widget still counts every agent",
+                  close && abs(usage.overview.last30Days.cost - read.last30Days) > 1e-9,
+                  "24 h \(read.last24h) \(filtered?.last24h ?? -1), 7 d \(read.last7Days) \(filtered?.last7Days ?? -1), 30 d \(read.last30Days) \(filtered?.last30Days ?? -1), projects \(read.topProjects.map(\.name)) \(filtered?.topProjects.map(\.name) ?? []), levels \(filtered?.levels == read.levels)")
+            model.agentFilter = nil
+            await usage.refreshNow()
+        }
+        widgetBundleChecks()
         let today = DayKey(Store.today)
         check("S-027 the widget's map ends today", read.today == today.description)
         // Every case has the color of the same day on the Activité page in dollars.
@@ -317,6 +331,32 @@ enum SelfTest {
                 && WidgetCard.staleText(updatedAt: now.addingTimeInterval(-3600), now: now)?.contains(Formats.clock(now.addingTimeInterval(-3600))) == true)
     }
 
+    /// P-002: the extension `build.sh` made, in the app, or beside a lot's copy.
+    private static func widgetBundleChecks() {
+        let name = "TokenMeterWidget.appex"
+        let places = [Bundle.main.bundleURL.appending(path: "Contents/PlugIns/\(name)"),
+                      Bundle.main.bundleURL.deletingLastPathComponent().appending(path: name)]
+        guard let widget = places.first(where: { FileManager.default.fileExists(atPath: $0.path) }).flatMap(Bundle.init(url:)) else {
+            check("P-002 the widget is made with the app", false)
+            return
+        }
+        func info(_ key: String, _ bundle: Bundle) -> String? { bundle.object(forInfoDictionaryKey: key) as? String }
+        check("P-002 the widget has the app's version", ["CFBundleShortVersionString", "CFBundleVersion"].allSatisfy {
+            info($0, widget) != nil && info($0, widget) == info($0, .main)
+        })
+        // Every text of the widget in both languages: the app's own words, in the extension.
+        let same = ["en", "fr"].allSatisfy { language in
+            ["Localizable.strings", "Localizable.stringsdict"].allSatisfy { file in
+                func words(_ bundle: Bundle) -> Data? {
+                    bundle.resourceURL.flatMap { FileManager.default.contents(atPath: $0.appending(path: "\(language).lproj/\(file)").path) }
+                }
+                // English has no Localizable.strings: its sentences are the keys.
+                return words(widget) == words(.main) && (words(widget) != nil || (language, file) == ("en", "Localizable.strings"))
+            }
+        }
+        check("P-002 the widget holds the words in English and in French", same)
+    }
+
     /// S-025 and S-026: the window closes, Token Meter keeps feeding the widget,
     /// and opening it again brings the window back.
     private static func backgroundChecks(_ model: AppModel) async {
@@ -334,7 +374,7 @@ enum SelfTest {
         check("S-025 the window closed and the Dock icon goes, Token Meter still runs",
               !Background.dockWanted && Background.visibleWindows().isEmpty)
 
-        // A new answer while the window is closed still reaches the widget.
+        // A new answer while the window is closed still reaches the widget, at the next 5-minute turn.
         let feed = model.widget
         let before = feed.written?.last7Days ?? -1
         let project = Store.logsFolder.appending(path: "-Users-demo-Documents-Fond", directoryHint: .isDirectory)
@@ -343,10 +383,16 @@ enum SelfTest {
         try? FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
         try? line.write(to: project.appending(path: "\(id).jsonl"), atomically: false, encoding: .utf8)
         let added = ContinuousClock.now
-        while abs((feed.written?.last7Days ?? -1) - before - 0.014) > 1e-9, ContinuousClock.now - added < .seconds(8) {
+        while !model.activity.staleWhileHidden, ContinuousClock.now - added < .seconds(8) {
             try? await Task.sleep(for: .milliseconds(100))
         }
-        let onDisk = feed.file.flatMap(WidgetSnapshot.read)?.last7Days ?? -1
+        check("T-09 with no window, a new answer is read but the pages are not computed again",
+              model.activity.staleWhileHidden && feed.written?.last7Days == before)
+        model.usage.tick()
+        while abs((feed.written?.last7Days ?? -1) - before - 0.014) > 1e-9, ContinuousClock.now - added < .seconds(16) {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        let onDisk = WidgetSnapshot.read(from: feed.file)?.last7Days ?? -1
         check("S-025 with the window closed, a new answer reaches the widget's file (+0,014 $ on 7 days)",
               abs(onDisk - before - 0.014) < 1e-9, "\(before) -> \(onDisk)")
 
@@ -362,35 +408,32 @@ enum SelfTest {
         check("S-025 opening Token Meter again brings the window and the Dock icon back",
               NSApp.windows.contains { $0.canBecomeMain && $0.isVisible } && Background.dockWanted)
 
-        // S-026: the agent that starts Token Meter at login, without a window.
-        let agent = NSDictionary(contentsOf: Background.agentPlistURL)
-        check("S-026 the login agent is in the app and starts it with --fond",
-              agent?["BundleProgram"] as? String == "Contents/MacOS/TokenMeter"
-                && (agent?["ProgramArguments"] as? [String])?.contains(Background.launchArgument) == true
-                && agent?["RunAtLoad"] as? Bool == true, Background.agentPlistURL.path)
-        let login = model.loginItem
-        login.isOn = true
-        let on = login.state == .on
-        login.isOn = false
-        check("S-026 the login switch turns on and off (test runs never register the agent)", on && login.state == .off)
-    }
-
-    /// Until ticket 13 (`Features`): no widget file, no login agent, no Général
-    /// tab, and closing the last window quits like most single-window apps.
-    private static func leftOutChecks(_ model: AppModel) async {
-        // Give a load of the pages the time to finish: it would write the widget's file.
-        let start = ContinuousClock.now
-        while !model.usage.loaded, ContinuousClock.now - start < .seconds(5) {
+        // Ticket 11: Help > Report a Problem with the window closed opens it again, with its sheet.
+        NSApp.windows.first { $0.canBecomeMain && $0.isVisible }?.close()
+        try? await Task.sleep(for: .seconds(1))
+        let closed = Background.visibleWindows().isEmpty
+        if let item = menuItem(String(localized: "Report a Problem…")) { pressMenuItem(item) }
+        let asked = ContinuousClock.now
+        while !NSApp.windows.contains(where: { $0.isVisible && $0.attachedSheet != nil }), ContinuousClock.now - asked < .seconds(4) {
             try? await Task.sleep(for: .milliseconds(100))
         }
-        check("P-010 the pages loaded", model.usage.loaded)
-        check("P-010 the app writes no widget file", model.widget.file.map { !FileManager.default.fileExists(atPath: $0.path) } ?? true)
-        check("P-010 the app holds no login agent", !FileManager.default.fileExists(atPath: Background.agentPlistURL.path))
-        check("P-010 the app holds no widget", !FileManager.default.fileExists(
-            atPath: Bundle.main.bundleURL.appending(path: "Contents/PlugIns").path))
-        check("P-010 Réglages shows the Général tab with the price update only (the login switch waits for ticket 13)",
-              SettingsTab.shown.first == .general)
-        check("P-010 closing the last window quits", AppDelegate().applicationShouldTerminateAfterLastWindowClosed(NSApp))
+        check("P-035 with the window closed, Help > Report a Problem opens it with its sheet",
+              closed && NSApp.windows.contains { $0.isVisible && $0.attachedSheet != nil })
+        model.showsReport = false
+        try? await Task.sleep(for: .seconds(1))
+
+        // S-026: the file that opens Token Meter at login, without a window.
+        let login = model.loginItem
+        check("S-026 a test run writes the login file beside its store, never in the person's folder",
+              login.agent.folder.path.hasPrefix("/tmp") && login.state == .off && !login.agent.isInstalled)
+        login.isOn = true
+        let plist = NSDictionary(contentsOf: login.agent.file)
+        let program = (plist?["ProgramArguments"] as? [String]) ?? []
+        check("S-026 the login switch on writes a file that runs this app at login",
+              login.state == .on && plist?["RunAtLoad"] as? Bool == true
+                && program == [Bundle.main.executableURL?.path ?? "", LoginAgent.argument], program.joined(separator: " "))
+        login.isOn = false
+        check("S-026 the login switch off removes it", login.state == .off && !login.agent.isInstalled)
     }
 
     /// The same database, launched again (tools/selftest.sh runs it after the first pass).
@@ -401,8 +444,8 @@ enum SelfTest {
         check("S-007 the map has its numbers in under 1 s after launch", shown < 1, String(format: "%.2f s", shown))
         if let ref = Reference.load() {
             let total = sums(activity.usage)
-            // The first pass added two answers (S-008, and S-025 with the widget) and deleted a journal (S-009).
-            let added = Features.widgetAndLogin ? 2 : 1
+            // The first pass added two answers (S-008, and S-025) and deleted a journal (S-009).
+            let added = 2
             check("S-009 nothing was lost after the deleted journal", total.responses == ref.responses + added, "\(total.responses) vs \(ref.responses + added)")
         }
     }
