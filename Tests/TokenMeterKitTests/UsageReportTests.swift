@@ -188,7 +188,7 @@ private func span(_ project: String?, _ first: String, _ last: String) -> Sessio
         #expect(ModelName.display("claude-nova-1") == "Nova 1")
         #expect(ModelName.display("claude-opus") == "Opus")
         #expect(ModelName.display("claude-3-5-sonnet") == "claude-3-5-sonnet")
-        #expect(ModelName.display("gpt-x") == "gpt-x")
+        #expect(ModelName.display("gpt-x") == "GPT X")
         #expect(ModelName.family("claude-fable-5-2") == "fable")
         #expect(ModelName.family("claude-nova-1") == nil)
     }

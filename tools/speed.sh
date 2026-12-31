@@ -44,7 +44,7 @@ else
 fi
 env APP_LOGS=$empty/projects APP_CODEX_HOME=$empty/codex APP_STORE=$store \
   APP_LANGUAGE=en APP_REGION=en_FR APP_SELFTEST_SPEED_ONLY=$mb $extra \
-  $app --selftest &
+  $app -ApplePersistenceIgnoreState YES --selftest &
 pid=$!
 "$repo/tools/skip-reopen.sh" $pid &
 ( sleep 900 >/dev/null 2>&1; kill $pid 2>/dev/null && echo "stopped: no answer after 900 s" ) &

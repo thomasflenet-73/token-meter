@@ -169,7 +169,7 @@ struct OverviewView: View {
                     VStack(alignment: .leading, spacing: Space.sm) {
                         ForEach(shares) { item in
                             HStack(spacing: Space.sm) {
-                                ModelSwatch(color: AgentColor.color(item.id))
+                                AgentSwatch(agent: item.id)
                                 Text(item.name).lineLimit(1)
                                 Spacer(minLength: Space.md)
                                 Text(UsageText.detail(item.totals))

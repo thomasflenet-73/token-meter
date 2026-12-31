@@ -37,7 +37,7 @@ rm -rf $store*.agents.json(N) $store.erasing $store-prices $store-codex $store-d
   # Deleting it is not always enough: tools/skip-reopen.sh answers the alert if it shows.
   APP_LANGUAGE=${locale%%_*} APP_REGION=$locale APP_SNAPSHOT_PAGES=$only \
     APP_STORE=$store APP_SEED=1 APP_SNAPSHOT=$shots/$locale \
-    APP_COMPTEUR="$repo/Fixtures/compteur/Compteur.sqlite" $app "$@" &
+    APP_COMPTEUR="$repo/Fixtures/compteur/Compteur.sqlite" $app -ApplePersistenceIgnoreState YES "$@" &
   pid=$!
   "$repo/tools/skip-reopen.sh" $pid &
   ( sleep 1500 >/dev/null 2>&1; kill $pid 2>/dev/null && echo "stopped: no answer after 1500 s" ) &

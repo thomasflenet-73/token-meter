@@ -64,6 +64,7 @@ enum Snapshot {
                 if only?.contains("modeles") ?? true { await modelExtras(model, dir: dir, mode: mode) }
                 if only?.contains("reparation") ?? true { await repairExtras(model, dir: dir, mode: mode) }
                 if only?.contains("agents") ?? true { await agentExtras(model, dir: dir, mode: mode) }
+                if only?.contains("palette") ?? true { await paletteExtras(model, dir: dir, mode: mode) }
                 if only?.contains("format") ?? true { await formatExtras(model, dir: dir, mode: mode) }
             }
             if only == nil || only?.contains("discret") == true { await discreetShots(model, dir: dir) }
@@ -338,6 +339,43 @@ enum Snapshot {
         await settle()
     }
 
+    /// Ticket 10 (P-024): five agents and fifteen models, on every page that
+    /// colors them, the bubble of a full bar, and the narrowest window.
+    private static func paletteExtras(_ model: AppModel, dir: String, mode: String) async {
+        func settle() async { try? await Task.sleep(for: .seconds(0.8)) }
+        let usage = model.usage, today = DayKey(Store.today)
+        await usage.showSample(SampleUsage(today: today, calendar: ChartStyle.calendar))
+        for page in [SidebarItem.vueEnsemble, .agents, .modeles] {
+            model.sidebar = page
+            await settle()
+            capture(to: "\(dir)/palette-\(page.rawValue)-\(mode).png")
+        }
+        usage.hoveredModelDate = ChartStyle.calendar.date(byAdding: .day, value: -12, to: ChartStyle.date(today))
+        await settle()
+        capture(to: "\(dir)/palette-modeles-bulle-\(mode).png")
+        usage.hoveredModelDate = nil
+        model.sidebar = .projets
+        usage.selectedProject = usage.projects.first?.id
+        await settle()
+        capture(to: "\(dir)/palette-projet-\(mode).png")
+        usage.selectedProject = nil
+        if let window = NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }) {
+            let original = window.contentView?.bounds.size ?? NSSize(width: 1100, height: 720)
+            window.setContentSize(NSSize(width: 760, height: original.height))
+            model.sidebar = .modeles
+            await settle()
+            capture(to: "\(dir)/palette-modeles-etroit-\(mode).png")
+            // The whole table, every provider.
+            window.setContentSize(NSSize(width: original.width, height: 1240))
+            await settle()
+            capture(to: "\(dir)/palette-modeles-haut-\(mode).png")
+            window.setContentSize(original)
+        }
+        await usage.showSample(nil)
+        model.sidebar = .vueEnsemble
+        await settle()
+    }
+
     /// Modèles over 12 months (bars per week) and over 7 days.
     private static func modelExtras(_ model: AppModel, dir: String, mode: String) async {
         func settle() async { try? await Task.sleep(for: .seconds(1)) }
@@ -485,12 +523,21 @@ enum Snapshot {
         for project in report.projects(.all) { add(project.name); add(project.parent); add(project.path) }
         for usage in report.models(.all) { add(usage.name); add(usage.id) }
         for agent in (try? await model.engine.agents()) ?? [] { add(agent.info.name) }
+        // The made-up pages of ticket 10.
+        for row in SampleUsage(today: DayKey(Store.today), calendar: ChartStyle.calendar).snapshot.rows {
+            add(row.project)
+            add(ModelName.display(row.model))
+            add(AgentNames.name(row.agent))
+        }
         add("Token Meter")
         let parent = URL(fileURLWithPath: dir).deletingLastPathComponent()
         if let data = try? JSONSerialization.data(withJSONObject: words.sorted(), options: [.prettyPrinted]) {
             try? data.write(to: parent.appending(path: "data-words.json"))
         }
     }
+
+    /// True once the Mac refused a capture (no Screen Recording permission).
+    private static var captureRefused = false
 
     /// Captures the real window with screencapture, so glass, sidebars, and
     /// materials look exactly as on screen. That needs Screen Recording
@@ -511,8 +558,9 @@ enum Snapshot {
         let size = window.contentView?.bounds.size ?? .zero
         GridProbes.shared.write(to: path.replacingOccurrences(of: ".png", with: "-layout.json"), window: size)
         try? FileManager.default.removeItem(atPath: path)
-        // The first capture of a run sometimes misses the window. Try three times.
-        for _ in 1...3 {
+        // The first capture of a run sometimes misses the window. Try three times,
+        // then never again in this run: without the permission each try costs a second.
+        for _ in 0..<(captureRefused ? 0 : 3) {
             let shot = Process()
             shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
             shot.arguments = ["-x", "-o", "-l", String(window.windowNumber), path]
@@ -524,6 +572,7 @@ enum Snapshot {
             }
             Thread.sleep(forTimeInterval: 0.5)
         }
+        captureRefused = true
         guard let view = window.contentView?.superview ?? window.contentView,
               let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: rep)

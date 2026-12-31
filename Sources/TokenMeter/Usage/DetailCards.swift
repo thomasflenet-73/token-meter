@@ -97,7 +97,7 @@ struct AgentSplitCard: View {
                 ForEach(shares) { item in
                     VStack(alignment: .leading, spacing: Space.sm) {
                         HStack(spacing: Space.sm) {
-                            ModelSwatch(color: AgentColor.color(item.id))
+                            AgentSwatch(agent: item.id)
                             Text(item.name)
                             Spacer(minLength: Space.md)
                             Text(AgentText.cost(item.totals))

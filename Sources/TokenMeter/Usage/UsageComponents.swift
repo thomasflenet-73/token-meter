@@ -51,55 +51,23 @@ struct ProjectName: View {
     }
 }
 
-/// The color of each model in the charts, the table and a project's detail.
-/// The color of each agent (chapter 6: one color per agent). System colors
-/// for now, simple and apart; the final palette is chosen at
-/// ticket 10. This is the only place to change them, next to the models' colors.
+/// The color of each agent (chapter 6: one color per agent), the same on
+/// every page. An agent with no color of its own is gray.
 enum AgentColor {
-    static func color(_ agent: AgentID) -> Color {
-        switch agent {
-        case .claudeCode: .orange
-        case .codex: .teal
-        case .testAgent: .indigo
-        default: .gray
-        }
-    }
+    static func color(_ agent: AgentID) -> Color { UsagePalette.agents[agent] ?? ModelColor.unknown }
 }
 
-/// One color per model (every model, not families): the eight
-/// hues of the dataviz reference palette, in its order, go to the eight
-/// models that cost the most since the beginning; any other model is gray.
-/// The rank is taken over all time, so changing the period never repaints a
-/// model. Validated with the dataviz palette checks (light on #ECECEC, dark on
-/// #262626): neighbors stay apart, color-blind eyes included. Four light
-/// colors sit under 3:1 on the window: the legend, the bubble and the table
-/// name every model.
+/// One color per model (every model, never a group « Others »). It comes from
+/// the model's place among the models already seen (`SeenModels`), which never
+/// changes: neither the period, the filter, nor the cost of the day repaints a
+/// model. The legend, the bubble and the table always name it too.
 enum ModelColor {
-    static let slots: [Color] = [
-        Color(light: 0x2A78D6, dark: 0x3987E5),   // blue
-        Color(light: 0xEB6834, dark: 0xD95926),   // orange
-        Color(light: 0x1BAF7A, dark: 0x199E70),   // aqua
-        Color(light: 0xEDA100, dark: 0xC98500),   // yellow
-        Color(light: 0xE87BA4, dark: 0xD55181),   // magenta
-        Color(light: 0x008300, dark: 0x0CA30C),   // green
-        Color(light: 0x6250D6, dark: 0x9085E9),   // violet
-        Color(light: 0xE34948, dark: 0xE66767),   // red
-    ]
-    /// Models past the eighth, and models with no price.
-    static let other = Color(light: 0x8A8984, dark: 0x8F8E88)
+    /// A response whose log names no model.
+    static let unknown = Color(light: 0x8A8984, dark: 0x8F8E88)
 
-    /// The slot of every priced model, by cost over all time: 0 is the most expensive.
-    static func slots(_ allTime: [ModelUsage]) -> [String: Int] {
-        var result: [String: Int] = [:]
-        for (index, model) in allTime.filter(\.hasPrice).sorted(by: { $0.cost > $1.cost }).enumerated() {
-            result[model.id] = index
-        }
-        return result
-    }
-
-    static func color(slot: Int?) -> Color {
-        guard let slot, slots.indices.contains(slot) else { return other }
-        return slots[slot]
+    static func color(place: Int?) -> Color {
+        guard let place else { return unknown }
+        return UsagePalette.models[place % UsagePalette.models.count]
     }
 }
 
@@ -112,6 +80,50 @@ struct ModelSwatch: View {
             .fill(color)
             .frame(width: ChartStyle.swatch, height: ChartStyle.swatch)
             .accessibilityHidden(true)
+    }
+}
+
+/// A small square in an agent's color, next to its name: agents are square,
+/// models are round, so the two never mix when they sit side by side.
+struct AgentSwatch: View {
+    let agent: AgentID
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 2, style: .continuous)
+            .fill(AgentColor.color(agent))
+            .frame(width: ChartStyle.swatch, height: ChartStyle.swatch)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Views one after the other, on as many lines as they need (a long legend).
+struct FlowLayout: Layout {
+    /// 12 and 4 on the grid, as `Space.md` and `Space.xs` (a layout runs off the main actor).
+    var spacing: CGFloat = 12
+    var lineSpacing: CGFloat = 4
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let places = places(subviews, width: proposal.width ?? .infinity)
+        return CGSize(width: places.map(\.maxX).max() ?? 0, height: places.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, place) in zip(subviews, places(subviews, width: bounds.width)) {
+            view.place(at: CGPoint(x: bounds.minX + place.minX, y: bounds.minY + place.minY), proposal: ProposedViewSize(place.size))
+        }
+    }
+
+    private func places(_ subviews: Subviews, width: CGFloat) -> [CGRect] {
+        var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, result: [CGRect] = []
+        for view in subviews {
+            var size = view.sizeThatFits(.unspecified)
+            size.width = min(size.width, width)
+            if x > 0, x + size.width > width { x = 0; y += line + lineSpacing; line = 0 }
+            result.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+            x += size.width + spacing
+            line = max(line, size.height)
+        }
+        return result
     }
 }
 

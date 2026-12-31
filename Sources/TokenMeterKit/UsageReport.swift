@@ -471,17 +471,63 @@ public enum ModelName {
         return parts.dropLast().joined(separator: "-")
     }
 
-    /// "claude-opus-5-5" -> "Opus 5.5", "claude-haiku-4-5" -> "Haiku 4.5",
-    /// "claude-nova-1" -> "Nova 1". Any other shape stays as it is.
+    /// The id without the service it went through: "anthropic/claude-opus-5-5"
+    /// and "us.anthropic.claude-opus-5-5-20260110-v1:0" -> "claude-opus-5-5".
+    public static func bare(_ key: String) -> String {
+        let last = key.split(separator: "/").last.map(String.init) ?? key
+        guard let range = last.range(of: "anthropic.") else { return last }
+        let id = String(last[range.upperBound...])
+        return Self.key(id.replacing(/-v[0-9]+(:[0-9]+)?$/, with: ""))
+    }
+
+    /// "claude-opus-5-5" -> "Opus 5.5", "claude-nova-1" -> "Nova 1",
+    /// "gpt-5.1-codex-mini" -> "GPT-5.1 Codex Mini", "gemini-3.1-pro-preview" ->
+    /// "Gemini 3.1 Pro Preview". A Claude id of another shape and a model whose
+    /// publisher is not known stay as they are.
     public static func display(_ key: String, lang: Lang = .current) -> String {
         if key == unknown { return lang.text("Unknown model", comment: "A response whose log names no model") }
-        guard key.hasPrefix("claude-") else { return key }
-        let parts = key.dropFirst("claude-".count).split(separator: "-").map(String.init)
+        let id = bare(key)
+        guard id.hasPrefix("claude-") else { return ModelProvider(model: key) == .other ? key : title(id) }
+        let parts = id.dropFirst("claude-".count).split(separator: "-").map(String.init)
         guard let family = parts.first, !family.isEmpty, family.allSatisfy(\.isLetter),
-              parts.dropFirst().allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isASCIIDigit) }) else { return key }
+              parts.dropFirst().allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isASCIIDigit) }) else { return id }
         let version = parts.dropFirst().joined(separator: ".")
         let title = family.prefix(1).uppercased() + family.dropFirst()
         return version.isEmpty ? title : "\(title) \(version)"
+    }
+
+    /// Words written in capitals, or with their own capitals.
+    private static let words = ["gpt": "GPT", "chatgpt": "ChatGPT", "glm": "GLM", "deepseek": "DeepSeek", "minimax": "MiniMax",
+                                "qwq": "QwQ", "vl": "VL", "cli": "CLI", "fim": "FIM", "er": "ER", "api": "API", "it": "IT"]
+
+    /// The readable name of a model that is not a Claude: each word with its
+    /// capital, "5-2" written 5.2, and the number after GPT or GLM tied by a hyphen.
+    private static func title(_ id: String) -> String {
+        // "o3", "o4-mini": OpenAI writes them in lowercase.
+        if id.first == "o", id.dropFirst().first?.isASCIIDigit == true { return id }
+        // A dated version keeps its date, apart from the version number:
+        // "gpt-5-2025-08-07" is GPT-5 2025-08-07, "…-preview-05-20" is … Preview 05-20.
+        if let date = id.firstMatch(of: /-((?:[0-9]{4}-)?[0-9]{2}-[0-9]{2})$/) {
+            return title(String(id[..<date.range.lowerBound])) + " " + date.1
+        }
+        var out: [String] = []
+        for part in id.split(separator: "-").map(String.init) {
+            let short = part.count <= 2 && part.allSatisfy(\.isASCIIDigit)
+            if short, let last = out.last, last.count <= 2, last.allSatisfy(\.isASCIIDigit) {
+                out[out.count - 1] = last + "." + part
+            } else if let word = words[part.lowercased()] {
+                out.append(word)
+            } else if part.first?.isASCIIDigit == true {
+                // "4o" stays, "32b" is a size: 32B.
+                out.append(part.last == "b" ? part.uppercased() : part)
+            } else {
+                out.append(part.prefix(1).uppercased() + part.dropFirst())
+            }
+        }
+        if out.count > 1, ["GPT", "GLM"].contains(out[0]), out[1].first?.isASCIIDigit == true {
+            out[0] += "-" + out.remove(at: 1)
+        }
+        return out.joined(separator: " ")
     }
 
     /// "opus", "fable", "sonnet", "haiku", or nil: the charts color a model by its family.

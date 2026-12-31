@@ -17,6 +17,10 @@ public struct AgentID: RawRepresentable, Hashable, Comparable, Sendable, Express
 
     public static let claudeCode: AgentID = "claude-code"
     public static let codex: AgentID = "codex"
+    // Agents whose reader comes with a later ticket: their name and their color are ready.
+    public static let copilot: AgentID = "copilot"
+    public static let openCode: AgentID = "opencode"
+    public static let geminiCLI: AgentID = "gemini-cli"
     /// A small fake agent the tests use to prove two readers never mix.
     public static let testAgent: AgentID = "test-agent"
 }
@@ -505,6 +509,9 @@ public enum AgentNames {
         switch id {
         case .claudeCode: ClaudeCodeReader.info.name
         case .codex: CodexReader.info.name
+        case .copilot: "Copilot"
+        case .openCode: "OpenCode"
+        case .geminiCLI: "Gemini CLI"
         case .testAgent: TestAgentReader.info.name
         default: id.rawValue
         }

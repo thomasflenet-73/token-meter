@@ -2,21 +2,20 @@ import AppKit
 import SwiftUI
 
 /// The five colors of the carte de chaleur: level 0 is an empty case (a day
-/// with no activity), levels 1 to 4 run from the palest to the deepest orange.
+/// with no activity), levels 1 to 4 run from the palest to the deepest raspberry.
 ///
-/// The palette stays Claude orange whatever accent people pick: the map is the
+/// The palette stays raspberry whatever accent people pick: the map is the
 /// face of the app, and each step was tuned to stay apart from its neighbors.
-/// A palette derived from any of the twelve accents could not promise that
-/// (yellow and graphite would merge). See design/DESIGN-SYSTEM.md.
+/// A palette derived from any of the accents could not promise that
+/// (yellow and graphite would merge).
 ///
 ///     rect.fill(HeatmapPalette.fill(level: level))
 ///     rect.overlay(HeatmapPalette.outline(level: level).map { shape.strokeBorder($0, lineWidth: 1) })
 ///
 /// Four values per level (light, dark, Increase Contrast in each). The empty
 /// case is translucent, so it never merges with the window background. With
-/// Increase Contrast on, `outline(level:)` gives every case a contour, as
-/// S-004 asks; otherwise it is clear. The hex tables are read by
-/// design/palette_sheet.py to draw design/palette.png: keep their format.
+/// Increase Contrast on, `outline(level:)` gives every case a contour;
+/// otherwise it is clear.
 public enum HeatmapPalette {
     /// Level 0 (empty) then levels 1 to 4.
     public static let levels = 0...4
@@ -24,21 +23,21 @@ public enum HeatmapPalette {
     /// Corner radius of a case, in points.
     public static let caseRadius: CGFloat = 2
 
-    // Fills of levels 1 to 4 (opaque), one array per line.
-    public static let lightFill: [UInt32] = [0xF0AC8E, 0xE58A63, 0xC95F3A, 0x8F3A20]
-    public static let darkFill: [UInt32] = [0x7B4A37, 0xA55639, 0xD0693F, 0xF7A07A]
-    public static let lightHCFill: [UInt32] = [0xEE9A78, 0xE0794F, 0xB84C28, 0x6E2B16]
-    public static let darkHCFill: [UInt32] = [0x8C5239, 0xB35E3C, 0xE57C52, 0xFFB794]
-    // Level 0 (empty) is not a fixed color: it is a warm ink laid over whatever
+    // Levels 1 to 4: light, dark, then the same two with Increase Contrast.
+    public static let lightFill: [UInt32] = [0xF7A2B9, 0xEC7C9E, 0xCF4F7B, 0x932D52]
+    public static let darkFill: [UInt32] = [0x7F4355, 0xAA4A69, 0xD75883, 0xFF93B2]
+    public static let lightHCFill: [UInt32] = [0xF58EAC, 0xE76992, 0xBD3A6B, 0x71203E]
+    public static let darkHCFill: [UInt32] = [0x91495F, 0xB95173, 0xEC6C95, 0xFFB0C5]
+    // Level 0 (empty) is not a fixed color: it is a faint ink laid over whatever
     // is behind (window gray, white, card), so it stays about 1.2:1 or more from
     // any background. Order: light, dark, light HC, dark HC.
-    public static let emptyInk: [UInt32] = [0x2B1D14, 0xFFEBDD, 0x2B1D14, 0xFFEBDD]
+    public static let emptyInk: [UInt32] = [0x26181D, 0xFFE9EF, 0x26181D, 0xFFE9EF]
     public static let emptyAlpha: [Double] = [0.11, 0.10, 0.14, 0.14]
     // Contours, used in Increase Contrast only. Empty cases get a gray one.
-    public static let lightHCOutline: [UInt32] = [0x6E6762, 0x5A2813, 0x5A2813, 0x3F1A0A, 0x2B1106]
-    public static let darkHCOutline: [UInt32] = [0x9A948F, 0xFFD9C6, 0xFFD9C6, 0xFFE8DC, 0xFFFFFF]
+    public static let lightHCOutline: [UInt32] = [0x6E6568, 0x5A1833, 0x5A1833, 0x3F0F23, 0x2B0716]
+    public static let darkHCOutline: [UInt32] = [0x9A9094, 0xFFD3DF, 0xFFD3DF, 0xFFE5EC, 0xFFFFFF]
 
-    /// The fill of a case. 0 is empty, 1 to 4 are the four oranges. Out of range
+    /// The fill of a case. 0 is empty, 1 to 4 are the four colors. Out of range
     /// values are clamped.
     public static func fill(level: Int) -> Color {
         let i = clamp(level)

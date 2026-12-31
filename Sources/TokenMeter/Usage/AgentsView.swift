@@ -129,7 +129,7 @@ struct AgentName: View {
 
     var body: some View {
         HStack(spacing: Space.sm) {
-            ModelSwatch(color: AgentColor.color(agent.id))
+            AgentSwatch(agent: agent.id)
             Text(agent.name)
                 .foregroundStyle(agent.enabled ? .primary : .secondary)
         }
