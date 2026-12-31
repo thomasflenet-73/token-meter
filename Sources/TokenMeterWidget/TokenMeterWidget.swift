@@ -52,7 +52,7 @@ struct Provider: TimelineProvider {
     }
 
     static func read() -> WidgetSnapshot? {
-        WidgetSnapshot.sharedFile.flatMap(WidgetSnapshot.read)
+        WidgetSnapshot.read(from: WidgetSnapshot.sharedFile)
     }
 }
 

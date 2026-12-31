@@ -50,8 +50,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// The tabs the app shows: every one. Général holds the price update;
-    /// the login switch joins it with ticket 13 (`Features`).
+    /// The tabs the app shows: every one.
     static var shown: [SettingsTab] { allCases }
 
     var title: String {

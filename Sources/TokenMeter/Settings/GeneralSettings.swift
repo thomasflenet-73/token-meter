@@ -1,8 +1,8 @@
 import TokenMeterKit
 import SwiftUI
 
-/// Réglages > Général: the daily update of the prices (P-014). Opening at
-/// login (S-026) joins it with the widget (ticket 13, `Features`). The check for
+/// Réglages > Général: opening at login (S-026) and the daily update of
+/// the prices (P-014). The check for
 /// new versions (P-031) shows once it has somewhere to look (`ReleaseSource`).
 struct GeneralSettings: View {
     @Environment(AppModel.self) private var model
@@ -10,7 +10,7 @@ struct GeneralSettings: View {
     @AppStorage(ReleaseChecker.enabledKey, store: Preferences.defaults) private var checkReleases = true
 
     var body: some View {
-        if Features.widgetAndLogin { LoginSettings() }
+        LoginSettings()
         Section {
             Toggle("Update Prices Every Day", isOn: $updatePrices)
         } footer: {
@@ -37,7 +37,7 @@ struct GeneralSettings: View {
 }
 
 /// Start Token Meter at login, in the background, so the desktop widget
-/// stays up to date (S-026). Only with `Features.widgetAndLogin`.
+/// stays up to date (S-026).
 struct LoginSettings: View {
     @Environment(AppModel.self) private var model
 

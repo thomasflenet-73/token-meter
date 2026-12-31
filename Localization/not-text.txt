@@ -51,3 +51,6 @@ ProblemReport.swift | Token Meter %arg (%arg) | the app's name and version: the 
 ProblemReport.swift | macOS %arg | the system's name and version: the same in every language
 ReleaseChecker.swift | brew update && brew upgrade %arg/apps/token-meter && token-meter | a command for Terminal: the same in every language
 ReleaseChecker.swift | bad release | an internal reason code of a refused version.json, never shown as is
+LoginAgent.swift | Label | a key of the login agent's file, never shown
+LoginAgent.swift | Aqua | the kind of session the login agent runs in, macOS's own word
+WidgetSnapshot.swift | Library/Application Support/Token Meter/Widget | the folder of the widget's file

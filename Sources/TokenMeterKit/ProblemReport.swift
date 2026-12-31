@@ -5,7 +5,7 @@ import Foundation
 /// path or a figure.
 public struct Problem: Sendable, Equatable, Codable {
     public enum Doing: String, Sendable, Codable, CaseIterable {
-        case openingDatabase, repairingDatabase, readingLogs, backingUp, restoring, importing, erasing, explaining
+        case openingDatabase, repairingDatabase, readingLogs, backingUp, restoring, importing, erasing, explaining, settingLogin
     }
 
     public var at: Date
@@ -62,6 +62,7 @@ public struct Problem: Sendable, Equatable, Codable {
         case .importing: lang.text("Importing Compteur’s history, \(date)", comment: "Problem report: what failed, then when")
         case .erasing: lang.text("Erasing the data, \(date)", comment: "Problem report: what failed, then when")
         case .explaining: lang.text("Explaining an amount, \(date)", comment: "Problem report: what failed, then when")
+        case .settingLogin: lang.text("Changing Open Token Meter at Login, \(date)", comment: "Problem report: what failed, then when")
         }
     }
 }

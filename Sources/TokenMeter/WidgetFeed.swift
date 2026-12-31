@@ -9,34 +9,34 @@ import WidgetKit
 /// dozen times a day). So the file is written at every load, but WidgetKit is
 /// asked at most once every `reloadInterval`, and only when a figure changed;
 /// a change inside that interval waits for its end. The widget also reads the
-/// file by itself every 15 minutes. Test runs (APP_STORE) write next to their
+/// file by itself every 15 minutes. Turning discreet mode on or off does not
+/// wait (`reloadNow`): names must leave the desktop at once. Test runs (APP_STORE) write next to their
 /// store and never touch the real widget.
 final class WidgetFeed {
     static let reloadInterval: TimeInterval = 10 * 60
 
-    /// Where the file goes: the App Group container, or the test store's folder.
-    let file: URL?
+    /// Where the file goes: `WidgetSnapshot.sharedFile`, or beside the test store.
+    let file: URL
     private(set) var written: WidgetSnapshot?
     private(set) var lastReload: Date?
     private(set) var reloads = 0
     private var pending: Task<Void, Never>?
     private let reloadsWidget: Bool
 
-    init(file: URL?, reloadsWidget: Bool) {
+    init(file: URL, reloadsWidget: Bool) {
         self.file = file
         self.reloadsWidget = reloadsWidget
     }
 
     static func forStore() -> WidgetFeed {
         if Store.isOverridden {
-            return WidgetFeed(file: Store.url.deletingLastPathComponent().appending(path: "TokenMeter-widget.json"),
+            return WidgetFeed(file: URL(fileURLWithPath: Store.url.path + "-widget.json"),
                               reloadsWidget: false)
         }
         return WidgetFeed(file: WidgetSnapshot.sharedFile, reloadsWidget: true)
     }
 
     func publish(_ snapshot: WidgetSnapshot, now: Date = .now) {
-        guard let file else { return }
         let changed = !snapshot.sameFigures(as: written)
         do { try snapshot.write(to: file) } catch { return }
         written = snapshot
@@ -47,10 +47,18 @@ final class WidgetFeed {
         } else if pending == nil {
             pending = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(wait))
+                guard !Task.isCancelled else { return }
                 self?.pending = nil
                 self?.reload(now: .now)
             }
         }
+    }
+
+    /// Draws the widget again without waiting for the 10 minutes.
+    func reloadNow() {
+        pending?.cancel()
+        pending = nil
+        reload(now: .now)
     }
 
     /// Seconds before the next reload may happen: 0 when it may happen now.

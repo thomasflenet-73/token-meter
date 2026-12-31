@@ -8,7 +8,8 @@ import SwiftUI
 //   APP_LOGS=<dir> TokenMeter       read Claude Code's logs in this folder only, no other agent (only with APP_STORE)
 //   APP_TODAY=2026-12-01 TokenMeter pretend today is this day (only with APP_STORE), for stable snapshots
 //   APP_SNAPSHOT=<dir> TokenMeter   save a PNG of every sidebar page and Settings tab in light and dark mode, then quit
-//   TokenMeter --fond               start without a window or Dock icon (the login agent, S-026; off until ticket 13)
+//   TokenMeter --fond               start without a window or Dock icon (at login, S-026)
+//   TokenMeter --login              what the login agent runs: opens the app with --fond and quits (LoginRelay)
 //   TokenMeter --selftest           run the self-test on a /tmp store and quit with 0 or 1 (tools/selftest.sh)
 //   APP_CRASHES=<dir> TokenMeter    the crash reports Help > Report a Problem reads (only with APP_STORE, else none)
 //   APP_ACCENT=<id> TokenMeter      run with another accent from Theme.all (UI/Theme.swift)
@@ -17,6 +18,14 @@ import SwiftUI
 //   APP_LANGUAGE=fr APP_REGION=fr_FR TokenMeter  words and numbers of another language and region (only with APP_STORE)
 
 @main
+enum Launch {
+    /// Before anything of the app exists: `--login` never opens the database.
+    static func main() {
+        if LoginRelay.requested { return LoginRelay.run() }
+        TokenMeterApp.main()
+    }
+}
+
 struct TokenMeterApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel()
@@ -42,10 +51,9 @@ struct TokenMeterApp: App {
                 .themed()
                 .overlay { if GridOverlay.enabled { GridOverlay() } }
                 .frame(minWidth: 760, minHeight: 480)
+                .background { if Background.closesFirstWindow { FirstWindowCloser() } }
         }
         .defaultSize(width: 1100, height: 720)
-        // Started at login by the launch agent (S-026): no window, only the widget's feed.
-        .defaultLaunchBehavior(Background.launchedHidden ? .suppressed : .automatic)
         .windowToolbarStyle(.unified)
         .commands {
             SidebarCommands()
@@ -128,6 +136,11 @@ struct TokenMeterApp: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // Opened at login (S-026): no icon in the Dock, not even for a moment.
+        if Background.launchedHidden { NSApp.setActivationPolicy(.accessory) }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         let center = NotificationCenter.default
         center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
@@ -151,8 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// S-025: closing the window keeps Token Meter running for the widget.
-    /// Without the widget (`Features`), closing the window quits.
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { !Features.widgetAndLogin }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     /// Opening Token Meter while it runs without a window (Finder, Spotlight,
     /// Launchpad, Dock): SwiftUI opens the window again, and the Dock icon comes back.

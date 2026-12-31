@@ -88,6 +88,8 @@ final class AppModel {
             Preferences.defaults.set(discreet, forKey: Self.discreetKey)
             DiscreetMenuState.shared.update(discreet)
             usage.setDiscreet(discreet)
+            // The widget follows at once, not at its next turn: it may show projects on the desktop.
+            widget.reloadNow()
         }
     }
     static let discreetKey = "discreet.on"
@@ -186,9 +188,7 @@ final class AppModel {
         // Ticket 08: the widget shows every agent, whatever the filter of the window.
         usage.onLoaded = { [activity, usage, widget, weak self] in
             self?.followAgents()
-            if Features.widgetAndLogin {
-                widget.publish(.make(usage: activity.allUsage, today: DayKey(Store.today), overview: usage.unfilteredOverview(), now: .now))
-            }
+            widget.publish(.make(usage: activity.allUsage, today: DayKey(Store.today), overview: usage.unfilteredOverview(), now: .now))
         }
         // After every load, the banner of a replaced database (P-015) follows too.
         activity.onRefresh = { [usage, weak self] in
@@ -197,6 +197,7 @@ final class AppModel {
         }
         // P-035: failures the pages do not show are kept for Help > Report a Problem.
         engine.onProblem { [weak self] problem in Task { @MainActor in self?.note(problem) } }
+        loginItem.onFailure = { [weak self] in self?.note(Problem($0, doing: .settingLogin)) }
         // The engine starts here, not with the window: started at login, there is none (S-026).
         activity.start()
         if discreet {

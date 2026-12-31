@@ -96,7 +96,12 @@ enum Snapshot {
                 model.holdsRelease = false
                 model.discreet = false
             }
-            if Features.widgetAndLogin, only == nil || only?.contains("widget") == true { widgetShots(model.widget, dir: dir) }
+            if only == nil || only?.contains("widget") == true {
+                widgetShots(model.widget, dir: dir)
+                model.discreet = true
+                widgetShots(model.widget, dir: dir, discreet: true)
+                model.discreet = false
+            }
             ActivityModel.MeasureStore.reset()
             Preferences.PeriodChoice.reset()
             Preferences.Page.reset()
@@ -580,8 +585,9 @@ enum Snapshot {
     /// The desktop widget (S-027), drawn from the file the app just wrote for it:
     /// widget-<medium|large>-<light|dark>.png, the same without color as the
     /// desktop shows it behind other windows (-vibrant), an old file (-ancien),
-    /// and the widget before Token Meter's first file (widget-vide).
-    private static func widgetShots(_ feed: WidgetFeed, dir: String) {
+    /// and the widget before Token Meter's first file (widget-vide). With the
+    /// discreet mode on, the large one again, the only size with projects (-discret).
+    private static func widgetShots(_ feed: WidgetFeed, dir: String, discreet: Bool = false) {
         guard let snapshot = feed.written else {
             print("SNAPSHOT no widget file")
             return
@@ -610,10 +616,15 @@ enum Snapshot {
                     try? png.write(to: URL(fileURLWithPath: path))
                     print("SNAPSHOT \(path)")
                 }
+                if discreet {
+                    if size == .large { shot("widget-large-discret", WidgetCard(snapshot: snapshot, size: size, now: now)) }
+                    continue
+                }
                 shot("widget-\(size.rawValue)", WidgetCard(snapshot: snapshot, size: size, now: now))
                 shot("widget-\(size.rawValue)-vibrant", WidgetCard(snapshot: snapshot, size: size, now: now, vibrant: true))
                 shot("widget-\(size.rawValue)-ancien", WidgetCard(snapshot: old, size: size, now: now))
             }
+            if discreet { continue }
             let frame = sizes[.medium]!
             let empty = WidgetCard(snapshot: nil, size: .medium, now: now)
                 .padding(16).frame(width: frame.width, height: frame.height)
