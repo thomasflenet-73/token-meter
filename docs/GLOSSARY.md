@@ -47,6 +47,10 @@ Les mots vivent dans le catalogue `Localization/Localizable.xcstrings` : la clé
 | Projet 1 | Project 1 | Le nom d'un projet en mode discret | anonyme, projet caché / anonymous |
 | Dossier choisi | Chosen Folder | Le dossier qu'on a donné à un agent dans Réglages > Agents ; il remplace les dossiers trouvés | dossier personnalisé / custom folder |
 | Prix corrigé | Price set by hand | Un prix donné à la main dans Réglages > Prix ; il vaut pour tous les jours du modèle | prix personnalisé, surcharge / custom price, override |
+| D'où vient ce chiffre ? | Where Does This Number Come From? | Le panneau qu'ouvre un clic sur un montant : ses réponses, ses prix, ce qui a été mis de côté | détail du coût, explication / breakdown, cost details |
+| Ligne en double | Repeated log line | Une ligne de journal qui répète une réponse déjà comptée ; elle est mise de côté | copie, redondance / duplicate, copy |
+| Coût annoncé | Announced cost | Le coût qu'un agent écrit lui-même dans ses journaux, montré à côté du nôtre | coût réel, vrai coût / actual cost |
+| Prix appliqué | Price applied | Le prix d'un million de tokens qui a servi pour une réponse, celui de son jour | tarif / rate |
 | Nouvelle version | New version | Une version de Token Meter plus récente que celle qui tourne ; un bandeau l'annonce | mise à niveau, release / upgrade, release |
 | Dernières erreurs | Last errors | Ce qui a échoué dans Token Meter, gardé pour le texte de « Signaler un problème » | journal, incidents / log, incidents |
 

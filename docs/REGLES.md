@@ -76,7 +76,7 @@ En dollars par million de tokens. Claude : https://platform.claude.com/docs/en/a
 - **Modes d'OpenAI** : rapide × 2, économique (`flex`) × 0,5, `ultrafast` × 3 puis × 6 à partir du 2027-03-01 à 8 h UTC, sur les modèles où la page les donne. Un mode sans prix publié, ou un mode sans prix pour les longs prompts quand le prompt est long : prix inconnu.
 - **Région** (`inference_geo: "us"`) : tous les prix par token × 1,1 sur les modèles où l'éditeur le dit (chez Anthropic, à partir d'Opus 4.6 et Sonnet 4.6 ; chez OpenAI, les modèles sortis à partir du 2026-03-05 ; un modèle d'OpenAI dont la date de sortie n'est pas connue ne paie pas le supplément). Les recherches web ne changent pas.
 - **DeepSeek** : models.dev donne le prix hors pointe. En semaine de 1 h à 4 h et de 6 h à 10 h UTC, tout coûte le double (https://api-docs.deepseek.com/quick_start/pricing, lu le 2026-12-27). Les jours fériés chinois, qui sont hors pointe, ne sont pas connus : ils comptent comme des jours de semaine.
-- **Recherches web** : 0,01 $ chez Anthropic et chez OpenAI. Ailleurs, prix inconnu.
+- **Recherches web** : 0,01 $ chez Anthropic et chez OpenAI. Ailleurs, prix inconnu, pour la seule réponse qui a cherché : les totaux de la base séparent les réponses avec et sans recherche, sinon une recherche sans prix cacherait le coût de ses voisines.
 - Les multiplicateurs s'ajoutent : mode rapide et région ensemble font × 2 × 1,1.
 - Une réponse au prix inconnu compte dans les réponses, les tokens et les recherches web, jamais dans le coût.
 - Le coût n'est jamais stocké : il se calcule au moment de la question, à partir des tokens bruts et de la table du moment.
@@ -185,6 +185,19 @@ En dollars par million de tokens. Claude : https://platform.claude.com/docs/en/a
 - Dernier jour lu : le dernier jour où l'agent a une réponse ; sans aucune réponse, le jour où son journal le plus récent a changé (jamais après aujourd'hui).
 - Un agent coupé : « Coupé », grisé, hors des totaux et de la part ; si le filtre était sur lui, il revient à tous les agents.
 - L'en-tête de la page compte les agents non coupés.
+
+## D'où vient ce chiffre ? (P-025)
+
+- Un clic sur un montant en dollars ouvre le panneau, sur les cinq pages : chiffres, listes, tableaux, barres des graphiques, et la petite carte de Vue d'ensemble quand la mesure est Dollars. Sur la grande carte d'Activité, un clic ouvre toujours le détail du jour, dont les montants se cliquent. Les bulles de survol ne se cliquent pas, leur barre oui. ⌘I (menu Présentation) explique le montant principal de la page, sans la souris.
+- `AmountScope` dit quel montant : ses jours, son projet, son modèle ou fournisseur, son agent, son heure ou son jour de la semaine. Le panneau relit dans la base les réponses de ce montant, une par une, avec les mêmes règles que les pages (jour au fuseau du Mac, agents coupés dehors, prix du jour de la réponse).
+- Une réponse prend le prix du début de son quart d'heure, comme dans les totaux, pour que les deux tombent juste.
+- Les dix réponses les plus chères sont listées ; les autres font une seule ligne. Les centimes de chaque liste sont répartis au plus grand reste (`Cents.split`) : la somme des lignes affichées est le montant cliqué, au centime. Un montant de moins d'un demi-centime s'écrit « < 0,01 $ ».
+- Prix appliqués : une ligne par modèle et par prix (jour, mode, longue demande, région, heures de pointe), avec tokens × prix = coût, d'où vient le prix et sa date.
+- Une moyenne (jours les plus actifs, moyenne par jour actif) montre en grand la moyenne cliquée, puis la somme et le nombre de jours qui la divise.
+- Doublons : le nombre de lignes de journal en plus de la première pour chaque réponse. Leurs tokens ne sont pas gardés : seul leur nombre est donné.
+- Coût annoncé par un agent : montré à côté du nôtre, pour les mêmes réponses, jamais à sa place. Aucun des deux agents lus aujourd'hui n'en annonce.
+- Une réponse est nommée par sa date, son projet, son modèle et le début de sa session, jamais par ce qu'elle dit (la base ne le garde pas). En mode discret, le projet est « Projet 1 ».
+- Un modèle affiche « Prix inconnu » quand aucune de ses réponses n'a de prix, comme un agent. S'il n'en manque qu'une partie, son coût connu s'affiche, et le panneau dit combien de réponses n'y sont pas.
 
 ## Annoncer une nouvelle version (P-031)
 

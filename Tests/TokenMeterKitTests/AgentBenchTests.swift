@@ -36,6 +36,13 @@ func pagesOnACopyOfTheRealDatabase() async throws {
     for a in agents {
         print("BENCH08 agent \(a.info.id): enabled \(a.enabled), responses \(a.responses), sessions \(a.sessions), incomplete \(a.incompleteSessions), unrecognized \(a.unrecognizedLines)")
     }
+    // Ticket 12: « D'où vient ce chiffre ? », from the smallest amount to every response.
+    for span in [AmountScope.Span.day(today), .period(.days30, today: today), .period(.months12, today: today), .period(.all, today: today)] {
+        let t = clock.now
+        let origin = try await engine.origin(of: AmountScope(span))
+        print("BENCH12 origin of \(origin.totals.responses) responses, \(origin.lines.count) prices: \(ms(clock.now - t))")
+        if case .period(.all, _) = span { #expect(abs(origin.totals.cost - report.totals(.all).cost) < 1e-6) }
+    }
     extra(engine: engine, report: report, agents: agents, best: best, ms: ms)
     engine.stop()
     try await Task.sleep(for: .milliseconds(300))

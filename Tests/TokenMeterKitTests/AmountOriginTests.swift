@@ -259,4 +259,59 @@ struct AmountOriginTests {
             #expect(Formats.dollars(value, lang: Langs.enUS) == apple)
         }
     }
+
+    // MARK: [unit] The words of the panel, in both languages
+
+    @Test func theSentencesFollowTheLanguage() {
+        let month = AmountScope(.period(.days30, today: today))
+        #expect(OriginText.title(lang: Langs.fr) == "D’où vient ce chiffre ?")
+        #expect(OriginText.title(lang: Langs.enUS) == "Where Does This Number Come From?")
+        #expect(OriginText.span(month, lang: Langs.fr) == "sur les 30 derniers jours")
+        #expect(OriginText.span(AmountScope(.last24Hours(since: .now)), lang: Langs.fr) == "sur les 24 dernières heures")
+        #expect(OriginText.span(AmountScope(.day(DayKey(year: 2026, month: 11, day: 3))), lang: Langs.fr) == "le mardi 3 novembre 2026")
+        #expect(OriginText.span(AmountScope(.day(DayKey(year: 2026, month: 11, day: 3))), lang: Langs.enUS) == "on Tuesday, November 3, 2026")
+        #expect(OriginText.span(month.averaged(), lang: Langs.fr) == "en moyenne par jour actif, sur les 30 derniers jours")
+        #expect(OriginText.filters(month.with(agent: .codex).with(model: "gpt-5.6-luna"), lang: Langs.fr) == ["Codex", "GPT-5.6 Luna"])
+        #expect(OriginText.filters(month.with(weekday: 2), lang: Langs.fr) == ["chaque mardi"])
+        #expect(OriginText.filters(month.with(weekday: 2), lang: Langs.enUS) == ["every Tuesday"])
+        #expect(OriginText.filters(month.with(hour: 23), lang: Langs.fr).map(plain) == ["entre 23 h et 0 h"])
+        #expect(OriginText.filters(month.with(hour: 14), lang: Langs.enUS).map(plain) == ["between 2 PM and 3 PM"])
+    }
+
+    @Test func theNotesCountInTheLanguage() {
+        var origin = AmountOrigin()
+        #expect(OriginText.duplicates(origin, lang: Langs.fr).hasPrefix("Aucune ligne en double"))
+        #expect(OriginText.unpriced(origin, lang: Langs.fr) == "Toutes les réponses ont un prix.")
+        origin.duplicates = 1
+        origin.totals = Totals(responses: 3, cost: 38.52, unknownPriceResponses: 1)
+        origin.activeDays = 12
+        #expect(plain(OriginText.duplicates(origin, lang: Langs.fr)).hasPrefix("1 ligne de journal en double mise de côté"))
+        #expect(plain(OriginText.unpriced(origin, lang: Langs.fr)) == "1 réponse n’a pas de prix connu : elle n’est pas dans ce montant.")
+        #expect(OriginText.unpriced(origin, lang: Langs.enUS) == "1 response has no known price: it is not in this amount.")
+        #expect(plain(OriginText.average(origin, lang: Langs.fr))
+            == "38,52 $ en tout, à diviser par 12 jours actifs. Les réponses ci-dessous font 38,52 $ ensemble.")
+        #expect(plain(OriginText.others(1, lang: Langs.fr)) == "1 autre réponse")
+        #expect(OriginText.others(1, lang: Langs.enUS) == "1 other response")
+        #expect(OriginText.searches(1, lang: Langs.enUS) == "1 web search")
+        let cost = ReportedCost(agent: .openCode, responses: 8, reported: 0.07, ours: 0.05)
+        #expect(plain(OriginText.reported(cost, lang: Langs.fr))
+            == "OpenCode annonce lui-même 0,07 $ pour 8 réponses. Token Meter compte 0,05 $ pour les mêmes, et affiche son propre chiffre.")
+        #expect(OriginText.reportedUnknown(cost, lang: Langs.fr) == nil)
+        // Less than half a cent is never shown as nothing.
+        #expect(plain(OriginText.amount(0.001, lang: Langs.fr)) == "< 0,01 $")
+        #expect(plain(OriginText.amount(0, lang: Langs.fr)) == "0,00 $")
+    }
+
+    /// A mode without a price hides neither the model's known cost nor its share.
+    @Test func aModelWithSomePricesKeepsItsCost() {
+        let some = ModelUsage(id: "gpt-5.6-luna", name: "GPT-5.6 Luna", totals: Totals(responses: 5, cost: 0.06, unknownPriceResponses: 2))
+        let none = ModelUsage(id: "claude-nova-1", name: "Nova 1", totals: Totals(responses: 2, unknownPriceResponses: 2))
+        #expect(some.hasPrice && UsageText.cost(some, lang: Langs.enUS) == "$0.06")
+        #expect(!none.hasPrice && UsageText.cost(none, lang: Langs.enUS) == "Unknown price")
+    }
+
+    /// Without the no-break spaces.
+    private func plain(_ text: String) -> String {
+        text.replacingOccurrences(of: "\u{00A0}", with: " ").replacingOccurrences(of: "\u{202F}", with: " ")
+    }
 }
