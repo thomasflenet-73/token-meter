@@ -53,7 +53,10 @@ struct CostBarsCard: View {
                 }
             }
             .frame(height: ChartStyle.smallHeight)
-            .explainsBar(shownPoint.map { scope.bar($0.start, bucket) })
+            .explainsBars(hovered: hovered) { date in
+                let start = ChartStyle.bucketStart(of: date, bucket: bucket)
+                return series.contains { $0.start == start } ? scope.bar(start, bucket) : nil
+            }
             .accessibilityLabel(UsageText.chartTitle(bucket))
             .accessibilityValue("\(series.count) bars, \(Formats.dollars(series.reduce(0) { $0 + $1.totals.cost })) in all")
         }

@@ -104,7 +104,7 @@ private struct HabitChart: View {
                 }
             }
             .frame(height: ChartStyle.smallHeight)
-            .explainsBar(bars.first { $0.label == hovered }?.scope)
+            .explainsBars(hovered: hovered) { label in bars.first { $0.label == label }?.scope }
             .accessibilityLabel(Text(verbatim: title + ", " + subtitle))
             .accessibilityValue(bars.filter { $0.value > 0 }.map(\.sentence).joined(separator: ", "))
         }

@@ -41,7 +41,7 @@ SCRATCH = os.path.join(DEV, "strings-build" + (f"-{LOT}" if LOT else ""))
 STRINGSDATA = os.path.join(DEV, "strings" + (f"-{LOT}" if LOT else ""))
 LANGS = ["en", "fr"]
 # Files whose literals are never shown in the app: printed test output, SQL.
-NEVER_SHOWN = {"SelfTest.swift", "SelfTest+Settings.swift", "SelfTest+Agents.swift", "SelfTest+Speed.swift", "SelfTest+Updates.swift", "Snapshot.swift", "Database.swift", "Backups.swift"}
+NEVER_SHOWN = {"SelfTest.swift", "SelfTest+Settings.swift", "SelfTest+Agents.swift", "SelfTest+Speed.swift", "SelfTest+Updates.swift", "SelfTest+Origin.swift", "Snapshot.swift", "Database.swift", "Backups.swift"}
 
 PLACEHOLDER = re.compile(r"%(?:(\d+)\$)?(?:#@\w+@|lld|ld|d|@|f|\.\d+f|u|llu)")
 DASHES = re.compile(r"[\u2014\u2013]|\s-\s")
@@ -202,9 +202,9 @@ def bare(text):
 
 def looks_like_words(literal):
     text = literal.replace("%arg", "")
-    if not re.search(r"[A-Za-zÀ-ÿ]", text):
+    if not re.search(r"[A-Za-zÀ-ÖØ-öø-ÿ]", text):
         return False
-    if re.search(r"[À-ÿ’]", text):           # accents: French words
+    if re.search(r"[À-ÖØ-öø-ÿ’]", text):   # accents: French words (not × or ÷)
         return True
     if re.search(r"[_\\{}=;]|\.[a-z]", text):
         return False                          # code, a file name, a key path
@@ -358,6 +358,8 @@ def shown(directory):
         with open(en_path, encoding="utf-8") as f:
             en_texts = set(json.load(f))
         for text in sorted(fr_texts & en_texts):
+            # The start of a session's id (the panel that explains an amount) is data.
+            text = re.sub(r"\bsession \w{8}\b", "session", text)
             # Read back from the pictures: a few letters alone are marks of a chart read as text.
             if len(re.findall(r"[A-Za-zÀ-ÿ]", text)) < 4:
                 continue

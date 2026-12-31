@@ -1,5 +1,6 @@
-import TokenMeterKit
+import Charts
 import SwiftUI
+import TokenMeterKit
 
 /// The sheet on the main window: one at a time.
 enum MainSheet: Identifiable, Hashable {
@@ -62,7 +63,9 @@ extension UsageModel {
 /// An amount a click explains (P-025). It looks like the text it replaces; the
 /// line under it and the hand show on hover. Without a scope it is plain text.
 struct Amount: View {
-    @Environment(AppModel.self) private var model
+    /// Optional on purpose: a table that drops a column draws its cells a last
+    /// time without their environment, and asking for the model there stops the app.
+    @Environment(AppModel.self) private var model: AppModel?
     let text: String
     let scope: AmountScope?
     /// Hover help, when there is more to say than « See where this number comes from ».
@@ -77,7 +80,7 @@ struct Amount: View {
 
     var body: some View {
         if let scope {
-            Button { model.explain(scope) } label: {
+            Button { model?.explain(scope) } label: {
                 Text(text)
                     .underline(hovering)
                     .monospacedDigit()
@@ -95,19 +98,45 @@ struct Amount: View {
 }
 
 extension View {
-    /// A click on the bar under the mouse explains it; `scope` is nil when there is none, or nothing in it.
-    func explainsBar(_ scope: AmountScope?) -> some View { modifier(BarExplainer(scope: scope)) }
+    /// A click on a bar of this chart explains it. `scope` gives the amount at
+    /// a value of the x axis, nil where there is no bar; `hovered` is the value
+    /// under the mouse, for the hand.
+    func explainsBars<X: Plottable>(hovered: X?, _ scope: @escaping (X) -> AmountScope?) -> some View {
+        modifier(BarExplainer(isOnBar: hovered.flatMap(scope) != nil) { chart, x in chart.value(atX: x, as: X.self).flatMap(scope) })
+    }
 }
 
+/// The bar comes from the place of the click, not from the chart's own hover:
+/// a click right after a scroll, without a move of the mouse, finds its bar too.
 private struct BarExplainer: ViewModifier {
     @Environment(AppModel.self) private var model
-    let scope: AmountScope?
+    let isOnBar: Bool
+    /// The amount at a place on the x axis, counted from the left of the plot.
+    let scope: (ChartProxy, CGFloat) -> AmountScope?
+    @State private var plot = Plot()
+
+    /// Where the chart drew its bars, written at each layout. Not observed: only a click reads it.
+    private final class Plot {
+        var chart: ChartProxy?
+        var frame = CGRect.zero
+    }
 
     func body(content: Content) -> some View {
         content
+            .chartBackground { chart in
+                GeometryReader { geometry in
+                    let _ = plot.chart = chart
+                    let _ = plot.frame = chart.plotFrame.map { geometry[$0] } ?? .zero
+                    Color.clear
+                }
+            }
             .contentShape(.rect)
-            .simultaneousGesture(TapGesture().onEnded { if let scope { model.explain(scope) } })
-            .pointerStyle(scope == nil ? nil : .link)
+            .simultaneousGesture(SpatialTapGesture().onEnded { tap in
+                guard let chart = plot.chart, plot.frame.contains(tap.location),
+                      let scope = scope(chart, tap.location.x - plot.frame.minX) else { return }
+                model.explain(scope)
+            })
+            .pointerStyle(isOnBar ? .link : nil)
     }
 }
 

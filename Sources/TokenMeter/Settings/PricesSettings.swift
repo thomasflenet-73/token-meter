@@ -47,7 +47,7 @@ struct PricesSettings: View {
         }
 
         Section {
-            let unpriced = model.usage.fullReport.models(.all).filter { !$0.hasPrice }
+            let unpriced = model.usage.fullReport.models(.all).filter { $0.totals.unknownPriceResponses > 0 }
             if unpriced.isEmpty {
                 Text("Every model of this Mac has a price.")
                     .foregroundStyle(.secondary)

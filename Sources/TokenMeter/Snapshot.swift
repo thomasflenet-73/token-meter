@@ -65,6 +65,7 @@ enum Snapshot {
                 if only?.contains("reparation") ?? true { await repairExtras(model, dir: dir, mode: mode) }
                 if only?.contains("version") ?? true { await releaseExtras(model, dir: dir, mode: mode) }
                 if only?.contains("probleme") ?? true { await reportExtras(model, dir: dir, mode: mode) }
+                if only?.contains("origine") ?? true { await originExtras(model, dir: dir, mode: mode) }
                 if only?.contains("agents") ?? true { await agentExtras(model, dir: dir, mode: mode) }
                 if only?.contains("palette") ?? true { await paletteExtras(model, dir: dir, mode: mode) }
                 if only?.contains("format") ?? true { await formatExtras(model, dir: dir, mode: mode) }
@@ -364,6 +365,54 @@ enum Snapshot {
     /// The banner of a change of format (ticket 09): one agent, two agents,
     /// the narrowest window, under the banner of a replaced database, and the
     /// agent's detail with its unrecognized lines.
+    private static func originExtras(_ model: AppModel, dir: String, mode: String) async {
+        let usage = model.usage
+        func settle() async { try? await Task.sleep(for: .seconds(1)) }
+        func shot(_ name: String, _ scope: AmountScope, scrolled: Bool = false) async {
+            model.explain(scope)
+            await settle()
+            let sheet = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }?.attachedSheet
+            capture(to: "\(dir)/origine-\(name)-\(mode).png", window: sheet)
+            if scrolled, let scroll = sheet?.contentView.flatMap(tallScroll), let document = scroll.documentView {
+                let visible = scroll.contentView.bounds.height
+                document.scroll(NSPoint(x: 0, y: document.isFlipped ? document.bounds.height - visible : 0))
+                try? await Task.sleep(for: .seconds(0.4))
+                capture(to: "\(dir)/origine-\(name)-bas-\(mode).png", window: sheet)
+            }
+            model.sheet = nil
+            await settle()
+        }
+        await shot("mois", usage.scope(.days30), scrolled: true)
+        await shot("tout", usage.scope(.all), scrolled: true)
+        await shot("codex", usage.agentScope(.codex).with(agent: .codex), scrolled: true)
+        await shot("moyenne", usage.yearScope.averaged())
+        await shot("jour-vide", AmountScope(.day(DayKey(year: 2020, month: 1, day: 1))))
+        if let project = usage.projects.first { await shot("projet", usage.scope(.days30).with(project: project.id)) }
+        // Made-up: an agent that writes its own cost, and an imported history.
+        if var origin = try? await model.engine.origin(of: usage.scope(.all)), !origin.top.isEmpty {
+            let imported = Store.today.addingTimeInterval(-3 * 86400)
+            origin.imported = 12
+            origin.importedAt = imported
+            origin.reported = [ReportedCost(agent: .openCode, responses: 84, reported: 12.41, ours: 11.87, unknownPriceResponses: 3)]
+            origin.top[0].imported = imported
+            origin.top[0].reportedCost = 1.23
+            model.sampleOrigin = origin
+            await shot("annonce", usage.scope(.all))
+            model.sampleOrigin = nil
+        }
+        model.discreet = true
+        await settle()
+        await shot("discret", usage.scope(.days30))
+        model.discreet = false
+        await settle()
+    }
+
+    private static func tallScroll(in view: NSView) -> NSScrollView? {
+        if let scroll = view as? NSScrollView, scroll.bounds.height > 100 { return scroll }
+        for sub in view.subviews { if let found = tallScroll(in: sub) { return found } }
+        return nil
+    }
+
     private static func formatExtras(_ model: AppModel, dir: String, mode: String) async {
         func settle() async { try? await Task.sleep(for: .seconds(1)) }
         let usage = model.usage

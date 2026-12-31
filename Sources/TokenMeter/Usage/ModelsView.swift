@@ -211,7 +211,10 @@ struct ModelsView: View {
                 }
             }
             .frame(height: ChartStyle.height)
-            .explainsBar(shown.flatMap { start in pieces.contains { $0.start == start } ? usage.scope().bar(start, bucket) : nil })
+            .explainsBars(hovered: usage.hoveredModelDate) { date in
+                let start = ChartStyle.bucketStart(of: date, bucket: bucket)
+                return pieces.contains { $0.start == start } ? usage.scope().bar(start, bucket) : nil
+            }
             .accessibilityLabel(UsageText.chartTitleByModel(bucket))
             .accessibilityValue(legend.map { model in
                 "\(model.name) \(Formats.dollars(pieces.filter { $0.model == model.model }.reduce(0) { $0 + $1.cost }))"

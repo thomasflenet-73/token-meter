@@ -295,12 +295,19 @@ private struct OriginResponses: View {
             }
         } figures: {
             let tokens = response.tokens, price = response.applied
-            count(tokens.input, price.map { [$0.price.input] })
-            count(tokens.output, price.map { [$0.price.output] })
-            count(tokens.cacheWrite5m + tokens.cacheWrite1h, price.map { price in
-                (tokens.cacheWrite5m > 0 ? [price.price.cacheWrite5m] : []) + (tokens.cacheWrite1h > 0 ? [price.price.cacheWrite1h] : [])
-            })
-            count(tokens.cacheRead, price.map { [$0.price.cacheRead] })
+            count(tokens.input, price.map { $0.price.input })
+            count(tokens.output, price.map { $0.price.output })
+            if tokens.cacheWrite5m > 0, tokens.cacheWrite1h > 0 {
+                // Two prices: each count over its own.
+                VStack(alignment: .trailing, spacing: Space.xs) {
+                    count(tokens.cacheWrite5m, price.map { $0.price.cacheWrite5m })
+                    count(tokens.cacheWrite1h, price.map { $0.price.cacheWrite1h })
+                }
+            } else {
+                count(tokens.cacheWrite5m + tokens.cacheWrite1h,
+                      price.map { tokens.cacheWrite1h > 0 ? $0.price.cacheWrite1h : $0.price.cacheWrite5m })
+            }
+            count(tokens.cacheRead, price.map { $0.price.cacheRead })
             if let dollars = response.cost {
                 cost(OriginText.amount(dollars, cents: cents))
             } else {
@@ -349,13 +356,11 @@ private struct OriginResponses: View {
         count(tokens.cacheRead, nil)
     }
 
-    private func count(_ tokens: Int, _ prices: [Double]?) -> some View {
+    private func count(_ tokens: Int, _ price: Double?) -> some View {
         VStack(alignment: .trailing, spacing: Space.xs) {
             Text(Formats.tokenCount(tokens))
-            if tokens > 0, let prices {
-                ForEach(prices, id: \.self) { price in
-                    Text(Formats.pricePerMillion(price)).font(TextStyle.fine).foregroundStyle(.secondary)
-                }
+            if tokens > 0, let price {
+                Text(Formats.pricePerMillion(price)).font(TextStyle.fine).foregroundStyle(.secondary)
             }
         }
         .frame(width: OriginColumn.tokens, alignment: .trailing)
@@ -423,6 +428,8 @@ private struct OriginPrices: View {
             HStack(spacing: Space.xs) {
                 if case let .publisher(address, _) = line.applied.source, let url = URL(string: address) {
                     Link(OriginText.source(line.applied), destination: url)
+                        .foregroundStyle(Palette.accentText)
+                        .pointerStyle(.link)
                         .help(address)
                 } else {
                     Text(OriginText.source(line.applied))

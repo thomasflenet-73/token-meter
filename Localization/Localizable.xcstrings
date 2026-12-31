@@ -12,6 +12,38 @@
         }
       }
     },
+    "%@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$@)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (%@)"
+          }
+        }
+      }
+    },
+    "%@ announces %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ announces %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ annonce %@"
+          }
+        }
+      }
+    },
     "%@ changed the format of its logs. Its figures have probably been too low since %@." : {
       "localizations" : {
         "en" : {
@@ -34,6 +66,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ de %2$@ à %3$@"
+          }
+        }
+      }
+    },
+    "%@ in all, divided by %@. The responses below add up to %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ in all, divided by %2$@. The responses below add up to %3$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ en tout, à diviser par %@. Les réponses ci-dessous font %@ ensemble."
           }
         }
       }
@@ -72,6 +120,32 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ est en place."
+          }
+        }
+      }
+    },
+    "%@ itself announces %@ for %@. Token Meter counts %@ for the same ones, and shows its own figure." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ itself announces %2$@ for %3$@. Token Meter counts %4$@ for the same ones, and shows its own figure."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ annonce lui-même %@ pour %@. Token Meter compte %@ pour les mêmes, et affiche son propre chiffre."
+          }
+        }
+      }
+    },
+    "%@ mode" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mode %@"
           }
         }
       }
@@ -152,6 +226,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ tokens"
+          }
+        }
+      }
+    },
+    "%@, %@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@ (%3$@)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@ (%@)"
           }
         }
       }
@@ -385,9 +475,6 @@
           }
         }
       }
-    },
-    "%@  %@" : {
-      "shouldTranslate" : false
     },
     "%lld active days" : {
       "localizations" : {
@@ -704,6 +791,28 @@
         }
       }
     },
+    "%lld other responses" : {
+      "localizations" : {
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld autre réponse"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld autres réponses"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld projects" : {
       "comment" : "A count of projects",
       "localizations" : {
@@ -738,6 +847,28 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld projets"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld repeated log lines set aside: a response written several times counts once." : {
+      "localizations" : {
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ligne de journal en double mise de côté : une réponse écrite plusieurs fois compte une seule fois."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld lignes de journal en double mises de côté : une réponse écrite plusieurs fois compte une seule fois."
                 }
               }
             }
@@ -818,6 +949,28 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld réponses ajoutées depuis Compteur."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld responses have no known price: they are not in this amount." : {
+      "localizations" : {
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld réponse n’a pas de prix connu : elle n’est pas dans ce montant."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld réponses n’ont pas de prix connu : elles ne sont pas dans ce montant."
                 }
               }
             }
@@ -1040,6 +1193,28 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld lignes non reconnues"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld web searches" : {
+      "localizations" : {
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recherche web"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recherches web"
                 }
               }
             }
@@ -1421,6 +1596,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Écriture du cache, 1 heure"
+          }
+        }
+      }
+    },
+    "Cache Write, 12 Hours" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écriture du cache, 12 heures"
+          }
+        }
+      }
+    },
+    "Cache Write, 30 Minutes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écriture du cache, 30 minutes"
           }
         }
       }
@@ -1914,6 +2109,17 @@
         }
       }
     },
+    "Each response is counted at the price of its own day, in dollars per million tokens." : {
+      "comment" : "Under the title of the list of prices",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque réponse est comptée au prix de son jour, en dollars par million de tokens."
+          }
+        }
+      }
+    },
     "Edit…" : {
       "localizations" : {
         "fr" : {
@@ -1997,6 +2203,16 @@
         }
       }
     },
+    "Every response has a price." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes les réponses ont un prix."
+          }
+        }
+      }
+    },
     "Every response is counted at the price of its own day. A price set by hand comes before the table, for every day." : {
       "localizations" : {
         "fr" : {
@@ -2034,6 +2250,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exact : chaque réponse a ses tokens et sa date dans les journaux."
+          }
+        }
+      }
+    },
+    "Explaining an amount, %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expliquer un montant, %@"
+          }
+        }
+      }
+    },
+    "Finding the responses of this amount" : {
+      "comment" : "Read by VoiceOver while the panel loads",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche des réponses de ce montant"
           }
         }
       }
@@ -2150,6 +2387,32 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Importer l'historique de Compteur"
+          }
+        }
+      }
+    },
+    "Imported from Compteur on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importée de Compteur le %@"
+          }
+        }
+      }
+    },
+    "Imported from Compteur on %@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Imported from Compteur on %1$@: %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importées de Compteur le %@ : %@"
           }
         }
       }
@@ -2576,6 +2839,17 @@
         }
       }
     },
+    "Most Expensive Responses" : {
+      "comment" : "A list of the panel that explains an amount",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réponses les plus chères"
+          }
+        }
+      }
+    },
     "My Habits" : {
       "comment" : "Section under the heatmap",
       "localizations" : {
@@ -2804,6 +3078,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun prix corrigé."
+          }
+        }
+      }
+    },
+    "No repeated log line: every response was written once." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune ligne en double : chaque réponse n’a été écrite qu’une fois."
+          }
+        }
+      }
+    },
+    "No response in this amount." : {
+      "comment" : "The panel that explains an amount, when nothing was counted",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune réponse dans ce montant."
           }
         }
       }
@@ -3229,6 +3524,42 @@
         }
       }
     },
+    "Price checked on the publisher’s page on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prix vérifié sur la page de l’éditeur le %@"
+          }
+        }
+      }
+    },
+    "Price from %@, table of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Price from %1$@, table of %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prix de %@, table du %@"
+          }
+        }
+      }
+    },
+    "Price set by hand on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prix saisi à la main le %@"
+          }
+        }
+      }
+    },
     "Prices" : {
       "comment" : "Settings tab",
       "localizations" : {
@@ -3236,6 +3567,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prix"
+          }
+        }
+      }
+    },
+    "Prices Applied" : {
+      "comment" : "A list of the panel that explains an amount",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prix appliqués"
           }
         }
       }
@@ -3479,6 +3821,17 @@
         }
       }
     },
+    "Response" : {
+      "comment" : "Column title: one response of a model",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réponse"
+          }
+        }
+      }
+    },
     "Responses" : {
       "comment" : "Measure of the heatmap",
       "localizations" : {
@@ -3569,6 +3922,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voir combien de lignes Token Meter n’a pas su lire, sur la page Agents"
+          }
+        }
+      }
+    },
+    "See where this number comes from" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir d’où vient ce chiffre"
           }
         }
       }
@@ -4055,12 +4418,34 @@
         }
       }
     },
+    "Tokens of each kind, with the price of a million of them under each count." : {
+      "comment" : "Under the title of the list of responses",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les tokens de chaque sorte, avec dessous le prix du million."
+          }
+        }
+      }
+    },
     "Tokens per hour, %@" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tokens par heure, %@"
+          }
+        }
+      }
+    },
+    "Total" : {
+      "comment" : "Last line of a list",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total"
           }
         }
       }
@@ -4178,6 +4563,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible de lire la base de Compteur. Rien n'a été ajouté."
+          }
+        }
+      }
+    },
+    "Unable to read the responses of this amount. Close this panel and click the amount again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire les réponses de ce montant. Fermez ce panneau et cliquez à nouveau sur le montant."
           }
         }
       }
@@ -4414,6 +4809,36 @@
         }
       }
     },
+    "Web Searches" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherches web"
+          }
+        }
+      }
+    },
+    "Where Does This Number Come From?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’où vient ce chiffre ?"
+          }
+        }
+      }
+    },
+    "Without a known price among them: %@. They are in the agent’s figure, not in ours." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parmi elles, sans prix connu : %@. L’agent les compte dans son chiffre, pas Token Meter."
+          }
+        }
+      }
+    },
     "Yellow" : {
       "comment" : "Accent color",
       "localizations" : {
@@ -4444,6 +4869,27 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "between %@ and %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "entre %@ et %@"
+          }
+        }
+      }
+    },
+    "by a subagent" : {
+      "comment" : "Under a response made by a subagent of the session",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "par un sous-agent"
           }
         }
       }
@@ -4481,6 +4927,36 @@
         }
       }
     },
+    "every %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "chaque %@"
+          }
+        }
+      }
+    },
+    "fast mode" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mode rapide"
+          }
+        }
+      }
+    },
+    "flex mode" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mode flex"
+          }
+        }
+      }
+    },
     "from %@ to %@" : {
       "localizations" : {
         "fr" : {
@@ -4502,6 +4978,16 @@
         }
       }
     },
+    "in effect since %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en vigueur depuis le %@"
+          }
+        }
+      }
+    },
     "not yesterday or today" : {
       "comment" : "Under a current streak of none",
       "localizations" : {
@@ -4519,6 +5005,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "le %@"
+          }
+        }
+      }
+    },
+    "on average per active day, %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en moyenne par jour actif, %@"
           }
         }
       }
@@ -4563,6 +5059,16 @@
         }
       }
     },
+    "over the last %lld hours" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sur les %lld dernières heures"
+          }
+        }
+      }
+    },
     "over the last %lld months" : {
       "localizations" : {
         "en" : {
@@ -4603,12 +5109,62 @@
         }
       }
     },
+    "peak hours" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "heures de pointe"
+          }
+        }
+      }
+    },
+    "prompt over %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "demande de plus de %@"
+          }
+        }
+      }
+    },
+    "served in the United States" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "traitée aux États-Unis"
+          }
+        }
+      }
+    },
+    "session %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "session %@"
+          }
+        }
+      }
+    },
     "since the beginning" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "depuis le début"
+          }
+        }
+      }
+    },
+    "ultrafast mode" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mode ultra-rapide"
           }
         }
       }

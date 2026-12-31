@@ -50,6 +50,9 @@ enum SelfTest {
             // tools/speed.sh: only the speed checks of ticket 09, on 4 GB or on the real journals.
             if let megabytes = ProcessInfo.processInfo.environment["APP_SELFTEST_SPEED_ONLY"].flatMap(Int.init) {
                 await speedChecks(megabytes: megabytes)
+            } else if ProcessInfo.processInfo.environment["APP_SELFTEST_ORIGIN_ONLY"] != nil {
+                await engineReady(model)
+                await originChecks(model)
             } else if let rounds = ProcessInfo.processInfo.environment["APP_SELFTEST_WINDOW_ONLY"].flatMap(Int.init) {
                 await engineReady(model)
                 await projectDetailWindowChecks(model, rounds: rounds)
@@ -83,6 +86,7 @@ enum SelfTest {
                 await settingsLanguageChecks(model, openSettings: openSettings)
                 await releaseChecks(model)
                 await reportChecks(model)
+                await originChecks(model)
                 await discreetChecks(model, openSettings: openSettings)
                 // Choices the second launch must find again (S-010, S-015, P-027: the mode stays on).
                 model.sidebar = .modeles

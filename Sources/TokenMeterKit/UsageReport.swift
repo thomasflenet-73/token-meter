@@ -159,11 +159,13 @@ public struct ModelUsage: Sendable, Equatable, Identifiable {
     public var name: String
     public var totals: Totals
     /// Share of the known cost of the same responses (0 to 1); nil for a model
-    /// with no price, or when nothing has a cost.
+    /// with no price at all, or when nothing has a cost.
     public var share: Double?
 
-    /// False: the page says « Prix inconnu » instead of a cost.
-    public var hasPrice: Bool { totals.unknownPriceResponses == 0 }
+    /// False: the page says « Prix inconnu » instead of a cost. Only when no
+    /// response has a price, like an agent (`AgentText.cost`): a mode without a
+    /// price never hides the known cost of the other responses.
+    public var hasPrice: Bool { totals.responses == 0 || totals.unknownPriceResponses < totals.responses }
 
     // Sort keys for the table's columns.
     public var cost: Double { totals.cost }
@@ -406,7 +408,7 @@ public struct UsageReport: Sendable {
         for row in rows { sums[row.model, default: Totals()].add(row) }
         let knownCost = sums.values.reduce(0) { $0 + $1.cost }
         return sums.map { id, totals in
-            let priced = totals.unknownPriceResponses == 0
+            let priced = totals.unknownPriceResponses < totals.responses
             return ModelUsage(id: id, name: ModelName.display(id), totals: totals,
                               share: priced && knownCost > 0 ? totals.cost / knownCost : nil)
         }

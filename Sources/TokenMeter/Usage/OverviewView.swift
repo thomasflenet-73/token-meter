@@ -141,7 +141,10 @@ struct OverviewView: View {
                 }
             }
             .frame(height: ChartStyle.height)
-            .explainsBar(shownPoint.map { model.usage.scope(.days30).bar($0.start, .day) })
+            .explainsBars(hovered: hovered) { date in
+                let start = ChartStyle.bucketStart(of: date, bucket: .day)
+                return overview.daily.contains { $0.start == start } ? model.usage.scope(.days30).bar(start, .day) : nil
+            }
             .accessibilityLabel("Cost per day over the last 30 days")
             .accessibilityValue("\(overview.daily.count) active days, \(Formats.dollars(overview.last30Days.cost)) in all")
         }

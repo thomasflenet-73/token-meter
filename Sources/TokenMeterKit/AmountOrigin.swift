@@ -180,6 +180,14 @@ public struct ReportedCost: Sendable, Equatable, Identifiable {
     public var ours: Double
     /// Among them, those with no price of ours.
     public var unknownPriceResponses: Int
+
+    public init(agent: AgentID, responses: Int, reported: Double, ours: Double, unknownPriceResponses: Int = 0) {
+        self.agent = agent
+        self.responses = responses
+        self.reported = reported
+        self.ours = ours
+        self.unknownPriceResponses = unknownPriceResponses
+    }
 }
 
 /// Everything the panel « D'où vient ce chiffre ? » shows.
@@ -492,7 +500,7 @@ public enum OriginText {
         }
         if let hour = scope.hour {
             let start = Formats.hour(hour, lang: lang), end = Formats.hour((hour + 1) % 24, lang: lang)
-            out.append(lang.text("from \(start) to \(end)", comment: "A span of days: from September 2 to October 2, 2026"))
+            out.append(lang.text("between \(start) and \(end)", comment: "A filter of the panel that explains an amount: two hours of the clock"))
         }
         return out
     }
