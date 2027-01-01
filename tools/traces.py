@@ -3,7 +3,8 @@
 
     python3 tools/traces.py                 the repo, its git history, and ~/Applications/Token Meter.app
                                             (with LOT=<name>: the lot's app instead)
-    python3 tools/traces.py <path.app>      another built app (a lot, a release)
+    python3 tools/traces.py <path.app>      another built app (a lot, a release), or any folder
+    python3 tools/traces.py <file.tar.gz>   a package: its content and the owner written on each file
     python3 tools/traces.py --repo-only     the repo and its history, no app
 
 A trace is anything that tells who made the app or on which Mac: a word of
@@ -21,6 +22,7 @@ Exit 2: the list is missing.
 
 Python 3.9, standard library only.
 """
+import gzip
 import os
 import re
 import subprocess
@@ -39,6 +41,10 @@ ALLOWED_HOMES = {b"demo", b"shared"}
 # Co-Authored-By line), never in a file. Put together here, so this file
 # holds no address itself.
 ALLOWED_GIT_EMAILS = {b"noreply" + b"@" + domain for domain in (b"token-meter.invalid", b"anthropic.com")}
+
+# Once the GitHub account is chosen (ReleaseSource.account), the anonymous
+# address GitHub gives it is allowed in the history too, and no other.
+RELEASE_SOURCE = os.path.join(REPO, "Sources", "TokenMeterKit", "ReleaseChecker.swift")
 
 EMAIL = re.compile(rb"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 HOME = re.compile(rb"/Users/([A-Za-z0-9._-]+)")
@@ -60,6 +66,20 @@ def load_list(path):
     return words
 
 
+def release_account():
+    """The GitHub account of the releases, None until it is chosen."""
+    with open(RELEASE_SOURCE, encoding="utf-8") as f:
+        m = re.search(r'static let account: String\? = "([A-Za-z0-9-]+)"', f.read())
+    return m.group(1) if m else None
+
+
+def is_allowed_address(address, allowed):
+    if address in allowed:
+        return True
+    account = release_account() if allowed else None
+    return bool(account and re.fullmatch(rb"(\d+\+)?" + account.lower().encode() + rb"@users\.noreply\.github\.com", address))
+
+
 def is_email(match):
     """Not an e-mail: an image name like icon@2x.png, or a Swift attribute."""
     text = match.lower()
@@ -71,7 +91,7 @@ def scan(data, words, place, found, allowed_emails=frozenset()):
         for m in pattern.finditer(data):
             found.append((place, "word « %s »" % name, context(data, m.start(), m.end())))
     for m in EMAIL.finditer(data):
-        if is_email(m.group(0)) and m.group(0).lower() not in allowed_emails:
+        if is_email(m.group(0)) and not is_allowed_address(m.group(0).lower(), allowed_emails):
             found.append((place, "e-mail address", context(data, m.start(), m.end())))
     for pattern in (HOME, ENCODED_HOME):
         for m in pattern.finditer(data):
@@ -138,6 +158,11 @@ def scan_history(words, found):
 
 
 def scan_app(app, words, found):
+    if os.path.isfile(app):
+        # The whole archive, uncompressed: the files, their names, and the owner of each.
+        with gzip.open(app) as f:
+            scan(f.read(), words, os.path.basename(app), found)
+        return 1
     count = 0
     for root, _, names in os.walk(app):
         for name in names:
@@ -163,11 +188,11 @@ def main(args):
     if "--repo-only" not in args:
         apps = [a for a in args if not a.startswith("--")] or [DEFAULT_APP]
         for app in apps:
-            if not os.path.isdir(app):
+            if not os.path.exists(app):
                 print("TRACES no app at %s: build it first (./build.sh)" % app)
                 return 1
             count = scan_app(app, words, found)
-            print("TRACES app: %s, %d files, the program included" % (app, count))
+            print("TRACES %s: %s, %d files, the program included" % ("package" if os.path.isfile(app) else "app", app, count))
     for place, kind, piece in found:
         print("TRACE %s: %s: %s" % (place, kind, piece))
     print("TRACES PASS no trace" if not found else "TRACES FAIL %d traces" % len(found))

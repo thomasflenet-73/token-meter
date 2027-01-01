@@ -9,6 +9,11 @@
 #        LOT=<name> ./build.sh   build in a separate folder and install to
 #                                ~/Library/Developer/TokenMeter/lots/<name>/Token Meter.app,
 #                                so several builds can run side by side (no --open)
+#        PACKAGE=<folder> ./build.sh
+#                                the app to share, written in <folder> and nowhere else:
+#                                complete, with its widget (tools/release.sh)
+#        APP_VERSION=0.9 ./build.sh
+#                                another version number than Info.plist.in (a rehearsal)
 #
 # The app is always signed without a certificate (ad hoc): a certificate
 # carries its owner's name and is not made to share an app.
@@ -27,7 +32,9 @@ lot="${LOT:-}"
 scratch="$HOME/Library/Developer/TokenMeter/build${lot:+-$lot}"
 appdir="$HOME/Applications"
 [[ -n "$lot" ]] && appdir="$HOME/Library/Developer/TokenMeter/lots/$lot"
-if [[ -n "$lot" && " $* " == *" --open "* ]]; then echo "--open is for the main build only, not with LOT"; exit 1; fi
+package="${PACKAGE:-}"
+[[ -n "$package" ]] && appdir="$package"
+if [[ -n "$lot$package" && " $* " == *" --open "* ]]; then echo "--open is for the main build only, not with LOT or PACKAGE"; exit 1; fi
 config=release
 [[ " $* " == *" --debug "* ]] && config=debug
 
@@ -61,6 +68,7 @@ cp "$bin" "$app/Contents/MacOS/$exe"
 strip -S "$app/Contents/MacOS/$exe"
 build_number=$(date +%Y%m%d%H%M)
 sed -e "s/__BUILD__/$build_number/" "$here/Info.plist.in" > "$app/Contents/Info.plist"
+[[ -n "${APP_VERSION:-}" ]] && plutil -replace CFBundleShortVersionString -string "$APP_VERSION" "$app/Contents/Info.plist"
 # The icon: Icon/AppIcon.icon -> Resources/Assets.car + AppIcon.icns, rebuilt when it changed.
 if [[ -d "$here/Icon/AppIcon.icon" ]]; then
   car="$here/Resources/Assets.car"
@@ -79,7 +87,7 @@ cp -X "$here/CREDITS.md" "$app/Contents/Resources/CREDITS.md"
 cp -X "$here/Sources/CZstd/LICENSE" "$app/Contents/Resources/Zstandard-LICENSE.txt"
 # The widget: an extension with its own Info.plist, words and sandbox. Signed first: the app's signature covers it.
 widget="$app/Contents/PlugIns/TokenMeterWidget.appex"
-[[ -n "$lot" ]] && widget="$appdir/TokenMeterWidget.appex"
+[[ -n "$lot" && -z "$package" ]] && widget="$appdir/TokenMeterWidget.appex"
 rm -rf "$widget"
 mkdir -p "$widget/Contents/MacOS" "$widget/Contents/Resources"
 cp "$widget_bin" "$widget/Contents/MacOS/TokenMeterWidget"
@@ -97,11 +105,11 @@ sign() {  # sign <bundle> <identifier> [options]
 sign "$widget" org.tokenmeter.app.widget --entitlements "$here/Bundle/Widget.entitlements"
 sign "$app" org.tokenmeter.app
 # macOS keeps the old widget running after an update, until it needs the memory: the new one takes its place.
-[[ -z "$lot" ]] && { pkill -x TokenMeterWidget || true; }
+[[ -z "$lot$package" ]] && { pkill -x TokenMeterWidget || true; }
 echo "installed $app (signed ad hoc)"
 
 # Closing its window does not quit Token Meter: an older version may still run.
-if [[ -z "$lot" && " $* " != *" --open "* ]] && pgrep -qf "^$app/Contents/MacOS/$exe"; then
+if [[ -z "$lot$package" && " $* " != *" --open "* ]] && pgrep -qf "^$app/Contents/MacOS/$exe"; then
   echo "Token Meter is running in its older version: quit it (Command-Q) and open it again, or use --open"
 fi
 

@@ -1,0 +1,176 @@
+#!/bin/sh
+# token-meter: what people type after `brew install`.
+#
+#   token-meter             puts the app in ~/Applications if its version changed, then opens it
+#   token-meter uninstall   quits it, removes its login file, puts the app in the Trash,
+#                           and asks before touching the data
+#
+# Homebrew keeps this file in <package>/bin and the app in <package>/libexec,
+# in a folder without ".app": macOS would otherwise show two Token Meters, in
+# Spotlight and in the widget gallery. Homebrew no longer wants scripts that run
+# by themselves after an install, which is why this is a command.
+#
+# Everything is found from $HOME. TOKEN_METER_TEST_TOOLS is a folder of stand-ins
+# for open, trash, ps and the others, for the tests only (InstallCommandTests.swift).
+set -u
+PATH="${TOKEN_METER_TEST_TOOLS:+$TOKEN_METER_TEST_TOOLS:}/usr/bin:/bin:/usr/sbin:/sbin"
+export PATH
+
+name="Token Meter"
+id="org.tokenmeter.app"
+
+case "$(defaults read -g AppleLanguages 2>/dev/null | tr -d ' ",()\n')" in
+  fr*) french=1 ;;
+  *) french=0 ;;
+esac
+# say <English> <French>
+say() { if [ "$french" = 1 ]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi; }
+fail() { say "$1" "$2" >&2; exit 1; }
+
+[ -n "${HOME:-}" ] && [ -d "$HOME" ] || fail "Your home folder was not found." "Votre dossier personnel est introuvable."
+home=$(cd "$HOME" && pwd -P)
+apps="$home/Applications"
+app="$apps/$name.app"
+support="$home/Library/Application Support/$name"
+login="$home/Library/LaunchAgents/$id.login.plist"
+
+# The processes whose program is exactly this path, or is under this folder (with a final /).
+# By path and never by name: another copy of Token Meter is not ours to quit.
+running() {
+  ps -xwwo pid=,comm= | while read -r pid program; do
+    case "$1" in
+      */) case "$program" in "$1"*) echo "$pid" ;; esac ;;
+      *) [ "$program" = "$1" ] && echo "$pid" ;;
+    esac
+  done
+}
+
+# Quits the installed app the way Command-Q does, and waits for the end.
+quit_app() {
+  program="$app/Contents/MacOS/TokenMeter"
+  for pid in $(running "$program"); do
+    osascript -l JavaScript -e 'ObjC.import("AppKit"); function run(a) { var app = $.NSRunningApplication.runningApplicationWithProcessIdentifier(parseInt(a[0])); return app.isNil() ? false : app.terminate }' "$pid" >/dev/null 2>&1
+  done
+  tries=0
+  while [ -n "$(running "$program")" ]; do
+    tries=$((tries + 1))
+    # No answer after 15 seconds: stopped from outside. The database survives that.
+    if [ "$tries" = 60 ]; then
+      for pid in $(running "$program"); do kill "$pid" 2>/dev/null; done
+    fi
+    [ "$tries" -ge 80 ] && fail "$name does not quit. Quit it (Command-Q), then try again." \
+                                "$name ne se ferme pas. Quittez-la (Commande-Q), puis réessayez."
+    sleep 0.25
+  done
+}
+
+# macOS keeps a widget running after its app is replaced: the new one must take its place.
+stop_widget() {
+  for pid in $(running "$app/Contents/PlugIns/"); do kill "$pid" 2>/dev/null; done
+}
+
+# "1.0 (202701151200)": the version people see, and the build, in case a package is made again.
+version_of() {
+  short=$(plutil -extract CFBundleShortVersionString raw "$1/Contents/Info.plist" 2>/dev/null) || return 1
+  build=$(plutil -extract CFBundleVersion raw "$1/Contents/Info.plist" 2>/dev/null) || return 1
+  echo "$short ($build)"
+}
+
+blocked() {
+  fail "macOS did not allow the change in $apps. Open System Settings > Privacy & Security > App Management, allow your terminal, then try again." \
+       "macOS a refusé la modification dans $apps. Ouvrez Réglages Système > Confidentialité et sécurité > Gestion des apps, autorisez votre terminal, puis réessayez."
+}
+
+# The new app is complete and checked before the old one moves. Stopped halfway, the old one comes back.
+work=""
+clean_up() {
+  [ -n "$work" ] || return 0
+  [ -d "$work/old.app" ] && [ ! -e "$app" ] && mv "$work/old.app" "$app"
+  rm -rf "$work"
+}
+
+install_app() {
+  package=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd -P)
+  new="$package/libexec/$name"
+  wanted=$(version_of "$new") || fail "The package is incomplete. Type: brew reinstall token-meter" \
+                                      "Le paquet est incomplet. Tapez : brew reinstall token-meter"
+  present=$(version_of "$app") || present=""
+  if [ "$present" != "$wanted" ]; then
+    if [ ! -d "$apps" ]; then
+      mkdir -p -m 700 "$apps" || blocked
+      touch "$apps/.localized"   # the Finder then names it in the person's language
+    fi
+    trap clean_up EXIT
+    trap 'exit 1' INT TERM HUP
+    work=$(mktemp -d "$apps/.token-meter.XXXXXX") || blocked
+    ditto "$new" "$work/new.app" && codesign --verify --strict "$work/new.app" 2>/dev/null \
+      || fail "The copy failed. Is the disk full? Otherwise, type: brew reinstall token-meter" \
+              "La copie a échoué. Le disque est-il plein ? Sinon, tapez : brew reinstall token-meter"
+    quit_app
+    if [ -e "$app" ]; then mv "$app" "$work/old.app" || blocked; fi
+    mv "$work/new.app" "$app" || blocked
+    stop_widget
+    if [ -n "$present" ]; then
+      say "$name ${wanted%% *} replaces ${present%% *} in $apps." "$name ${wanted%% *} remplace la version ${present%% *} dans $apps."
+    else
+      say "$name ${wanted%% *} is in $apps." "$name ${wanted%% *} est dans $apps."
+    fi
+  fi
+  open "$app" || fail "macOS did not open $name. Open it from $apps." "macOS n’a pas ouvert $name. Ouvrez-la depuis $apps."
+}
+
+erase_data() {
+  trash "$support" 2>/dev/null
+  [ -e "$support" ] && fail "The data could not be put in the Trash. It is in $support." \
+                            "Les données n’ont pas pu être mises à la corbeille. Elles sont dans $support."
+  # The settings, by the path of their file: never those of another account.
+  defaults delete "$home/Library/Preferences/$id" >/dev/null 2>&1
+  rm -f "$home/Library/Preferences/$id.plist"
+  rm -rf "$home/Library/Caches/$id" "$home/Library/HTTPStorages/$id" "$home/Library/Saved Application State/$id.savedState"
+  say "The data is in the Trash, and the settings are erased." "Les données sont à la corbeille, et les réglages sont effacés."
+}
+
+uninstall_app() {
+  quit_app
+  if [ -e "$login" ]; then
+    rm -f "$login" || fail "This file could not be removed: $login" "Ce fichier n’a pas pu être retiré : $login"
+  fi
+  if [ -e "$app" ]; then
+    stop_widget
+    trash "$app" 2>/dev/null
+    [ -e "$app" ] && blocked
+    say "$name is in the Trash, and no longer opens at login." "$name est à la corbeille, et ne s’ouvre plus à la connexion."
+  else
+    say "$name is not in $apps." "$name n’est pas dans $apps."
+  fi
+  if [ -d "$support" ]; then
+    size=$(du -sh "$support" 2>/dev/null | cut -f1 | tr -d ' ')
+    say "Its data is still there ($size): your history, its backups, and the prices you set." \
+        "Ses données sont toujours là ($size) : votre historique, ses sauvegardes et les prix que vous avez corrigés."
+    say "Once erased, the days your agents no longer have logs for are lost. Your agents' own files are never touched." \
+        "Une fois effacées, les jours dont vos agents n’ont plus les journaux sont perdus. Les fichiers de vos agents ne sont jamais touchés."
+    if [ "$french" = 1 ]; then printf 'Effacer aussi ces données ? [o/N] '; else printf 'Erase this data too? [y/N] '; fi
+    answer=""
+    read -r answer || echo
+    case "$answer" in
+      [yY]|[yY][eE][sS]|[oO]|[oO][uU][iI]) erase_data ;;
+      *) say "The data is kept in $support." "Les données sont gardées dans $support." ;;
+    esac
+  fi
+  say "To remove the package too, type: brew uninstall token-meter" "Pour retirer aussi le paquet, tapez : brew uninstall token-meter"
+}
+
+usage() {
+  say "token-meter             install or update $name in your Applications folder, and open it
+token-meter uninstall   remove $name; asks before erasing its data" \
+      "token-meter             installe ou met à jour $name dans votre dossier Applications, et l’ouvre
+token-meter uninstall   retire $name ; demande avant d’effacer ses données"
+}
+
+[ $# -le 1 ] || { usage >&2; exit 2; }
+case "${1:-}" in
+  "") install_app ;;
+  uninstall) uninstall_app ;;
+  -h|--help|help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac
