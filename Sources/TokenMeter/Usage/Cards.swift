@@ -133,7 +133,8 @@ struct FigureBlock<Badge: View>: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(size == .page ? .isHeader : [])
+        // It stands for the title of its card, so VoiceOver finds the card by it.
+        .accessibilityAddTraits(size == .mark ? [] : .isHeader)
     }
 
     private var figure: some View {

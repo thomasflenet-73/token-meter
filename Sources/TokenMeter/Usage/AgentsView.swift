@@ -273,7 +273,8 @@ struct AgentDetailView: View {
                         // The axis of every agent together, whatever the filter: it holds this agent's days.
                         CostBarsCard(totals: agent.totals,
                                      detail: UsageText.detail(agent.totals) + Formats.separator + HeatmapText.sessions(agent.sessions)
-                                         + Formats.separator + AgentText.activeDays(report.activeDays(in: usage.period)),
+                                         // On two lines, the number stays with its words.
+                                         + Formats.separator + AgentText.activeDays(report.activeDays(in: usage.period)).replacing(" ", with: "\u{a0}"),
                                      series: report.series(usage.period), range: usage.chartRange(of: usage.fullReport),
                                      scope: usage.agentScope(agent.id))
                         Card(String(localized: "By Model", comment: "Card of a project’s detail")) {

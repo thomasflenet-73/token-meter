@@ -46,24 +46,29 @@ struct ActivityView: View {
     /// four marks read from the same days.
     private func summary(_ activity: ActivityModel, _ usage: UsageModel) -> some View {
         Card(fills: false) {
-            PageHeader(period: UsageText.lastDaysTitle(HeatmapLayout.windowLength), value: HeatmapText.totalValue(activity.data), dimmed: !activity.data.hasData,
-                       scope: activity.measure == .dollars && activity.data.activeDays > 0 ? usage.yearScope : nil) {
-                measurePicker(activity)
+            VStack(alignment: .leading, spacing: Space.lg) {
+                PageHeader(period: UsageText.lastDaysTitle(HeatmapLayout.windowLength), value: HeatmapText.totalValue(activity.data), dimmed: !activity.data.hasData,
+                           scope: activity.measure == .dollars && activity.data.activeDays > 0 ? usage.yearScope : nil) {
+                    measurePicker(activity)
+                }
+                .gridProbe("header", area: "summary")
+                // The legend belongs to the map: closer to it than to anything else.
+                VStack(alignment: .leading, spacing: Space.sm) {
+                    HeatmapView(activity: activity)
+                    MapFootnote(columns: activity.data.layout.columns)
+                }
+                .gridProbe("map", area: "summary")
+                // Over the marks: the bubble of a case of the last row hangs below it.
+                .zIndex(1)
+                if usage.loaded, usage.streaks.longest != nil {
+                    VStack(alignment: .leading, spacing: Space.lg) {
+                        Divider()
+                        YearMarks(streaks: usage.streaks, data: activity.data)
+                    }
+                    .gridProbe("streaks", area: "summary")
+                }
             }
-            .gridProbe("header", area: "page", edge: "card")
-            // The legend belongs to the map: closer to it than to anything else.
-            VStack(alignment: .leading, spacing: Space.sm) {
-                HeatmapView(activity: activity)
-                    .gridProbe("map", area: "page", edge: "card")
-                MapFootnote(columns: activity.data.layout.columns)
-            }
-            // Over the marks: the bubble of a case of the last row hangs below it.
-            .zIndex(1)
-            if usage.loaded, usage.streaks.longest != nil {
-                Divider()
-                YearMarks(streaks: usage.streaks, data: activity.data)
-                    .gridProbe("streaks", area: "page", edge: "card")
-            }
+            .gridArea("summary", inset: 0)
         }
     }
 
