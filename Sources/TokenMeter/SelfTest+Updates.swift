@@ -39,7 +39,13 @@ extension SelfTest {
         check("P-031 the command is the whole one", AppModel.updateCommand == "brew update && brew upgrade example/apps/token-meter && token-meter")
         Clipboard.board.clearContents()
         if let item = menuItem(UpdateText.copyMenu), item.isEnabled { pressMenuItem(item) }
-        check("P-031 the menu item copies the command", Clipboard.board.string(forType: .string) == AppModel.updateCommand)
+        check("P-031 the menu item copies the command, and nothing else", Clipboard.board.string(forType: .string) == AppModel.updateCommand)
+        Clipboard.board.clearContents()
+        if let item = menuItem(UpdateText.requestMenu), item.isEnabled { pressMenuItem(item) }
+        check("P-031 another one copies what to give to one's agent, with the guide's address",
+              Clipboard.board.string(forType: .string) == AppModel.updateRequest
+              && AppModel.updateRequest.hasSuffix("https://github.com/example/token-meter/blob/main/INSTALL.md"))
+        check("P-031 the banner has the button for one's agent", shown.contains(UpdateText.request))
         if let item = menuItem(UpdateText.ignore), item.isEnabled { pressMenuItem(item) }
         await settle()
         await model.checkRelease()

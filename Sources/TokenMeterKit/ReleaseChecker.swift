@@ -19,6 +19,14 @@ public enum ReleaseSource {
     public static func command(account: String) -> String {
         "brew update && brew upgrade \(account)/apps/token-meter && token-meter"
     }
+
+    /// What the person gives to their coding agent, which updates the app for
+    /// them: most people who have Token Meter never open Terminal. The guide
+    /// says the rest, so the sentence stays true for the versions to come.
+    public static func request(account: String, lang: Lang = .current) -> String {
+        lang.text("Update Token Meter on my Mac by following this guide: \("https://github.com/\(account)/token-meter/blob/main/INSTALL.md")",
+                  comment: "Copied by the button of the banner of a new version, for the person to paste in their coding agent (Claude Code, Codex). The hole is a web address")
+    }
 }
 
 /// A version number, compared number by number: 1.10 comes after 1.9, and 1.0 is 1.

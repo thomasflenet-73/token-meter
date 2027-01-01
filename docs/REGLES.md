@@ -225,8 +225,8 @@ Un agent est « installé » quand son app est dans un dossier Applications ou q
 - Une fois par jour, l'app lit `version.json` sur GitHub (dépôt `homebrew-apps`) : 24 heures après la dernière lecture réussie, une heure après un essai manqué. La requête est celle des prix : nue, avec des en-têtes fixes, rien sur la personne. L'interrupteur est dans Réglages > Général (`updates.autoCheck`, allumé par défaut).
 - Le nom du compte GitHub est à un seul endroit, `ReleaseSource.account`. Tant qu'il est vide, l'app ne demande rien et ne montre ni bandeau, ni interrupteur, ni éléments de menu.
 - Les numéros se comparent nombre par nombre : 1.10 vient après 1.9, et 1.0 vaut 1. Une phrase de plus de 240 caractères est laissée de côté (sans phrase française, l'anglaise s'affiche). Un fichier sans numéro, sans date, sans phrase anglaise utilisable, ou de plus de 64 Ko, est refusé en silence. La forme du fichier est dans `CLAUDE.md`.
-- Le bandeau dit la version, ce qui change en une phrase, et copie la commande. Cette commande est écrite dans l'app, jamais lue sur le réseau.
-- « Ignorer cette version » retire le bandeau jusqu'à une version plus récente ; Réglages > Général garde la commande. Sans connexion, aucun message ; une version déjà connue reste annoncée.
+- Le bandeau dit la version, ce qui change en une phrase, et montre la commande. Son bouton copie une phrase à donner à son agent de code, avec l'adresse du guide `INSTALL.md` : la plupart des gens n'ouvrent jamais le Terminal. La commande et la phrase sont écrites dans l'app, jamais lues sur le réseau ; le menu Token Meter copie l'une ou l'autre.
+- « Ignorer cette version » retire le bandeau jusqu'à une version plus récente ; Réglages > Général garde le bouton pour l'agent. Sans connexion, aucun message ; une version déjà connue reste annoncée.
 
 ## Signaler un problème (P-035)
 

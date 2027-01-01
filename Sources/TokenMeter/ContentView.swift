@@ -25,7 +25,7 @@ struct ContentView: View {
                 // P-031: the quietest of the banners comes last.
                 if let release = model.release {
                     UpdateBanner(release: release, command: AppModel.updateCommand,
-                                 copy: { model.copyUpdateCommand() }, ignore: { model.ignoreRelease() })
+                                 copy: { model.copyUpdateRequest() }, ignore: { model.ignoreRelease() })
                 }
                 if model.showsNoAgent {
                     NoAgentView()

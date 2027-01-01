@@ -3,7 +3,12 @@
 #
 #   token-meter             puts the app in ~/Applications if its version changed, then opens it
 #   token-meter uninstall   quits it, removes its login file, puts the app in the Trash,
-#                           and asks before touching the data
+#                           and asks before touching the data; with --keep-data or
+#                           --erase-data, it asks nothing
+#   token-meter status      what is installed and whether it runs, one "name: value" per line
+#
+# Often typed by a coding agent, for someone who never opens Terminal (INSTALL.md):
+# nothing may need a keyboard, and the exit code says whether it worked.
 #
 # Homebrew keeps this file in <package>/bin and the app in <package>/libexec,
 # in a folder without ".app": macOS would otherwise show two Token Meters, in
@@ -84,11 +89,13 @@ blocked() {
 }
 
 # The name is a plain one: another app may have it. Only ours is replaced or removed.
+is_ours() {
+  ours=$(plutil -extract CFBundleIdentifier raw "$new/Contents/Info.plist" 2>/dev/null) || ours=$id
+  [ "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist" 2>/dev/null)" = "$ours" ]
+}
 only_ours() {
   [ -e "$app" ] || return 0
-  ours=$(plutil -extract CFBundleIdentifier raw "$new/Contents/Info.plist" 2>/dev/null) || ours=$id
-  [ "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist" 2>/dev/null)" = "$ours" ] \
-    || fail "Another app is already named $name: $app. It was left alone. Rename it or move it, then try again." \
+  is_ours || fail "Another app is already named $name: $app. It was left alone. Rename it or move it, then try again." \
             "Une autre app porte déjà le nom $name : $app. Elle n’a pas été touchée. Renommez-la ou déplacez-la, puis réessayez."
 }
 
@@ -140,6 +147,21 @@ erase_data() {
   say "The data is in the Trash, and the settings are erased." "Les données sont à la corbeille, et les réglages sont effacés."
 }
 
+# What an agent reads to know how things are. Always in English, and changes nothing.
+status() {
+  echo "package: $(version_of "$new" || echo none)"
+  if [ -e "$app" ] && ! is_ours; then
+    echo "installed: another app has this name"
+    echo "running: no"
+  else
+    echo "installed: $(version_of "$app" || echo none)"
+    if [ -n "$(running "$app/Contents/MacOS/TokenMeter")" ]; then echo "running: yes"; else echo "running: no"; fi
+  fi
+  echo "app: $app"
+  if [ -d "$support" ]; then echo "history: $support"; else echo "history: none"; fi
+}
+
+# uninstall_app <keep|erase|ask>
 uninstall_app() {
   only_ours
   quit_app
@@ -160,9 +182,13 @@ uninstall_app() {
         "Ses données sont toujours là ($size) : votre historique, ses sauvegardes et les prix que vous avez corrigés."
     say "Once erased, the days your agents no longer have logs for are lost. Your agents' own files are never touched." \
         "Une fois effacées, les jours dont vos agents n’ont plus les journaux sont perdus. Les fichiers de vos agents ne sont jamais touchés."
-    if [ "$french" = 1 ]; then printf 'Effacer aussi ces données ? [o/N] '; else printf 'Erase this data too? [y/N] '; fi
-    answer=""
-    read -r answer || echo
+    case "$1" in
+      keep) answer=n ;;
+      erase) answer=y ;;
+      *) if [ "$french" = 1 ]; then printf 'Effacer aussi ces données ? [o/N] '; else printf 'Erase this data too? [y/N] '; fi
+         answer=""
+         read -r answer || echo ;;
+    esac
     case "$answer" in
       [yY]|[yY][eE][sS]|[oO]|[oO][uU][iI]) erase_data ;;
       *) say "The data is kept in $support." "Les données sont gardées dans $support." ;;
@@ -173,15 +199,21 @@ uninstall_app() {
 
 usage() {
   say "token-meter             install or update $name in your Applications folder, and open it
-token-meter uninstall   remove $name; asks before erasing its data" \
+token-meter status      say what is installed and whether it runs
+token-meter uninstall   remove $name; asks before erasing its data
+                        --keep-data or --erase-data: asks nothing" \
       "token-meter             installe ou met à jour $name dans votre dossier Applications, et l’ouvre
-token-meter uninstall   retire $name ; demande avant d’effacer ses données"
+token-meter status      dit ce qui est installé et si l’app tourne (en anglais)
+token-meter uninstall   retire $name ; demande avant d’effacer ses données
+                        --keep-data ou --erase-data : les garde ou les efface sans rien demander"
 }
 
-[ $# -le 1 ] || { usage >&2; exit 2; }
-case "${1:-}" in
-  "") install_app ;;
-  uninstall) uninstall_app ;;
+[ $# = 0 ] && { install_app; exit 0; }
+case "$*" in
+  status) status ;;
+  uninstall) uninstall_app ask ;;
+  "uninstall --keep-data") uninstall_app keep ;;
+  "uninstall --erase-data") uninstall_app erase ;;
   -h|--help|help) usage ;;
   *) usage >&2; exit 2 ;;
 esac

@@ -76,6 +76,11 @@ import Testing
 
         @discardableResult
         func command(_ arguments: String..., answer: String = "") throws -> (code: Int32, text: String) {
+            try command(arguments, answer: answer)
+        }
+
+        @discardableResult
+        func command(_ arguments: [String], answer: String = "") throws -> (code: Int32, text: String) {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/sh")
             process.arguments = [root.appending(path: "bin/token-meter").path] + arguments
@@ -217,6 +222,40 @@ import Testing
         #expect(result.text.contains("Effacer aussi ces données ? [o/N]"))
     }
 
+    /// An agent has no keyboard: it says what to do with the data, and what is typed counts for nothing.
+    @Test func uninstallAsksNothingWhenToldWhatToDo() throws {
+        let keeping = try installedWithData()
+        let kept = try keeping.command("uninstall", "--keep-data", answer: "y\n")
+        #expect(kept.code == 0 && !kept.text.contains("[y/N]") && kept.text.contains("The data is kept"))
+        #expect(!keeping.exists(keeping.app) && !keeping.exists(keeping.login))
+        #expect(keeping.exists(keeping.support.appending(path: "TokenMeter.sqlite")))
+
+        let erasing = try installedWithData()
+        let erased = try erasing.command("uninstall", "--erase-data", answer: "n\n")
+        #expect(erased.code == 0 && !erased.text.contains("[y/N]"))
+        #expect(!erasing.exists(erasing.app) && !erasing.exists(erasing.support))
+        #expect(erasing.exists(erasing.trash.appending(path: "Token Meter/TokenMeter.sqlite")))
+    }
+
+    @Test func statusSaysWhatIsInstalledAndChangesNothing() throws {
+        let mac = try Mac(language: "fr-FR")
+        func lines(_ installed: String, _ running: String, _ history: String) -> String {
+            "package: 1.1 (1)\ninstalled: \(installed)\nrunning: \(running)\napp: \(mac.app.path)\nhistory: \(history)\n"
+        }
+        try mac.pack("1.1")
+        let before = try mac.command("status")
+        #expect(before.code == 0 && before.text == lines("none", "no", "none"))
+        try mac.pack("1.0")
+        try mac.command()
+        try mac.pack("1.1")
+        try mac.write(mac.support.appending(path: "TokenMeter.sqlite"))
+        _ = mac.asked()
+        #expect(try mac.command("status").text == lines("1.0 (1)", "no", mac.support.path))
+        try mac.run([(41, mac.app.path + "/Contents/MacOS/TokenMeter")])
+        #expect(try mac.command("status").text == lines("1.0 (1)", "yes", mac.support.path))
+        #expect(mac.installed == "1.0" && mac.asked().isEmpty)
+    }
+
     /// « Token Meter » is a plain name: someone else's app may have it.
     @Test(arguments: [[], ["uninstall"]]) func anotherAppOfTheSameNameIsLeftAlone(arguments: [String]) throws {
         let mac = try Mac()
@@ -240,11 +279,13 @@ import Testing
         #expect(mac.asked().isEmpty)
     }
 
-    @Test func anythingElseShowsHowToUseIt() throws {
-        let mac = try Mac()
-        let result = try mac.command("remove")
+    /// A mistyped option never removes anything.
+    @Test(arguments: [["remove"], ["uninstall", "--erase"], ["uninstall", "--keep-data", "--erase-data"], ["status", "now"], [""]])
+    func anythingElseShowsHowToUseIt(arguments: [String]) throws {
+        let mac = try installedWithData()
+        let result = try mac.command(arguments)
         #expect(result.code == 2)
         #expect(result.text.contains("token-meter uninstall"))
-        #expect(!mac.exists(mac.app) && mac.asked().isEmpty)
+        #expect(mac.exists(mac.app) && mac.exists(mac.support) && mac.asked().isEmpty)
     }
 }

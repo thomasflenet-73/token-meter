@@ -68,6 +68,7 @@ struct TokenMeterApp: App {
             // self-test showed it). With no banner, ignoring does nothing.
             CommandGroup(after: .appInfo) {
                 if AppModel.canCheckReleases {
+                    Button(UpdateText.requestMenu) { model.copyUpdateRequest() }
                     Button(UpdateText.copyMenu) { model.copyUpdateCommand() }
                     Button(UpdateText.ignore) { model.ignoreRelease() }
                 }

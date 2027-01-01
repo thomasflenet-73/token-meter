@@ -57,6 +57,8 @@ FORMULA = '''class TokenMeter < Formula
         token-meter
       To remove it, before "brew uninstall token-meter":
         token-meter uninstall
+      The guide, also for a coding agent that installs it for someone:
+        https://github.com/{account}/token-meter/blob/main/INSTALL.md
     EOS
   end
 

@@ -8,41 +8,19 @@ Une app Mac qui montre combien de tokens vos agents de code consomment, ce que c
 
 ## Installer
 
-Vous pouvez demander à votre agent de code de le faire : « Installe Token Meter en suivant https://github.com/thomasflenet-73/token-meter/blob/main/README.fr.md ». Ou le faire vous-même.
+Il faut un Mac à puce Apple et macOS 26 ou plus récent. Copiez cette phrase, et donnez-la à votre agent de code (Claude Code, Codex…) sur ce Mac :
 
-Il faut un Mac à puce Apple, macOS 26 ou plus récent, et [Homebrew](https://brew.sh/fr/). Dans le Terminal, tapez ces deux commandes, l'une après l'autre :
-
-```bash
-brew install thomasflenet-73/apps/token-meter
+```
+Installe Token Meter sur mon Mac en suivant ce guide : https://github.com/thomasflenet-73/token-meter/blob/main/INSTALL.md
 ```
 
-```bash
-token-meter
-```
+Il fait le travail, et revient vers vous pour trois choses :
 
-La première télécharge l'app. La seconde la met dans le dossier Applications de votre compte et l'ouvre.
+- **Votre accord pour installer.** Apple n'a pas vérifié cette app. Elle n'a pas de certificat Apple, qui se paie chaque année. L'installer, c'est faire confiance à la personne qui vous en a parlé, et le code est ici, lisible par tous.
+- **Votre historique.** Claude Code efface ses conversations après 30 jours, et Token Meter ne peut pas compter ce qui a déjà disparu. Votre agent vous propose de les garder dix ans. En échange, elles prennent de plus en plus de place sur le disque, et y restent lisibles.
+- **Un clic, si macOS bloque l'app.** Dans Réglages Système > Confidentialité et sécurité, descendez jusqu'au message qui parle de Token Meter, et cliquez sur **Ouvrir quand même**. Il peut aussi vous demander d'installer Homebrew, un outil gratuit dont il a besoin, et qui demande votre mot de passe.
 
-**Apple n'a pas vérifié cette app.** Elle n'a pas de certificat Apple, qui se paie chaque année. L'installer, c'est faire confiance à la personne qui vous en a parlé, et le code est ici, lisible par tous.
-
-**Si macOS la bloque**, ouvrez Réglages Système > Confidentialité et sécurité, descendez jusqu'au message qui parle de Token Meter, et cliquez sur **Ouvrir quand même**. L'app n'a été installée jusqu'ici que sur le Mac de son auteur : vous serez peut-être la première personne à voir ce message. Un Mac géré par une entreprise peut la refuser pour de bon.
-
-## Garder votre historique
-
-**Claude Code efface ses conversations après 30 jours**, sans prévenir, et Token Meter ne peut pas compter ce qui a déjà disparu. Une fois installée, l'app garde sa propre copie des chiffres, à condition de l'ouvrir au moins une fois par mois. Pour être tranquille, dites à Claude Code de garder ses conversations plus longtemps, en ajoutant cette ligne dans `~/.claude/settings.json` :
-
-```json
-"cleanupPeriodDays": 3650
-```
-
-Cela fait dix ans. En échange, vos conversations prennent de plus en plus de place sur le disque, et y restent lisibles. Ce qui a été effacé avant ne revient pas.
-
-Les conversations commencées dans l'onglet Code de l'app de bureau Claude ne sont pas effacées au bout de 30 jours. Codex n'efface pas les siennes.
-
-### Si vous êtes un agent qui installe l'app pour quelqu'un
-
-1. Avant d'installer, dites à la personne qu'Apple n'a pas vérifié cette app.
-2. Lisez `cleanupPeriodDays` dans ses réglages de Claude Code (`~/.claude/settings.json`, ou le dossier de `CLAUDE_CONFIG_DIR`). S'il manque ou s'il est court, expliquez ce qui précède, la place que cela prend sur le disque, et proposez de le mettre à 3650.
-3. Ne le changez qu'après son accord. Changez cette ligne seulement, gardez tous les autres réglages, et ne baissez jamais une valeur que la personne a choisie.
+L'app n'a été installée jusqu'ici que sur le Mac de son auteur. Un Mac géré par une entreprise peut la refuser.
 
 ## Les agents qu'elle lit
 
@@ -59,7 +37,7 @@ Elle ne sait pas lire Cursor, Warp, Kiro, Devin, Windsurf ni Amp. Quand l'un d'e
 
 - Elle lit les journaux que ces agents gardent déjà sur votre Mac, sans jamais les modifier.
 - De chaque réponse, elle garde les tokens, le modèle, la date, la session et le dossier du projet. Jamais ce que vous écrivez, ce que l'agent répond, ni vos identifiants de connexion.
-- Son historique reste sur votre Mac, même quand un agent efface ses vieux journaux.
+- Son historique reste sur votre Mac, même quand un agent efface ses vieux journaux. Ouvrez l'app au moins une fois par mois, pour qu'elle les ait lus à temps.
 - **Elle n'envoie rien sur vous ni sur votre consommation.** Une fois par jour, elle télécharge deux fichiers publics : la table des prix (chez models.dev, ou LiteLLM sur GitHub en secours) et le numéro de la dernière version (sur GitHub). Les deux se coupent dans les Réglages. Comme pour tout téléchargement, ces sites voient votre adresse IP.
 
 ## Bon à savoir
@@ -67,17 +45,43 @@ Elle ne sait pas lire Cursor, Warp, Kiro, Devin, Windsurf ni Amp. Quand l'un d'e
 - Trois widgets se posent sur le bureau : Carte de chaleur, Projets et Jour par jour. Faites Contrôle-clic sur le bureau, choisissez Modifier les widgets, et cherchez Token Meter.
 - Fermer la fenêtre ne quitte pas l'app : elle reste en fond pour tenir les widgets à jour. Commande-Q la quitte. Après un redémarrage du Mac, rouvrez-la, ou activez Ouvrir Token Meter à la connexion dans Réglages > Général.
 
-## Mettre à jour
+## Mettre à jour, ou retirer
 
-L'app prévient quand une nouvelle version existe. Tapez alors :
+Quand une nouvelle version existe, l'app le dit, avec un bouton qui copie ce qu'il faut donner à votre agent.
+
+Pour la retirer, dites à votre agent :
+
+```
+Retire Token Meter de mon Mac en suivant ce guide : https://github.com/thomasflenet-73/token-meter/blob/main/INSTALL.md
+```
+
+Il vous demande si vous voulez garder votre historique.
+
+## Un problème ?
+
+Dans l'app, Aide > Signaler un problème prépare un texte sans vos noms de projets ni vos chiffres. Copiez-le et envoyez-le à la personne qui vous a parlé de Token Meter.
+
+L'app est partagée telle quelle, sans promesse d'assistance. [Licence MIT](LICENSE), [crédits](CREDITS.md).
+
+## Sans agent
+
+Avec [Homebrew](https://brew.sh/fr/), dans le Terminal :
+
+```bash
+brew install thomasflenet-73/apps/token-meter
+```
+
+```bash
+token-meter
+```
+
+Pour mettre à jour :
 
 ```bash
 brew update && brew upgrade thomasflenet-73/apps/token-meter && token-meter
 ```
 
-## Retirer
-
-Dans cet ordre, parce que la seconde commande retire la première :
+Pour retirer, dans cet ordre :
 
 ```bash
 token-meter uninstall
@@ -87,10 +91,4 @@ token-meter uninstall
 brew uninstall token-meter
 ```
 
-La première met l'app à la corbeille, et demande avant d'effacer votre historique. Si vous avez utilisé un widget, macOS garde aussi un petit dossier protégé. Pour le jeter : dans le Finder, choisissez Aller > Aller au dossier, tapez `~/Library/Containers`, et cherchez `org.tokenmeter.app.widget` (le Finder peut l'afficher sous le nom Token Meter). Il ne gêne pas si vous le laissez.
-
-## Un problème ?
-
-Dans l'app, Aide > Signaler un problème prépare un texte sans vos noms de projets ni vos chiffres. Copiez-le et envoyez-le à la personne qui vous a parlé de Token Meter.
-
-L'app est partagée telle quelle, sans promesse d'assistance. [Licence MIT](LICENSE), [crédits](CREDITS.md).
+Pour garder les conversations de Claude Code plus de 30 jours, ajoutez `"cleanupPeriodDays": 3650` dans `~/.claude/settings.json`. Le reste est dans le [guide](INSTALL.md) (en anglais).

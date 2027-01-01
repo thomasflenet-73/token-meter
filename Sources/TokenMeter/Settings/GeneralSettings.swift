@@ -20,10 +20,10 @@ struct GeneralSettings: View {
             Section {
                 Toggle("Check for New Versions Every Day", isOn: $checkReleases)
                     .onChange(of: checkReleases) { Task { await model.checkRelease() } }
-                // Also after « Ignorer cette version »: the way back to the command.
+                // Also after « Ignorer cette version »: the way back to the update.
                 if checkReleases, let release = model.newerRelease {
                     LabeledContent {
-                        CopyButton(title: UpdateText.copy, help: UpdateText.copyHelp) { model.copyUpdateCommand() }
+                        CopyButton(title: UpdateText.request, help: UpdateText.requestHelp) { model.copyUpdateRequest() }
                     } label: {
                         Text(release.title())
                         Text(release.sentence())

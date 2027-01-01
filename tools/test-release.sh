@@ -35,7 +35,9 @@ STUB
 other="someone@"token-meter.invalid   # cut in two, for the same reason
 me() { git -c user.name=Test -c user.email="noreply@"token-meter.invalid "$@" }
 # A history of its own: the real commits carry the real account's address, which is not the one of these tests.
-git checkout -q --orphan start && me commit -qam "stand-ins" && git branch -q -M start main && git remote remove origin
+git checkout -q --orphan start && me commit -qam "stand-ins" && git remote remove origin
+for branch in $(git branch --format='%(refname:short)' | grep -v '^start$'); do git branch -qD $branch; done
+git branch -q -M start main
 me tag v0.8
 
 code=0

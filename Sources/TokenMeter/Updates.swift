@@ -9,7 +9,8 @@ enum AppVersion {
 }
 
 /// A newer version exists (P-031): once a day the app reads `version.json`,
-/// a banner says it, and the person copies the command that installs it.
+/// a banner says it, and the person copies what to give to their coding agent,
+/// or the command.
 extension AppModel {
     /// The GitHub account of the releases; test runs have a made-up one, and never go on the network.
     static var releaseAccount: String? { Store.isOverridden ? "example" : ReleaseSource.account }
@@ -18,6 +19,8 @@ extension AppModel {
     static var canCheckReleases: Bool { releaseAccount != nil }
 
     static var updateCommand: String { ReleaseSource.command(account: releaseAccount ?? "") }
+
+    static var updateRequest: String { ReleaseSource.request(account: releaseAccount ?? "") }
 
     static func makeReleaseChecker() -> ReleaseChecker {
         let defaults: @Sendable () -> UserDefaults = { Preferences.defaults }
@@ -59,6 +62,8 @@ extension AppModel {
             await loadRelease()
         }
     }
+
+    func copyUpdateRequest() { Clipboard.copy(Self.updateRequest) }
 
     /// The command does no harm when nothing is new (Homebrew says so): the
     /// menu item copies it at any time.
@@ -109,8 +114,9 @@ struct CopyButton: View {
 }
 
 /// Says, above every page, that a newer version exists: its number, what
-/// changes in one sentence, and the command to paste in Terminal. It asks
-/// for nothing, so it is a banner, not an alert, and one click ignores it.
+/// changes in one sentence, and how to get it: a button that copies what to
+/// give to one's coding agent, and the command for those who use Terminal. It
+/// asks for nothing, so it is a banner, not an alert, and one click ignores it.
 struct UpdateBanner: View {
     let release: Release
     let command: String
@@ -136,7 +142,7 @@ struct UpdateBanner: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: Space.sm) {
-                CopyButton(title: UpdateText.copy, help: UpdateText.copyHelp, action: copy)
+                CopyButton(title: UpdateText.request, help: UpdateText.requestHelp, action: copy)
                 Button(UpdateText.ignore, action: ignore)
                     .buttonStyle(.borderless)
                     .foregroundStyle(.secondary)
@@ -155,10 +161,11 @@ struct UpdateBanner: View {
 }
 
 enum UpdateText {
-    static var copy: String { String(localized: "Copy Command", comment: "Button: copies the command that installs the new version") }
+    static var request: String { String(localized: "Copy for My Agent", comment: "Button: copies a sentence that asks one's coding agent to install the new version") }
+    static var requestMenu: String { String(localized: "Copy Update Request for My Agent", comment: "Menu item: copies a sentence that asks one's coding agent to install the new version") }
     static var copyMenu: String { String(localized: "Copy Update Command", comment: "Menu item: copies the command that installs the new version") }
     static var ignore: String { String(localized: "Ignore This Version", comment: "Button and menu item of the banner of a new version") }
-    static var copyHelp: String {
-        String(localized: "Copy the command, then paste it in Terminal to update Token Meter", comment: "Hover help of Copy Command")
+    static var requestHelp: String {
+        String(localized: "Copy a sentence, then paste it in Claude Code or Codex: your agent updates Token Meter", comment: "Hover help of Copy for My Agent")
     }
 }

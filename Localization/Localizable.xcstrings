@@ -2003,17 +2003,6 @@
         }
       }
     },
-    "Copy Command" : {
-      "comment" : "Button: copies the command that installs the new version",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copier la commande"
-          }
-        }
-      }
-    },
     "Copy Update Command" : {
       "comment" : "Menu item: copies the command that installs the new version",
       "localizations" : {
@@ -2025,13 +2014,35 @@
         }
       }
     },
-    "Copy the command, then paste it in Terminal to update Token Meter" : {
-      "comment" : "Hover help of Copy Command",
+    "Copy Update Request for My Agent" : {
+      "comment" : "Menu item: copies a sentence that asks one's coding agent to install the new version",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Copier la commande, à coller ensuite dans Terminal pour mettre Token Meter à jour"
+            "value" : "Copier la demande de mise à jour pour mon agent"
+          }
+        }
+      }
+    },
+    "Copy a sentence, then paste it in Claude Code or Codex: your agent updates Token Meter" : {
+      "comment" : "Hover help of Copy for My Agent",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier une phrase, à coller dans Claude Code ou Codex : votre agent met Token Meter à jour"
+          }
+        }
+      }
+    },
+    "Copy for My Agent" : {
+      "comment" : "Button: copies a sentence that asks one's coding agent to install the new version",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier pour mon agent"
           }
         }
       }
@@ -5235,6 +5246,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mettre à jour les prix chaque jour"
+          }
+        }
+      }
+    },
+    "Update Token Meter on my Mac by following this guide: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mets à jour Token Meter sur mon Mac en suivant ce guide : %@"
           }
         }
       }
