@@ -10,7 +10,7 @@ struct ModelsView: View {
     /// False while the columns do not all fit: the table then scrolls sideways.
     @State private var fits = true
     /// The columns at their least width, with the space between them.
-    nonisolated private static let leastWidth: CGFloat = 868
+    nonisolated private static let leastWidth: CGFloat = 884
 
     var body: some View {
         let usage = model.usage
@@ -59,12 +59,13 @@ struct ModelsView: View {
             TableColumn("Model", value: \.name) { model in
                 HStack(spacing: Space.sm) {
                     ModelSwatch(color: self.model.usage.color(of: model.id))
-                    // Codex's names are long (gpt-5.1-codex-mini): cut in the middle, the end tells them apart.
-                    Text(model.name).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
+                    // The longest are cut at the end: « Gemini 3.1 Pro… » and « Gemini 3.1 Flash… » would be the same cut in the middle.
+                    Text(model.name).fontWeight(.medium).lineLimit(1).truncationMode(.tail)
                 }
                 .help(model.id)
             }
-            .width(min: 148, ideal: 200)
+            // The least that shows « GPT-5.1 Codex Mini » whole.
+            .width(min: 140, ideal: 176)
             TableColumn("Cost", value: \.cost) { model in
                 Amount(UsageText.cost(model), self.model.usage.scope().with(model: model.id))
                     .fontWeight(model.hasPrice ? .semibold : .regular)
@@ -76,7 +77,8 @@ struct ModelsView: View {
             TableColumn("Share", value: \.shareSort) { model in
                 ShareCell(share: model.share, color: self.model.usage.color(of: model.id))
             }
-            .width(min: 108, ideal: 148)
+            // The bar says where the money goes: it takes what a window of the usual size has left.
+            .width(min: 132, ideal: 200)
             TableColumn("Input", value: \.input) { model in
                 Text(Formats.tokenCount(model.input)).monospacedDigit().foregroundStyle(.secondary)
             }
