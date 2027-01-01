@@ -69,6 +69,10 @@ final class ThemeStore {
         didSet { UserDefaults.standard.set(themeID, forKey: "appearance.accent") }
     }
 
+    /// The snapshots show every page with Increase Contrast without touching the
+    /// setting of this Mac. Never set outside `Snapshot`.
+    var samplesIncreasedContrast = false
+
     /// True while the Mac's accent is Multicolor.
     private(set) var macIsMulticolor = ThemeStore.readMulticolor()
 
@@ -113,6 +117,9 @@ private struct Themed: ViewModifier {
     private var store = ThemeStore.shared
 
     func body(content: Content) -> some View {
-        content.tint(store.theme.tint)
+        content
+            .tint(store.theme.tint)
+            // The Mac's own setting passes untouched, except in the snapshots that stand for it.
+            .transformEnvironment(\._colorSchemeContrast) { if store.samplesIncreasedContrast { $0 = .increased } }
     }
 }

@@ -666,6 +666,9 @@ enum Snapshot {
         add("Token Meter")
         // The problem report: names of the system, error codes, functions of the program (ticket 11).
         add("macOS SQLite NSCocoaErrorDomain NSPOSIXErrorDomain EXC BREAKPOINT SIGTRAP TokenMeter LogEngine pass changes progress closure in start")
+        // The agents it cannot read and the projects it builds on (ticket 14).
+        for agent in UnreadableAgent.allCases { add(agent.name) }
+        add("BAMA ccusage Zstandard Codex models dev LiteLLM Dave Ebbelaar ryoppippi Berri")
         let parent = URL(fileURLWithPath: dir).deletingLastPathComponent()
         if let data = try? JSONSerialization.data(withJSONObject: words.sorted(), options: [.prettyPrinted]) {
             try? data.write(to: parent.appending(path: "data-words.json"))

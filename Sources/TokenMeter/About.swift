@@ -61,6 +61,9 @@ struct AboutView: View {
                 VStack(alignment: .leading, spacing: Space.xs) {
                     // Outside the sentence under it: a link inside a combined element would be lost.
                     Link(credit.name, destination: credit.page)
+                        .foregroundStyle(Palette.accentText)
+                        .pointerStyle(.link)
+                        .help(credit.page.absoluteString)
                         .accessibilityHint(credit.page.host() ?? "")
                     Text(credit.what)
                         .font(TextStyle.note)

@@ -277,12 +277,14 @@ struct TrendBadge: View {
     let up: Bool
     /// "compared with the 7 days before"
     let against: String
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         Label(text, systemImage: up ? "arrow.up.right" : "arrow.down.right")
             .font(.caption.weight(.medium))
             .monospacedDigit()
-            .foregroundStyle(.secondary)
+            // Increase Contrast darkens the capsule: gray on it would be hard to read.
+            .foregroundStyle(contrast == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
             .padding(.horizontal, Space.sm)
             .padding(.vertical, Space.xs)
             .background(.quaternary, in: .capsule)

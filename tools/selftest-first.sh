@@ -3,13 +3,14 @@
 #   empty   a Mac without agents, then the first journal appears: the figures come without a click
 #   logs    journals are there: the welcome shows once, one click, the figures; then About
 #   codex   the same with Codex alone
+#   keys    Tab alone reaches the sidebar, the lists and the map
 #   voice   what VoiceOver reads on every page: no figure without its unit (APP_VOICE=1 prints it all)
-# The four run at the same time, each on its own store in /tmp. LOT=<name> uses that lot's build.
-# Usage: tools/selftest-first.sh [empty] [logs] [codex] [voice]
+# The five run at the same time, each on its own store in /tmp. LOT=<name> uses that lot's build.
+# Usage: tools/selftest-first.sh [empty] [logs] [codex] [keys] [voice]
 set -u
 source "${0:A:h}/env.sh"
 quiet_app
-parts=($@); (( $#parts )) || parts=(empty logs codex voice)
+parts=($@); (( $#parts )) || parts=(empty logs codex keys voice)
 out=$(mktemp -d)
 launch() {
   local part=$1 language=$2 region=$3 store=/tmp/$tag-first-$1.store
@@ -21,7 +22,7 @@ launch() {
     codex) mode=logs; mkdir -p $logs; cp -R "$APP_CODEX_HOME" $codex ;;
     *) cp -R "$APP_LOGS" $logs; cp -R "$APP_CODEX_HOME" $codex ;;
   esac
-  APP_FIRST_JOURNALS="$APP_LOGS" APP_SELFTEST_FIRST=$mode APP_WELCOME=$([[ $part == voice ]] || echo 1) \
+  APP_FIRST_JOURNALS="$APP_LOGS" APP_SELFTEST_FIRST=$mode APP_WELCOME=$([[ $part == voice || $part == keys ]] || echo 1) \
     APP_LOGS=$logs APP_CODEX_HOME=$codex APP_LANGUAGE=$language APP_REGION=$region APP_STORE=$store \
     $app -ApplePersistenceIgnoreState YES --selftest > $out/$part 2>&1 &
   local pid=$!

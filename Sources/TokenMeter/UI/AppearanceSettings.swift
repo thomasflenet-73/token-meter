@@ -32,6 +32,7 @@ struct AppearanceSettings: View {
 /// The carte de chaleur palette in miniature, with its legend. The map keeps
 /// its raspberry whatever the accent: the accent shows in the selected dot.
 private struct HeatmapPreview: View {
+    @Environment(\.colorSchemeContrast) private var contrast
     private let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
     /// 5 rows of 14 weeks, levels 0 to 4, fixed so the picture never changes.
     private let rows = [
@@ -67,8 +68,8 @@ private struct HeatmapPreview: View {
 
     private func cell(_ level: Int) -> some View {
         let box = RoundedRectangle(cornerRadius: HeatmapPalette.caseRadius, style: .continuous)
-        return box.fill(HeatmapPalette.fill(level: level))
-            .overlay { if let line = HeatmapPalette.outline(level: level) { box.strokeBorder(line, lineWidth: 1) } }
+        return box.fill(HeatmapPalette.fill(level: level, contrast: contrast))
+            .overlay { if let line = HeatmapPalette.outline(level: level, contrast: contrast) { box.strokeBorder(line, lineWidth: 1) } }
             .frame(width: 16, height: 16)
     }
 }

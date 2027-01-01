@@ -16,37 +16,46 @@
 set -u
 source "${0:A:h}/env.sh"
 quiet_app
-store=/tmp/$tag-test.store
 shots=/tmp/$tag-shots
 rm -rf $shots
 locales=(${(s:,:)${APP_SNAPSHOT_LOCALES:-fr_FR,en_US,en_FR}})
 pages=${APP_SNAPSHOT_PAGES:-}
 code=0
-for locale in $locales; do
-  only=$pages
+# A crashed run leaves saved window state, and the next launch would wait on a "reopen windows?" alert.
+rm -rf ~/Library/Saved\ Application\ State/org.tokenmeter.app.savedState
+# One app per language, at the same time, each on its own store.
+take() {
+  local locale=$1 only=$pages store=/tmp/$tag-snap-$1.store code=0; shift
   # English with a French region: the pages where numbers and dates matter most.
   [[ $locale == en_FR && -z $pages ]] && only=vueEnsemble,activite
   echo "== $locale${only:+ ($only)}"
-  # A crashed run leaves saved window state, and the next launch would wait on a "reopen windows?" alert.
-  rm -rf ~/Library/Saved\ Application\ State/org.tokenmeter.app.savedState
   rm -f $store $store-shm $store-wal
   # Its backups and repair files too: with a healthy backup, a missing store is restored, not new.
   rm -f $store.damaged*(N) $store.restoring $store.repair-notice /tmp/Backups/${store:t:r}-*(N)
-# Ticket 07: its prices, its empty Codex home, an erase cut in the middle, the data checks.
-rm -rf $store*.agents.json(N) $store.erasing $store-prices $store-codex $store-data $store-empty-folder $store-widget.json $store-LaunchAgents
+  # Ticket 07: its prices, its empty Codex home, an erase cut in the middle, the data checks.
+  rm -rf $store*.agents.json(N) $store.erasing $store-prices $store-codex $store-data $store-empty-folder $store-widget.json $store-LaunchAgents
   # Deleting it is not always enough: tools/skip-reopen.sh answers the alert if it shows.
   APP_LANGUAGE=${locale%%_*} APP_REGION=$locale APP_SNAPSHOT_PAGES=$only \
     APP_STORE=$store APP_SEED=1 APP_SNAPSHOT=$shots/$locale \
     APP_COMPTEUR="$repo/Fixtures/compteur/Compteur.sqlite" $app -ApplePersistenceIgnoreState YES "$@" &
-  pid=$!
+  local pid=$!
   "$repo/tools/skip-reopen.sh" $pid &
   ( sleep 1500 >/dev/null 2>&1; kill $pid 2>/dev/null && echo "stopped: no answer after 1500 s" ) &
-  watchdog=$!
+  local watchdog=$!
   wait $pid || code=1
   kill $watchdog 2>/dev/null
-done
-# What the pictures say, read back with Vision: cut lines, then texts the same in both languages.
-swift "$repo/tools/read-shots.swift" $shots/*/*.png || code=1
+  # What the pictures say, read back with Vision: the cut lines.
+  $reader $shots/$locale/*.png || code=1
+  rm -rf $store*(N) /tmp/Backups/${store:t:r}-*(N)
+  return $code
+}
+tmp=$(mktemp -d); reader=$tmp/read-shots
+swiftc "$repo/tools/read-shots.swift" -o $reader || exit 1
+pids=()
+for locale in $locales; do take $locale "$@" > $tmp/$locale 2>&1 & pids+=($!); done
+for i in {1..$#locales}; do wait $pids[$i] || code=1; cat $tmp/$locales[$i]; done
+rm -rf $tmp
+# Texts the same in both languages.
 if [[ -d $shots/fr_FR && -d $shots/en_US ]]; then
   python3 "$repo/tools/strings.py" shown $shots || code=1
 fi

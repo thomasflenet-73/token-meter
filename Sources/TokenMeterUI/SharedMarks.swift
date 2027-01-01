@@ -46,7 +46,7 @@ public struct MapLegend: View {
             HStack(spacing: 2) {   // grid: ok the gap between the map's own cases
                 ForEach(Array(HeatmapPalette.levels), id: \.self) { level in
                     RoundedRectangle(cornerRadius: HeatmapPalette.caseRadius)
-                        .fill(HeatmapPalette.widgetFill(level: level, vibrant: vibrant))
+                        .fill(HeatmapPalette.widgetFill(level: level, vibrant: vibrant, contrast: contrast))
                         .overlay {
                             if !vibrant, let outline = HeatmapPalette.outline(level: level, contrast: contrast) {
                                 RoundedRectangle(cornerRadius: HeatmapPalette.caseRadius).strokeBorder(outline, lineWidth: 1)

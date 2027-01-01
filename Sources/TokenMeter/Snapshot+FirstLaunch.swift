@@ -75,6 +75,8 @@ extension Snapshot {
     /// System Settings > Accessibility > Display turns it on.
     static func contrastShots(_ model: AppModel, dir: String, openSettings: OpenSettingsAction) async {
         let usage = model.usage
+        ThemeStore.shared.samplesIncreasedContrast = true
+        defer { ThemeStore.shared.samplesIncreasedContrast = false }
         for (mode, name) in [("light", NSAppearance.Name.accessibilityHighContrastAqua), ("dark", .accessibilityHighContrastDarkAqua)] {
             NSApp.appearance = NSAppearance(named: name)
             let mode = "contraste-\(mode)"

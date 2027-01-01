@@ -136,7 +136,7 @@ struct HeatmapView: View {
                 for row in 0..<HeatmapLayout.rowCount {
                     guard let level = data.level(column: column, row: row) else { continue }
                     let path = Path(roundedRect: geometry.rect(column: column, row: row), cornerRadius: HeatmapPalette.caseRadius)
-                    context.fill(path, with: .color(HeatmapPalette.fill(level: level)))
+                    context.fill(path, with: .color(HeatmapPalette.fill(level: level, contrast: contrast)))
                     if let outline = HeatmapPalette.outline(level: level, contrast: contrast) {
                         context.stroke(path, with: .color(outline), lineWidth: 1)
                     }

@@ -281,6 +281,7 @@ struct WeeksGrid: View {
     let snapshot: WidgetSnapshot
     let columns: Int
     let vibrant: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private static let rows = HeatmapLayout.rowCount
     /// Columns a month's name needs before the next one.
@@ -314,7 +315,7 @@ struct WeeksGrid: View {
                         guard level >= 0 else { continue }
                         let rect = CGRect(x: CGFloat(column) * pitch, y: CGFloat(row) * pitch, width: side, height: side)
                         let shape = Path(roundedRect: rect, cornerRadius: min(HeatmapPalette.caseRadius, side / 4))
-                        context.fill(shape, with: .color(HeatmapPalette.widgetFill(level: level, vibrant: vibrant)))
+                        context.fill(shape, with: .color(HeatmapPalette.widgetFill(level: level, vibrant: vibrant, contrast: contrast)))
                     }
                 }
             }
@@ -338,8 +339,8 @@ struct WeeksGrid: View {
 
 extension HeatmapPalette {
     /// Without color (another app in front), five steps of the text color.
-    static func widgetFill(level: Int, vibrant: Bool) -> Color {
-        guard vibrant else { return fill(level: level) }
+    static func widgetFill(level: Int, vibrant: Bool, contrast: ColorSchemeContrast) -> Color {
+        guard vibrant else { return fill(level: level, contrast: contrast) }
         let opacities: [Double] = [0.1, 0.3, 0.5, 0.75, 1]
         return Color.primary.opacity(opacities[min(max(level, 0), 4)])
     }

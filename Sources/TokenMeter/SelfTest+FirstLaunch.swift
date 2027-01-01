@@ -5,6 +5,7 @@ import TokenMeterKit
 /// Ticket 14, on a store nobody has opened yet (tools/selftest-first.sh):
 /// APP_SELFTEST_FIRST=empty   no journal at all, then the first one appears
 /// APP_SELFTEST_FIRST=logs    journals are there: the welcome, one click, the figures
+/// APP_SELFTEST_FIRST=keys    Tab alone goes from the sidebar to the list or the map of each page
 /// APP_SELFTEST_FIRST=voice   prints what VoiceOver reads on every page
 extension SelfTest {
     private static func settle(_ seconds: Double = 0.8) async { try? await Task.sleep(for: .seconds(seconds)) }
@@ -27,6 +28,7 @@ extension SelfTest {
         switch part {
         case "empty": await noAgentChecks(model)
         case "logs": await welcomeChecks(model)
+        case "keys": await keyboardChecks(model)
         default: await voiceChecks(model, openSettings: openSettings)
         }
     }
@@ -116,6 +118,52 @@ extension SelfTest {
         model.showWelcome()
         await settle()
         check("P-020 Command-Q works with the welcome open", mainWindow?.attachedSheet?.preventsApplicationTerminationWhenModal == false)
+    }
+
+    // MARK: The keyboard alone
+
+    /// The stops of Tab in a window, in order: the class of each. Read from the window's own loop: a test
+    /// window never takes the keyboard, so a Tab key sent to it does nothing.
+    private static func tabStops(_ window: NSWindow) -> [String] {
+        window.recalculateKeyViewLoop()
+        guard let root = window.contentView else { return [] }
+        var stops: [String] = []
+        var seen = Set<ObjectIdentifier>()
+        var view = root.nextValidKeyView
+        while let current = view, seen.insert(ObjectIdentifier(current)).inserted {
+            stops.append("\(type(of: current))")
+            view = current.nextValidKeyView
+        }
+        return stops
+    }
+
+    /// Without the mouse and without any setting of the Mac: Tab goes from the
+    /// sidebar to the list or the map of the page. Buttons join the loop with
+    /// System Settings > Keyboard > Keyboard Navigation, which a run cannot turn
+    /// on for itself: they are all real buttons, so macOS takes care of them.
+    private static func keyboardChecks(_ model: AppModel) async {
+        model.sheet = nil
+        Welcome.seen = true
+        await model.activity.waitForRead()
+        await model.usage.refreshNow()
+        func kinds(_ page: SidebarItem) async -> [String] {
+            model.sidebar = page
+            await settle()
+            return mainWindow.map(tabStops) ?? []
+        }
+        for page in SidebarItem.allCases {
+            let stops = await kinds(page)
+            check("P-020 keyboard, \(page.rawValue): Tab reaches the sidebar", stops.contains { $0.contains("OutlineListView") }, "\(stops)")
+            switch page {
+            case .activite: check("P-020 keyboard, \(page.rawValue): Tab reaches the map", stops.contains { $0.contains("KeyViewProxy") }, "\(stops)")
+            case .projets, .modeles, .agents: check("P-020 keyboard, \(page.rawValue): Tab reaches the table", stops.contains { $0.contains("TableView") }, "\(stops)")
+            case .vueEnsemble: break
+            }
+        }
+        model.usage.selectedProject = model.usage.projects.first?.id
+        let stops = await kinds(.projets)
+        check("P-020 keyboard, a project open: the table keeps its place", stops.contains { $0.contains("TableView") }, "\(stops)")
+        model.usage.selectedProject = nil
     }
 
     // MARK: What VoiceOver reads

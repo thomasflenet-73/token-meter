@@ -76,7 +76,17 @@ public enum HeatmapPalette {
     /// (`@Environment(\.colorSchemeContrast)`): nil in the standard setting, so
     /// no stroke is drawn at all.
     public static func outline(level: Int, contrast: ColorSchemeContrast) -> Color? {
-        contrast == .increased ? outline(level: level) : nil
+        guard contrast == .increased, levels.contains(level) else { return nil }
+        return Color(light: lightHCOutline[level], dark: darkHCOutline[level])
+    }
+
+    /// The fill, same idea. SwiftUI may resolve a color with the plain light or
+    /// dark appearance even when its contrast is increased, and the
+    /// high-contrast values would then never show: a view that knows picks them.
+    public static func fill(level: Int, contrast: ColorSchemeContrast) -> Color {
+        let i = clamp(level)
+        guard contrast == .increased, i > 0 else { return fill(level: level) }
+        return Color(light: lightHCFill[i - 1], dark: darkHCFill[i - 1])
     }
 
     private static func clamp(_ level: Int) -> Int { min(max(level, 0), 4) }

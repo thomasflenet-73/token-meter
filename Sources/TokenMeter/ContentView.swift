@@ -55,11 +55,14 @@ struct ContentView: View {
             }
         }
         .sheet(item: Binding(get: { model.sheet }, set: { model.sheet = $0 })) { sheet in
-            switch sheet {
-            case .report: ReportSheet()
-            case let .origin(scope): OriginSheet(scope: scope, sample: model.sampleOrigin)
-            case .welcome: WelcomeSheet()
+            Group {
+                switch sheet {
+                case .report: ReportSheet()
+                case let .origin(scope): OriginSheet(scope: scope, sample: model.sampleOrigin)
+                case .welcome: WelcomeSheet()
+                }
             }
+            .themed()
         }
         .task {
             model.activity.start()
