@@ -38,7 +38,7 @@ struct AboutView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .frame(height: 320)
+            .frame(height: 424)
             Divider()
             HStack {
                 Spacer()

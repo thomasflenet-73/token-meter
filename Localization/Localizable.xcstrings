@@ -4817,12 +4817,12 @@
         }
       }
     },
-    "Token Meter reads the logs without changing them, and keeps only the tokens, the model, the date and the project’s folder. Never your sign-in details, nor what the agent answers." : {
+    "Token Meter reads the logs without changing them. Of each response, it keeps the tokens, the model, the date, the session and the project’s folder. Never your sign-in details, nor what the agent answers." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Token Meter lit les journaux sans les modifier, et ne garde que les tokens, le modèle, la date et le dossier du projet. Jamais vos identifiants de connexion, ni ce que répond l’agent."
+            "value" : "Token Meter lit les journaux sans les modifier. De chaque réponse, il garde les tokens, le modèle, la date, la session et le dossier du projet. Jamais vos identifiants de connexion, ni ce que répond l’agent."
           }
         }
       }

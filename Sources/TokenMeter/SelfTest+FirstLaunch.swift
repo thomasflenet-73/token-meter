@@ -45,6 +45,10 @@ extension SelfTest {
                       .allSatisfy { said.contains($0) } && said.contains(String(localized: "Choose Folder…")))
         }
         check("P-020 no welcome over it, and its notes count as read", model.sheet == nil && Welcome.seen)
+        if let window = mainWindow {
+            let bare = spoken(window).filter(isBareNumber)
+            check("P-020 VoiceOver, the Mac without agents: every figure has its unit", bare.isEmpty, "\(bare)")
+        }
         if let item = menuItem(OriginText.title()) { pressMenuItem(item) }
         if let item = menuItem(String(localized: "Welcome to Token Meter")) { pressMenuItem(item) }
         await settle()
@@ -240,6 +244,16 @@ extension SelfTest {
         await read("an amount", mainWindow?.attachedSheet)
         model.sheet = nil
         await settle()
+        model.showWelcome()
+        await settle(1.2)
+        await read("the welcome", mainWindow?.attachedSheet)
+        model.sheet = nil
+        await settle()
+        if let item = menuItem(String(localized: "About Token Meter")) { pressMenuItem(item) }
+        await settle()
+        let about = NSApp.windows.first { $0.identifier?.rawValue == AboutCommands.window }
+        await read("About", about)
+        about?.close()
         openSettings()
         await settle(1)
         for tab in SettingsTab.shown {

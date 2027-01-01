@@ -89,22 +89,25 @@ struct WelcomeSheet: View {
                     .gridProbe("title", area: "welcome")
                     found
                         .gridProbe("found", area: "welcome")
+                    Divider()
+                    // Before the agents it cannot read: their number varies, and
+                    // these four must be seen without scrolling.
+                    PrivacyNotes()
+                        .gridProbe("notes", area: "welcome")
                     if let others = model.look?.unreadable, !others.isEmpty {
+                        Divider()
                         VStack(alignment: .leading, spacing: Space.md) {
                             UnreadableTitle()
                             UnreadableAgents(agents: others)
                         }
                         .gridProbe("unreadable", area: "welcome")
                     }
-                    Divider()
-                    PrivacyNotes()
-                        .gridProbe("notes", area: "welcome")
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(Space.margin)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .fitsContent(max: 560)
+            .fitsContent(max: 660)
             Divider()
             HStack {
                 Spacer()
@@ -203,13 +206,14 @@ struct UnreadableAgents: View {
     let agents: [UnreadableAgent]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.md) {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.lg, verticalSpacing: Space.sm) {
             ForEach(agents) { agent in
-                VStack(alignment: .leading, spacing: Space.xs) {
+                GridRow {
                     Text(agent.name)
                     Text(agent.reason())
                         .font(TextStyle.note)
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -227,7 +231,7 @@ struct PrivacyNotes: View {
                  ? Text("Token Meter goes online only to download the public price table and to look for a new version.")
                  : Text("Token Meter goes online only to download the public price table."))
             note("list.bullet.rectangle", Text("Nothing You Write Is Kept"),
-                 Text("Token Meter reads the logs without changing them, and keeps only the tokens, the model, the date and the project’s folder. Never your sign-in details, nor what the agent answers."))
+                 Text("Token Meter reads the logs without changing them. Of each response, it keeps the tokens, the model, the date, the session and the project’s folder. Never your sign-in details, nor what the agent answers."))
             note("dollarsign.circle", Text("An Amount Is Not a Bill"),
                  Text("It is what your tokens would cost at API prices, even if you pay for a subscription."))
             note("macwindow", Text("Closing the Window Does Not Quit"),

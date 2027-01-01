@@ -204,7 +204,9 @@ struct ModelsView: View {
             }
             .frame(height: ChartStyle.smallHeight)
             .explainsBars(hovered: usage.hoveredModelDate, spoken: Dictionary(grouping: pieces, by: \.start).sorted { $0.key < $1.key }.map { start, pieces in
-                SpokenBar(text: UsageText.bar(Totals(responses: 1, cost: pieces.reduce(0) { $0 + $1.cost }), start: start, bucket: bucket),
+                // The whole bar, then what each color of it stands for.
+                SpokenBar(text: ([UsageText.bar(Totals(responses: 1, cost: pieces.reduce(0) { $0 + $1.cost }), start: start, bucket: bucket)]
+                              + pieces.map { "\($0.name) \(Formats.dollars($0.cost))" }).joined(separator: ", "),
                           scope: usage.scope().bar(start, bucket))
             }) { date in
                 let start = ChartStyle.bucketStart(of: date, bucket: bucket)

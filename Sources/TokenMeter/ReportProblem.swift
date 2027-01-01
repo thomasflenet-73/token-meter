@@ -107,6 +107,7 @@ struct HelpCommands: Commands {
                 openWindow(id: "main")
                 model.showWelcome()
             }
+            .disabled(model.showsNoAgent)
             Button("Report a Problem…") {
                 // The sheet belongs to the main window: it may be closed, or behind Settings.
                 openWindow(id: "main")

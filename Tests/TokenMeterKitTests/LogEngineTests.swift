@@ -527,6 +527,29 @@ struct LogEngineTests {
         engine.stop()
     }
 
+    /// An agent turned off before its first journal: this Mac has an agent all
+    /// the same, and the screen that says it has none must go.
+    @Test func theFirstJournalOfACutAgentEndsTheWaitToo() async throws {
+        let ws = try Workspace(copyFixtures: false)
+        let later = ws.root.appendingPathComponent("later/agent/projects", isDirectory: true)
+        let engine = LogEngine(logsFolder: later, databaseURL: ws.database)
+        let log = EventLog(engine.start())
+        #expect(await log.wait(seconds: 10) { $0.contains(.noLogs(folder: later.path)) })
+        try await engine.setAgent(.claudeCode, enabled: false)
+        try await Task.sleep(for: .milliseconds(500))
+
+        let project = later.appendingPathComponent("proj", isDirectory: true)
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        var line = answerLine("first")
+        line.append(10)
+        try line.write(to: project.appendingPathComponent("s1.jsonl"))
+        #expect(await log.wait(seconds: 10) { $0.contains(.finished(sessions: 0, unreadable: [])) })
+        #expect(try await engine.rawTotals().responses == 0)
+        try await engine.setAgent(.claudeCode, enabled: true)
+        #expect(try await engine.rawTotals().responses == 1)
+        engine.stop()
+    }
+
     // MARK: Workflow journals (subagents/workflows/<workflow>/agent-*.jsonl)
 
     @Test func workflowJournalsAreReadAndBelongToTheSession() async throws {

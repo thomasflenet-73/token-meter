@@ -851,10 +851,12 @@ public final class LogEngine: UsageEngine, Sendable {
                     let outcome = try await pass(readers, changes: changes.everything ? nil : changes, progress: nil)
                     needsRetry = false
                     wokeAfterRepair = false
-                    if !initialFlagSet, !waitsForFirstLog || outcome.sessions > 0 { try await writer.setMeta(Self.initialReadKey, "1"); initialFlagSet = true }
+                    // Logs of a cut agent are logs too: this Mac is no longer without any.
+                    let arrived = !waitsForFirstLog || outcome.sessions > 0 || readers.contains { !$0.discover().isEmpty }
+                    if !initialFlagSet, arrived { try await writer.setMeta(Self.initialReadKey, "1"); initialFlagSet = true }
                     changed = outcome.changed
                     // The first journal of this Mac: a read is over, whatever it holds.
-                    if waitsForFirstLog, outcome.sessions > 0 {
+                    if waitsForFirstLog, arrived {
                         waitsForFirstLog = false
                         events.yield(.finished(sessions: outcome.sessions, unreadable: outcome.unreadable))
                     }
