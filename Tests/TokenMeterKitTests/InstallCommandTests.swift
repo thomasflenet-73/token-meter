@@ -52,7 +52,7 @@ import Testing
             let contents = package.appending(path: "libexec/Token Meter/Contents")
             try? FileManager.default.removeItem(at: contents)
             try FileManager.default.createDirectory(at: contents.appending(path: "MacOS"), withIntermediateDirectories: true)
-            let info = ["CFBundleShortVersionString": version, "CFBundleVersion": build]
+            let info = ["CFBundleIdentifier": "org.tokenmeter.app", "CFBundleShortVersionString": version, "CFBundleVersion": build]
             try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: contents.appending(path: "Info.plist"))
             try Data(version.utf8).write(to: contents.appending(path: "MacOS/TokenMeter"))
         }
@@ -215,6 +215,21 @@ import Testing
         }
         #expect(mac.asked().contains("defaults delete \(mac.home.path)/Library/Preferences/org.tokenmeter.app"))
         #expect(result.text.contains("Effacer aussi ces données ? [o/N]"))
+    }
+
+    /// « Token Meter » is a plain name: someone else's app may have it.
+    @Test(arguments: [[], ["uninstall"]]) func anotherAppOfTheSameNameIsLeftAlone(arguments: [String]) throws {
+        let mac = try Mac()
+        let info = ["CFBundleIdentifier": "com.example.token-meter", "CFBundleShortVersionString": "3.0", "CFBundleVersion": "1"]
+        try mac.write(mac.app.appending(path: "Contents/MacOS/TokenMeter"), "theirs")
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: mac.app.appending(path: "Contents/Info.plist"))
+        try mac.run([(41, mac.app.path + "/Contents/MacOS/TokenMeter")])
+        let result = arguments.isEmpty ? try mac.command() : try mac.command("uninstall", answer: "y\n")
+        #expect(result.code == 1)
+        #expect(result.text.contains("Another app is already named Token Meter"))
+        #expect(mac.installed == "theirs")
+        #expect(mac.asked().isEmpty)
     }
 
     @Test func uninstallTwiceIsFine() throws {

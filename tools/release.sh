@@ -53,6 +53,9 @@ if (( ! rehearsal )); then
   [[ "$written" == "$version" ]] || refuse "Info.plist.in says version $written: write $version there, commit, and try again"
   email=$(git config user.email)
   [[ "${email:l}" =~ "^([0-9]+\+)?${account:l}@users\.noreply\.github\.com$" ]] || refuse "the commits of this repository are not signed with the anonymous address GitHub gives to $account (git config --local user.email)"
+  # Once online, the history cannot be taken back: every commit counts, not only the next one.
+  others=$(git log --format='%ae%n%ce' | sort -u | grep -viE "^([0-9]+\+)?${account}@users\.noreply\.github\.com$")
+  [[ -z "$others" ]] || refuse "commits of the history carry another address than GitHub's anonymous one: ${(j:, :)${(f)others}}"
 fi
 [[ -z "$(git status --porcelain)" ]] || refuse "some work is not committed (git status)"
 
@@ -148,11 +151,19 @@ commits=$(git rev-list --count HEAD)
     echo "This is a rehearsal: its formula reads files of this Mac, and nothing here can be published."
   else
     echo "Once the person has said yes, and not before:"
+    if [[ "$page" == 404 ]]; then
+      echo "     gh repo create $account/token-meter --public"
+      echo "     gh repo create $account/homebrew-apps --public"
+    fi
     echo "     git tag -a v$version -m \"Token Meter $version\""
     echo "     git push https://github.com/$account/token-meter.git main v$version"
     echo "     gh release create v$version --repo $account/token-meter --verify-tag --title \"Token Meter $version\" --notes ${(qq)english} ${(@qq)archives}"
-    echo "     then copy the content of $out/homebrew-apps into the homebrew-apps repository, commit, and push it last:"
-    echo "     it is what people's apps and Homebrew read."
+    echo "   Then the formula, last: it is what people's apps and Homebrew read. Signed with the same address."
+    echo "     git clone https://github.com/$account/homebrew-apps.git $out/tap"
+    echo "     cp -R $out/homebrew-apps/ $out/tap/"
+    echo "     git -C $out/tap add -A"
+    echo "     git -C $out/tap -c user.name=\"$(git config user.name)\" -c user.email=$email commit -m \"Token Meter $version\""
+    echo "     git -C $out/tap push origin HEAD"
   fi
 } | tee "$out/TO-PUBLISH.txt"
 echo

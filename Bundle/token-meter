@@ -32,6 +32,7 @@ home=$(cd "$HOME" && pwd -P)
 apps="$home/Applications"
 app="$apps/$name.app"
 support="$home/Library/Application Support/$name"
+new="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd -P)/libexec/$name"   # the app in the package
 login="$home/Library/LaunchAgents/$id.login.plist"
 
 # The processes whose program is exactly this path, or is under this folder (with a final /).
@@ -76,9 +77,19 @@ version_of() {
   echo "$short ($build)"
 }
 
+# After the reason given by the system.
 blocked() {
-  fail "macOS did not allow the change in $apps. Open System Settings > Privacy & Security > App Management, allow your terminal, then try again." \
-       "macOS a refusé la modification dans $apps. Ouvrez Réglages Système > Confidentialité et sécurité > Gestion des apps, autorisez votre terminal, puis réessayez."
+  fail "$apps could not be changed. If macOS refused it, open System Settings > Privacy & Security > App Management, allow your terminal, then try again." \
+       "Le dossier $apps n’a pas pu être modifié. Si macOS l’a refusé, ouvrez Réglages Système > Confidentialité et sécurité > Gestion des apps, autorisez votre terminal, puis réessayez."
+}
+
+# The name is a plain one: another app may have it. Only ours is replaced or removed.
+only_ours() {
+  [ -e "$app" ] || return 0
+  ours=$(plutil -extract CFBundleIdentifier raw "$new/Contents/Info.plist" 2>/dev/null) || ours=$id
+  [ "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist" 2>/dev/null)" = "$ours" ] \
+    || fail "Another app is already named $name: $app. It was left alone. Rename it or move it, then try again." \
+            "Une autre app porte déjà le nom $name : $app. Elle n’a pas été touchée. Renommez-la ou déplacez-la, puis réessayez."
 }
 
 # The new app is complete and checked before the old one moves. Stopped halfway, the old one comes back.
@@ -90,10 +101,9 @@ clean_up() {
 }
 
 install_app() {
-  package=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd -P)
-  new="$package/libexec/$name"
   wanted=$(version_of "$new") || fail "The package is incomplete. Type: brew reinstall token-meter" \
                                       "Le paquet est incomplet. Tapez : brew reinstall token-meter"
+  only_ours
   present=$(version_of "$app") || present=""
   if [ "$present" != "$wanted" ]; then
     if [ ! -d "$apps" ]; then
@@ -120,7 +130,7 @@ install_app() {
 }
 
 erase_data() {
-  trash "$support" 2>/dev/null
+  trash "$support"
   [ -e "$support" ] && fail "The data could not be put in the Trash. It is in $support." \
                             "Les données n’ont pas pu être mises à la corbeille. Elles sont dans $support."
   # The settings, by the path of their file: never those of another account.
@@ -131,13 +141,14 @@ erase_data() {
 }
 
 uninstall_app() {
+  only_ours
   quit_app
   if [ -e "$login" ]; then
     rm -f "$login" || fail "This file could not be removed: $login" "Ce fichier n’a pas pu être retiré : $login"
   fi
   if [ -e "$app" ]; then
     stop_widget
-    trash "$app" 2>/dev/null
+    trash "$app"
     [ -e "$app" ] && blocked
     say "$name is in the Trash, and no longer opens at login." "$name est à la corbeille, et ne s’ouvre plus à la connexion."
   else

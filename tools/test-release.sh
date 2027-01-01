@@ -76,8 +76,37 @@ refuses "to share under another version than the app's" "Info.plist.in says" "$a
 plist="sed -i '' -E 's#(ShortVersionString</key><string>)[^<]*#\\10.9#' Info.plist.in"
 refuses "to share commits with another address" "anonymous address" \
   "$account; $plist; me commit -qam a; git config user.email $other" $go[2,-1]
+# A repository ready to share: one commit, GitHub's anonymous address. GitHub itself is a folder
+# of this Mac, and a stand-in of curl answers for it.
+github="1+example@"users.noreply.github.com
+mkdir -p $work/bin $work/github
+print -r -- $'#!/bin/zsh\necho -n $ANSWER' > $work/bin/curl && chmod +x $work/bin/curl
+git clone -q --bare $work/start $work/github/token-meter.git   # holds v0.8
+print -r -- "[url \"file://$work/github/\"]"$'\n\tinsteadOf = https://github.com/example/' > $work/gitconfig
+ready="$account; $plist; git config user.name Test; git config user.email $github; git checkout -q --orphan fresh; git commit -qam a; git branch -q -M fresh main; git tag -d v0.8 >/dev/null"
+export GIT_CONFIG_GLOBAL=$work/gitconfig ANSWER=200
+path=($work/bin $path)
+refuses "to share a history with another address" "history carry another address" \
+  "$account; $plist; me commit -qam a; git config user.email $github" $go[2,-1]
+refuses "a version already online" "already exists" "$ready; git -C $work/github/token-meter.git tag -f v0.9 >/dev/null" $go[2,-1]
+git -C $work/github/token-meter.git tag -d v0.9 >/dev/null
+export ANSWER=000
+refuses "to share when GitHub does not answer" "GitHub did not answer" "$ready" $go[2,-1]
 
-# When all is well: everything is ready, and nothing leaves.
+# For real, when all is well: the commands to publish, and nothing published.
+export ANSWER=404
+rm -rf $work/repo $RELEASES && cp -R $work/start $work/repo && cd $work/repo
+eval "$ready"
+text=$(tools/release.sh $go[2,-1] 2>&1); result=$?
+if (( result == 0 )) && [[ "$text" == *"STOPPED before publishing"* && "$text" == *"gh repo create example/homebrew-apps"* \
+    && "$text" == *"user.email=$github commit"* && "$text" == *"github.com/example/token-meter/releases/download/v0.9"* \
+    && -z "$(git tag)" && "$(git -C $work/github/token-meter.git tag)" == v0.8 ]]; then
+  echo "PASS prepares a version to share, and publishes nothing"
+else
+  echo "FAIL prepares a version to share (exit $result): ${text[-600,-1]}"; code=1
+fi
+
+# A rehearsal, when all is well: everything is ready, and nothing leaves.
 rm -rf $work/repo $RELEASES && cp -R $work/start $work/repo && cd $work/repo
 text=$(tools/release.sh $go 2>&1); result=$?
 made=$(cd $RELEASES/0.9 2>/dev/null && print -l **/*(.N) | sort | tr '\n' ' ')
