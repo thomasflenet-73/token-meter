@@ -12,7 +12,9 @@
 # A rehearsal needs neither the GitHub account nor the version in Info.plist.in, and works on
 # any branch. Its formula reads the archives on this Mac: nothing it makes can be shared.
 #
-# Everything goes in ~/Library/Developer/TokenMeter/releases/<version> (RELEASES=<folder> for another).
+# Everything goes in ~/Library/Developer/TokenMeter/releases/<version>, once every check has
+# passed. A rehearsal goes in /private/tmp/TokenMeter-releases/<version>: its formula names
+# the folder, which must not hold the name of an account. RELEASES=<folder> for another place.
 set -uo pipefail
 here=${0:A:h:h}
 cd "$here"
@@ -23,7 +25,9 @@ rehearsal=0
 [[ "${1:-}" == --rehearsal ]] && { rehearsal=1; shift }
 (( $# == 3 )) || { sed -n '5,6p' "$0" | cut -c3-; exit 2 }
 version=$1 english=$2 french=$3
-out="${RELEASES:-$HOME/Library/Developer/TokenMeter/releases}/$version"
+releases=$HOME/Library/Developer/TokenMeter/releases
+(( rehearsal )) && releases=/private/tmp/TokenMeter-releases
+out="${RELEASES:-$releases}/$version"
 export LOT="${LOT:-release}"
 logs=$(mktemp -d)
 trap 'rm -rf $logs' EXIT
@@ -97,32 +101,34 @@ run "the unit tests" tools/test.sh & unit=$!
 run "the build" ./build.sh; built=$?
 wait $unit || exit 1
 (( built == 0 )) || exit 1
-# The self-test starts with tools/strings.py check: every text in both languages.
-run "the self-test of the app" tools/selftest.sh || exit 1
-run "the start at login" tools/selftest-login.sh || exit 1
-
 # 4. The app to share, its package, its formula.
-rm -rf "$out"
-mkdir -p "$out/homebrew-apps/Formula" || exit 1
-staging=$logs/app
+ready=$logs/ready staging=$logs/app
+mkdir -p $ready/homebrew-apps/Formula || exit 1
 run "the app to share, with its widget" env PACKAGE=$staging ./build.sh || exit 1
 app="$staging/Token Meter.app"
 [[ "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" == "$version" ]] || refuse "the app does not say version $version"
-packing=(--app "$app" --account "${account:-example}" --out "$out")
+packing=(--app "$app" --account "${account:-example}" --out $ready)
 (( rehearsal )) && packing+=(--base-url "file://$out")
 run "the package" python3 tools/package.py $packing || exit 1
-mv "$out/token-meter.rb" "$out/homebrew-apps/Formula/"
-python3 - "$version" "$english" "$french" > "$out/homebrew-apps/version.json" <<'PY'
+mv $ready/token-meter.rb $ready/homebrew-apps/Formula/
+python3 - "$version" "$english" "$french" > $ready/homebrew-apps/version.json <<'PY'
 import datetime, json, sys
 version, english, french = sys.argv[1:]
 print(json.dumps({"version": version, "date": datetime.date.today().isoformat(),
                   "summary": {"en": english, "fr": french}}, ensure_ascii=False, indent=2))
 PY
-archives=("$out"/*.tar.gz)
-run "no personal trace in the app, the two archives, the formula" python3 tools/traces.py "$app" $archives "$out/homebrew-apps" || exit 1
+run "no personal trace in the app, the two archives, the formula" python3 tools/traces.py "$app" $ready/*.tar.gz $ready/homebrew-apps || exit 1
+
+# 5. The app itself, run on fake logs, in invisible windows. About five minutes.
+# The self-test starts with tools/strings.py check: every text in both languages.
+run "the self-test of the app" tools/selftest.sh || exit 1
+run "the start at login" tools/selftest-login.sh || exit 1
 [[ -z "$(git status --porcelain)" ]] || refuse "the tests changed files of the repository (git status)"
 
-# 5. What would be published, then stop.
+# 6. What would be published, then stop.
+rm -rf "$out"
+mkdir -p "${out:h}" && mv $ready "$out" || exit 1
+archives=("$out"/*.tar.gz)
 commits=$(git rev-list --count HEAD)
 {
   echo "Token Meter $version"
