@@ -2,8 +2,6 @@
 
 Un seul nom par chose, partout : boutons, menus, titres, bulles, messages d'erreur, dans chaque langue. Le français garde la majuscule au premier mot seulement (« Prix inconnu »). L'anglais suit l'usage d'Apple : majuscule à chaque mot dans les titres, les boutons et les menus (« Busiest Hours », « Show in Finder »), au premier mot seulement dans les phrases, les bulles et les étiquettes (« Unknown price », « Cost per hour, over the last 30 days »).
 
-Certains mots ne sont pas encore dans l'app (couper un agent, la précision, Afficher dans le Finder…) : ils arrivent avec leurs tickets, et sont fixés ici dans les deux langues pour que chaque ticket reprenne les mêmes.
-
 Les mots vivent dans le catalogue `Localization/Localizable.xcstrings` : la clé est la phrase anglaise, le français est sa traduction. Changer un mot partout se fait avec `tools/strings.py rename` (voir `docs/LANGUES.md`).
 
 ## Choses
