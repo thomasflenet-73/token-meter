@@ -92,6 +92,8 @@ run() {
   local what=$1 log=$logs/${RANDOM}-${RANDOM}; shift
   "$@" > $log 2>&1 && { ok "$what"; return 0 }
   tail -40 $log >&2
+  # The lines that name what failed may be far above the last ones.
+  grep -E '✘|^FAIL|error:' $log | head -20 >&2
   echo "REFUSED $what: failed" >&2
   return 1
 }
