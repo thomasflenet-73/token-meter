@@ -190,6 +190,18 @@ public final class LogEngine: UsageEngine, Sendable {
         return Set((current.isEmpty ? makeReaders() : current).filter { !$0.discover().isEmpty }.map(\.info.id))
     }
 
+    /// What is on this Mac for each agent Token Meter can read, without the
+    /// database (P-020, the first launch): the folders it looks in, and the
+    /// sessions found there. Lists files only, opens none; asking the shell
+    /// for the folders may take a moment.
+    public func survey() -> [AgentFound] {
+        let current = self.readers
+        return (current.isEmpty ? makeReaders() : current).map { reader in
+            AgentFound(id: reader.info.id, name: reader.info.name, folders: reader.roots.map(\.path),
+                       sessions: Set(reader.discover().map(\.session)).count)
+        }
+    }
+
     /// The agents whose logs changed form, with the day their figures are
     /// probably too low since (P-017, `FormatWatch`). Cut agents never show.
     public func formatAlerts() async throws -> [FormatAlert] {
@@ -765,25 +777,7 @@ public final class LogEngine: UsageEngine, Sendable {
         // An erase cut short is finished at once, logs or not: the pages
         // must not go on showing what was erased.
         if Erase.leftOver(databaseURL) != nil { _ = try? await openWriter() }
-        let everything = readers.flatMap { $0.discover() }
-        guard !everything.isEmpty else {
-            // The folder named on the empty screen: Claude Code's usual one.
-            let shown = readers.first(where: { $0.info.id == .claudeCode })?.roots.last ?? logsFolder
-            events.yield(.noLogs(folder: shown.path))
-            return
-        }
-        do {
-            try await openWriter()
-            _ = try await writer.agentRows(known: readers.map(\.info.id))
-        } catch {
-            // No usable database: nothing can be kept. Not a journal problem.
-            note(error, .openingDatabase)
-            events.yield(.finished(sessions: Set(everything.map { Self.group($0) }).count, unreadable: []))
-            return
-        }
-        let found = ((try? await enabled(readers)) ?? readers).flatMap { $0.discover() }
-        let sessionCount = Set(found.map { Self.group($0) }).count
-        // Watch before the first read, so nothing written meanwhile is missed.
+        // Watch before the first look, so nothing written meanwhile is missed.
         // Every folder of every reader, cut or not: a pass skips the cut ones.
         let watcher = LogWatcher(roots: readers.flatMap(\.roots))
         let forward = Task { [pending] in
@@ -794,6 +788,26 @@ public final class LogEngine: UsageEngine, Sendable {
             watcher?.stop()
             forward.cancel()
         }
+        let everything = readers.flatMap { $0.discover() }
+        // No journal at all: said once, then the folders stay watched, so the
+        // first one written shows without a new launch (P-020).
+        var waitsForFirstLog = everything.isEmpty
+        if waitsForFirstLog {
+            // The folder named on the empty screen: Claude Code's usual one.
+            let shown = readers.first(where: { $0.info.id == .claudeCode })?.roots.last ?? logsFolder
+            events.yield(.noLogs(folder: shown.path))
+        }
+        do {
+            try await openWriter()
+            _ = try await writer.agentRows(known: readers.map(\.info.id))
+        } catch {
+            // No usable database: nothing can be kept. Not a journal problem.
+            note(error, .openingDatabase)
+            if !waitsForFirstLog { events.yield(.finished(sessions: Set(everything.map { Self.group($0) }).count, unreadable: [])) }
+            return
+        }
+        let found = ((try? await enabled(readers)) ?? readers).flatMap { $0.discover() }
+        let sessionCount = Set(found.map { Self.group($0) }).count
         // A pass that fails to write is rolled back, and tried again at the
         // next event or catch-up, with a look at every journal.
         var needsRetry = false
@@ -805,24 +819,26 @@ public final class LogEngine: UsageEngine, Sendable {
         let showProgress = !initialFlagSet
         var sessions = sessionCount
         var unreadable: [String] = []
-        do {
-            let first = try await pass(readers, changes: nil, progress: showProgress ? events : nil)
-            sessions = first.sessions
-            unreadable = first.unreadable
-            if !initialFlagSet { try await writer.setMeta(Self.initialReadKey, "1"); initialFlagSet = true }
-        } catch {
-            if Task.isCancelled { return }
-            note(error, .readingLogs)
-            if Self.isDamage(error) {
-                // The copy put in place is completed at once, then shown.
-                try? await repairNow()
-                pending.wake()
-                wokeAfterRepair = true
+        if !waitsForFirstLog {
+            do {
+                let first = try await pass(readers, changes: nil, progress: showProgress ? events : nil)
+                sessions = first.sessions
+                unreadable = first.unreadable
+                if !initialFlagSet { try await writer.setMeta(Self.initialReadKey, "1"); initialFlagSet = true }
+            } catch {
+                if Task.isCancelled { return }
+                note(error, .readingLogs)
+                if Self.isDamage(error) {
+                    // The copy put in place is completed at once, then shown.
+                    try? await repairNow()
+                    pending.wake()
+                    wokeAfterRepair = true
+                }
+                needsRetry = true
             }
-            needsRetry = true
+            events.yield(.finished(sessions: sessions, unreadable: unreadable))
+            await backUpIfDue()
         }
-        events.yield(.finished(sessions: sessions, unreadable: unreadable))
-        await backUpIfDue()
         // Watching: the stream of wake-ups ends when the task is cancelled.
         for await _ in pending.stream {
             if Task.isCancelled { break }
@@ -835,8 +851,13 @@ public final class LogEngine: UsageEngine, Sendable {
                     let outcome = try await pass(readers, changes: changes.everything ? nil : changes, progress: nil)
                     needsRetry = false
                     wokeAfterRepair = false
-                    if !initialFlagSet { try await writer.setMeta(Self.initialReadKey, "1"); initialFlagSet = true }
+                    if !initialFlagSet, !waitsForFirstLog || outcome.sessions > 0 { try await writer.setMeta(Self.initialReadKey, "1"); initialFlagSet = true }
                     changed = outcome.changed
+                    // The first journal of this Mac: a read is over, whatever it holds.
+                    if waitsForFirstLog, outcome.sessions > 0 {
+                        waitsForFirstLog = false
+                        events.yield(.finished(sessions: outcome.sessions, unreadable: outcome.unreadable))
+                    }
                 } catch {
                     // Stopped in the middle (a restart, a restore, an erase): who waits is answered.
                     if Task.isCancelled { batch.resume(); break }
@@ -850,7 +871,7 @@ public final class LogEngine: UsageEngine, Sendable {
                     }
                     needsRetry = true
                 }
-                await backUpIfDue()
+                if !waitsForFirstLog { await backUpIfDue() }
             }
             if changed || batch.announce { events.yield(.updated) }
             batch.resume()

@@ -2609,6 +2609,26 @@
         }
       }
     },
+    "It counts credits, not tokens." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il compte des crédits, pas des tokens."
+          }
+        }
+      }
+    },
+    "It writes a total per conversation, not the tokens of each response." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il écrit un total par conversation, pas les tokens de chaque réponse."
+          }
+        }
+      }
+    },
     "Its %lld latest sessions have no token reading" : {
       "localizations" : {
         "fr" : {
@@ -2627,6 +2647,26 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Its recent versions keep their conversations online." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ses versions récentes gardent leurs conversations en ligne."
+          }
+        }
+      }
+    },
+    "Its token counts stay on Cursor’s servers." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ses nombres de tokens restent sur les serveurs de Cursor."
           }
         }
       }
@@ -4430,6 +4470,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Token Meter n’a pas pu finir d’effacer ses données : « %@ » ne peut pas être supprimé. Il réessaie à chaque lancement. Supprimez ce fichier dans le Finder, puis rouvrez Token Meter."
+          }
+        }
+      }
+    },
+    "Token Meter does not know how to read it yet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token Meter ne sait pas encore le lire."
           }
         }
       }

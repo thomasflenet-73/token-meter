@@ -505,6 +505,28 @@ struct LogEngineTests {
         #expect(try await missing.dailyUsage().isEmpty)
     }
 
+    /// P-020: someone installs Token Meter first and uses an agent afterwards.
+    /// The folder does not exist yet, nor the one above it.
+    @Test func theFirstJournalShowsWithoutANewLaunch() async throws {
+        let ws = try Workspace(copyFixtures: false)
+        let later = ws.root.appendingPathComponent("later/agent/projects", isDirectory: true)
+        let engine = LogEngine(logsFolder: later, databaseURL: ws.database)
+        let log = EventLog(engine.start())
+        #expect(await log.wait(seconds: 10) { $0.contains(.noLogs(folder: later.path)) })
+        #expect(engine.survey().map(\.sessions) == [0])
+        try await Task.sleep(for: .milliseconds(500))
+
+        let project = later.appendingPathComponent("proj", isDirectory: true)
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        var line = answerLine("first")
+        line.append(10)
+        try line.write(to: project.appendingPathComponent("s1.jsonl"))
+        #expect(await log.wait(seconds: 10) { $0.contains(.finished(sessions: 1, unreadable: [])) && $0.contains(.updated) })
+        #expect(try await engine.rawTotals().responses == 1)
+        #expect(engine.survey().map(\.sessions) == [1])
+        engine.stop()
+    }
+
     // MARK: Workflow journals (subagents/workflows/<workflow>/agent-*.jsonl)
 
     @Test func workflowJournalsAreReadAndBelongToTheSession() async throws {

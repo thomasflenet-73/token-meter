@@ -324,7 +324,8 @@ public enum EngineEvent: Sendable, Equatable {
     case finished(sessions: Int, unreadable: [String])
     /// New responses arrived after the first read (S-008). Ask dailyUsage() again.
     case updated
-    /// The logs folder is missing or has no journal (S-028 shows it later).
+    /// No agent has a journal on this Mac. The engine keeps watching: the first
+    /// journal written sends `.finished`, then `.updated` (P-020).
     case noLogs(folder: String)
 }
 
