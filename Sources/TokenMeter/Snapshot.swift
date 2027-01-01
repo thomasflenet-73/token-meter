@@ -583,7 +583,7 @@ enum Snapshot {
     }
 
     /// The desktop widget (S-027), drawn from the file the app just wrote for it:
-    /// widget-<medium|large|projects|days>-<light|dark>.png, the same without color as the
+    /// widget-<map|projects|days>-<medium|large>-<light|dark>.png, the same without color as the
     /// desktop shows it behind other windows (-vibrant), an old file (-ancien),
     /// and the widget before Token Meter's first file (widget-vide). With the
     /// discreet mode on, the projects one again, the only one with names (-discret).
@@ -601,8 +601,9 @@ enum Snapshot {
         let now = snapshot.updatedAt
         for scheme in [ColorScheme.light, .dark] {
             let mode = scheme == .light ? "light" : "dark"
-            for size in WidgetCard.Size.allCases {
+            for (topic, size) in WidgetCard.Topic.allCases.flatMap({ topic in WidgetCard.Size.allCases.map { (topic, $0) } }) {
                 let frame = frame(size)
+                let name = "widget-\(topic.rawValue)-\(size.rawValue)"
                 func shot(_ name: String, _ card: WidgetCard) {
                     let view = card
                         .padding(16)
@@ -619,16 +620,16 @@ enum Snapshot {
                     print("SNAPSHOT \(path)")
                 }
                 if discreet {
-                    if size == .projects { shot("widget-projects-discret", WidgetCard(snapshot: snapshot, size: size, now: now)) }
+                    if topic == .projects { shot("\(name)-discret", WidgetCard(snapshot: snapshot, topic: topic, size: size, now: now)) }
                     continue
                 }
-                shot("widget-\(size.rawValue)", WidgetCard(snapshot: snapshot, size: size, now: now))
-                shot("widget-\(size.rawValue)-vibrant", WidgetCard(snapshot: snapshot, size: size, now: now, vibrant: true))
-                shot("widget-\(size.rawValue)-ancien", WidgetCard(snapshot: old, size: size, now: now))
+                shot("\(name)", WidgetCard(snapshot: snapshot, topic: topic, size: size, now: now))
+                shot("\(name)-vibrant", WidgetCard(snapshot: snapshot, topic: topic, size: size, now: now, vibrant: true))
+                shot("\(name)-ancien", WidgetCard(snapshot: old, topic: topic, size: size, now: now))
             }
             if discreet { continue }
             let frame = frame(.medium)
-            let empty = WidgetCard(snapshot: nil, size: .medium, now: now)
+            let empty = WidgetCard(snapshot: nil, topic: .map, size: .medium, now: now)
                 .padding(16).frame(width: frame.width, height: frame.height)
                 .background(scheme == .light ? Color(white: 0.97) : Color(white: 0.14), in: .rect(cornerRadius: 20))
                 .padding(8).environment(\.colorScheme, scheme)

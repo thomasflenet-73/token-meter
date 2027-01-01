@@ -4,26 +4,31 @@ import SwiftUI
 /// The face of the desktop widgets (S-027), shared by the widgets and the
 /// app's snapshot mode, which draws them without WidgetKit.
 ///
-/// Each large one answers one question, with one large figure:
-/// - `large`: how much, and on which days? The 13 last weeks: their cost, and
-///   a case per day whose color says what it cost. `medium` is the same over
-///   12 weeks. The figure is always the sum of the cases shown.
+/// Each topic answers one question, with one large figure, in two sizes:
+/// - `map`: how much, and on which days? The 13 last weeks (12 in medium):
+///   their cost, and a case per day whose color says what it cost. The figure
+///   is always the sum of the cases shown.
 /// - `projects`: where does it go? The 30 last days and the three projects
 ///   that cost the most, each with its share of the total.
 /// - `days`: more than usual? Today, and the 14 last days as bars.
 ///
+/// Large: the figure above the drawing. Medium: beside it.
+///
 /// `vibrant` is true when the desktop draws the widget without color (another
 /// app in front): the levels then become shades of the text color.
 public struct WidgetCard: View {
-    public enum Size: String, CaseIterable, Sendable { case medium, large, projects, days }
+    public enum Topic: String, CaseIterable, Sendable { case map, projects, days }
+    public enum Size: String, CaseIterable, Sendable { case medium, large }
 
     let snapshot: WidgetSnapshot?
+    let topic: Topic
     let size: Size
     let now: Date
     let vibrant: Bool
 
-    public init(snapshot: WidgetSnapshot?, size: Size, now: Date, vibrant: Bool = false) {
+    public init(snapshot: WidgetSnapshot?, topic: Topic, size: Size, now: Date, vibrant: Bool = false) {
         self.snapshot = snapshot
+        self.topic = topic
         self.size = size
         self.now = now
         self.vibrant = vibrant
@@ -32,9 +37,9 @@ public struct WidgetCard: View {
     /// After this long without a new file, the card says when it was last updated.
     nonisolated public static let staleAfter: TimeInterval = 30 * 60
 
-    /// Width of the figures beside the medium widget's map.
+    /// Width of the figure beside a medium widget's drawing.
     private static let mediumFiguresWidth: CGFloat = 108
-    /// Projects in the large widget: more, and none stands out.
+    /// Projects shown: more, and none stands out.
     private static let projectCount = 3
     /// The empty part of a bar.
     private static let faint = 0.1
@@ -44,46 +49,62 @@ public struct WidgetCard: View {
     public var body: some View {
         if let snapshot {
             switch size {
-            case .medium: medium(snapshot)
-            case .large: large(snapshot)
-            case .projects: projects(snapshot)
-            case .days: days(snapshot)
+            case .medium:
+                HStack(alignment: .top, spacing: 16) {
+                    mediumFigure(snapshot)
+                        .frame(width: Self.mediumFiguresWidth, alignment: .leading)
+                    mediumDrawing(snapshot)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                }
+            case .large:
+                switch topic {
+                case .map: map(snapshot)
+                case .projects: projects(snapshot)
+                case .days: days(snapshot)
+                }
             }
         } else {
             empty
         }
     }
 
-    // MARK: Sizes
+    // MARK: Medium
 
-    private func medium(_ snapshot: WidgetSnapshot) -> some View {
-        HStack(alignment: .top, spacing: 16) {
+    private func mediumFigure(_ snapshot: WidgetSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                mapTitle(WidgetSnapshot.mediumColumns)
+                title(snapshot)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(Formats.roundDollars(snapshot.cost(ofLastWeeks: WidgetSnapshot.mediumColumns)))
-                    .font(.system(size: 32, weight: .semibold, design: .rounded))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .contentTransition(.numericText())
-                Spacer(minLength: 4)
+                amount(cost(snapshot), size: 32)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 4)
+            if topic == .map {
                 squareMeaning
                 MapLegend(vibrant: vibrant)
-                footer(snapshot).padding(.top, 4)
             }
-            .frame(width: Self.mediumFiguresWidth, alignment: .leading)
-            WeeksGrid(snapshot: snapshot, columns: WidgetSnapshot.mediumColumns, vibrant: vibrant)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            footer(snapshot).padding(.top, 4)
         }
     }
 
-    private func large(_ snapshot: WidgetSnapshot) -> some View {
+    @ViewBuilder
+    private func mediumDrawing(_ snapshot: WidgetSnapshot) -> some View {
+        switch topic {
+        case .map: WeeksGrid(snapshot: snapshot, columns: weeks, vibrant: vibrant)
+        case .projects: projectList(snapshot)
+        case .days: dayChart(snapshot)
+        }
+    }
+
+    // MARK: Large
+
+    private func map(_ snapshot: WidgetSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            hero(mapTitle(WidgetSnapshot.columns), snapshot.cost(ofLastWeeks: WidgetSnapshot.columns))
+            hero(snapshot)
             Spacer(minLength: 8)
-            WeeksGrid(snapshot: snapshot, columns: WidgetSnapshot.columns, vibrant: vibrant)
+            WeeksGrid(snapshot: snapshot, columns: weeks, vibrant: vibrant)
             Spacer(minLength: 8)
             HStack(spacing: 8) {
                 squareMeaning
@@ -94,9 +115,46 @@ public struct WidgetCard: View {
         }
     }
 
-    /// What the figure and the map both cover.
-    private func mapTitle(_ weeks: Int) -> Text {
-        Text("Last \(weeks) Weeks", comment: "Above the cost of the weeks the widget’s heatmap shows")
+    private func projects(_ snapshot: WidgetSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            hero(snapshot)
+            Spacer(minLength: 8)
+            projectList(snapshot)
+            Spacer(minLength: 8)
+            footer(snapshot).padding(.top, 8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func days(_ snapshot: WidgetSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            hero(snapshot)
+            Spacer(minLength: 16)
+            dayChart(snapshot)
+            footer(snapshot).padding(.top, 8)
+        }
+    }
+
+    // MARK: The figure
+
+    /// Weeks on the map.
+    private var weeks: Int { size == .medium ? WidgetSnapshot.mediumColumns : WidgetSnapshot.columns }
+
+    /// The one figure of the topic, and what it covers.
+    private func cost(_ snapshot: WidgetSnapshot) -> Double {
+        switch topic {
+        case .map: snapshot.cost(ofLastWeeks: weeks)
+        case .projects: snapshot.last30Days
+        case .days: snapshot.days.last ?? 0
+        }
+    }
+
+    private func title(_ snapshot: WidgetSnapshot) -> Text {
+        switch topic {
+        case .map: Text("Last \(weeks) Weeks", comment: "Above the cost of the weeks the widget’s heatmap shows")
+        case .projects: Text("Last 30 Days")
+        case .days: dayTitle(snapshot)
+        }
     }
 
     private var squareMeaning: some View {
@@ -107,28 +165,22 @@ public struct WidgetCard: View {
             .minimumScaleFactor(0.85)
     }
 
-    private func projects(_ snapshot: WidgetSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            hero(Text("Last 30 Days"), snapshot.last30Days)
-            Spacer(minLength: 8)
+    private func projectList(_ snapshot: WidgetSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: size == .medium ? 16 : 20) {
             if snapshot.topProjects.isEmpty {
                 Text(UsageText.noResponsesShort(.days30))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
-            VStack(alignment: .leading, spacing: 20) {
-                ForEach(Array(snapshot.topProjects.prefix(Self.projectCount).enumerated()), id: \.offset) { _, project in
-                    projectRow(project, total: snapshot.last30Days)
-                }
+            ForEach(Array(snapshot.topProjects.prefix(Self.projectCount).enumerated()), id: \.offset) { _, project in
+                projectRow(project, total: snapshot.last30Days)
             }
-            Spacer(minLength: 8)
-            footer(snapshot).padding(.top, 8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func projectRow(_ project: WidgetSnapshot.Project, total: Double) -> some View {
-        VStack(alignment: .leading, spacing: 6) {   // grid: ok a bar sits close under its name
+        VStack(alignment: .leading, spacing: size == .medium ? 4 : 6) {   // grid: ok a bar sits close under its name
             HStack(spacing: 8) {
                 Text(project.name)
                     .lineLimit(1)
@@ -145,21 +197,19 @@ public struct WidgetCard: View {
                     .foregroundStyle(.secondary)
                     .fixedSize()
             }
-            .font(.body)
+            .font(size == .medium ? .callout : .body)
             GeometryReader { proxy in
                 Capsule().fill(Color.primary.opacity(Self.faint))
                 Capsule().fill(strong)
                     .frame(width: total > 0 ? proxy.size.width * min(project.cost / total, 1) : 0)
             }
-            .frame(height: 8)
+            .frame(height: size == .medium ? 6 : 8)   // grid: ok a thinner bar in the smaller widget
         }
         .accessibilityElement(children: .combine)
     }
 
-    private func days(_ snapshot: WidgetSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            hero(dayTitle(snapshot), snapshot.days.last ?? 0)
-            Spacer(minLength: 16)
+    private func dayChart(_ snapshot: WidgetSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
             DayBars(days: snapshot.days, last: strong, others: Color.primary.opacity(vibrant ? 0.3 : 0.16))
             HStack {
                 if let first = snapshot.todayKey?.adding(days: 1 - snapshot.days.count) {
@@ -170,8 +220,6 @@ public struct WidgetCard: View {
             }
             .font(.caption)
             .foregroundStyle(.secondary)
-            .padding(.top, 4)
-            footer(snapshot).padding(.top, 8)
         }
     }
 
@@ -197,20 +245,24 @@ public struct WidgetCard: View {
 
     // MARK: Parts
 
-    /// The one figure of a large widget, read from across the room.
-    private func hero(_ title: Text, _ dollars: Double) -> some View {
+    /// The figure of a large widget, read from across the room.
+    private func hero(_ snapshot: WidgetSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            title
+            title(snapshot)
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-            Text(Formats.roundDollars(dollars))
-                .font(.system(size: 52, weight: .semibold, design: .rounded))
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .contentTransition(.numericText())
+            amount(cost(snapshot), size: 52)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func amount(_ dollars: Double, size: CGFloat) -> some View {
+        Text(Formats.roundDollars(dollars))
+            .font(.system(size: size, weight: .semibold, design: .rounded))
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .contentTransition(.numericText())
     }
 
     /// Nothing while the file is fresh; when it was last updated otherwise,

@@ -19,7 +19,7 @@ struct MapWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: Self.kind, provider: Provider()) { entry in
-            EntryView(entry: entry, large: .large)
+            EntryView(entry: entry, topic: .map)
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("Heatmap")
@@ -33,12 +33,12 @@ struct ProjectsWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: Self.kind, provider: Provider()) { entry in
-            EntryView(entry: entry, large: .projects)
+            EntryView(entry: entry, topic: .projects)
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("Projects")
         .description("What the last 30 days cost, and the three projects that cost the most.")
-        .supportedFamilies([.systemLarge])
+        .supportedFamilies([.systemMedium, .systemLarge])
     }
 }
 
@@ -47,12 +47,12 @@ struct DaysWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: Self.kind, provider: Provider()) { entry in
-            EntryView(entry: entry, large: .days)
+            EntryView(entry: entry, topic: .days)
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("Day by Day")
         .description("What today costs, next to the last two weeks.")
-        .supportedFamilies([.systemLarge])
+        .supportedFamilies([.systemMedium, .systemLarge])
     }
 }
 
@@ -88,12 +88,12 @@ struct Provider: TimelineProvider {
 
 struct EntryView: View {
     let entry: Entry
-    let large: WidgetCard.Size
+    let topic: WidgetCard.Topic
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
-        WidgetCard(snapshot: entry.snapshot, size: family == .systemLarge ? large : .medium,
+        WidgetCard(snapshot: entry.snapshot, topic: topic, size: family == .systemLarge ? .large : .medium,
                    now: entry.date, vibrant: renderingMode != .fullColor)
     }
 }

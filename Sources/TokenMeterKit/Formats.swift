@@ -20,7 +20,7 @@ public enum Formats {
         (Double(cents) / 100).formatted(.currency(code: "USD").presentation(.narrow).locale(lang.locale))
     }
 
-    /// "$117", "117 $" from 10 dollars, with cents below ("$1.45"): the large
+    /// "$117", "117 $" from 10 dollars, with cents below ("$1.45"): the desktop
     /// widgets, read from afar.
     public static func roundDollars(_ value: Double, lang: Lang = .current) -> String {
         guard value >= 10 else { return dollars(value, lang: lang) }
