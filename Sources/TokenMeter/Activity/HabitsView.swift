@@ -31,24 +31,24 @@ struct HabitsView: View {
         let scope = measure == .dollars ? usage.scope() : nil
         HabitChart(
             title: String(localized: "Busiest Hours", comment: "Chart title"),
-            subtitle: HabitText.hoursSubtitle(measure, usage.period),
+            subtitle: HabitText.hoursSubtitle(measure),
             bars: usage.hours.map { hour in
                 HabitChart.Bar(id: hour.hour, label: Formats.hour(hour.hour), value: hour.totals.value(measure),
                                sentence: HabitText.hour(hour, measure),
                                scope: hour.totals.responses > 0 ? scope?.with(hour: hour.hour) : nil)
             },
             axisLabels: stride(from: 0, to: 24, by: 3).map { Formats.hour($0) },
-            measure: measure)
+            measure: measure, period: usage.period)
         HabitChart(
             title: String(localized: "Busiest Days", comment: "Chart title"),
-            subtitle: HabitText.weekdaysSubtitle(measure, usage.period),
+            subtitle: HabitText.weekdaysSubtitle(measure),
             bars: usage.weekdays.map { day in
                 HabitChart.Bar(id: day.weekday, label: Formats.weekdayShort(day.weekday), value: day.average(measure),
                                sentence: HabitText.weekday(day, measure),
                                scope: day.activeDays > 0 ? scope?.with(weekday: day.weekday) : nil)
             },
             axisLabels: nil,
-            measure: measure)
+            measure: measure, period: usage.period)
     }
 }
 
@@ -70,6 +70,8 @@ private struct HabitChart: View {
     /// The labels under the x axis, nil for every bar.
     let axisLabels: [String]?
     let measure: Measure
+    /// Said by the choice above the two charts; only VoiceOver hears it here.
+    let period: Period
 
     @State private var hovered: String?
 
@@ -107,7 +109,7 @@ private struct HabitChart: View {
             .explainsBars(hovered: hovered, spoken: bars.compactMap { bar in
                 bar.scope.map { SpokenBar(text: bar.sentence, scope: $0) }
             }) { label in bars.first { $0.label == label }?.scope }
-            .accessibilityLabel(Text(verbatim: title + ", " + subtitle))
+            .accessibilityLabel(Text(verbatim: [title, subtitle, UsageText.span(period)].joined(separator: ", ")))
             .accessibilityValue(bars.filter { $0.value > 0 }.map(\.sentence).joined(separator: ", "))
         }
         .frame(minWidth: 320, maxWidth: .infinity, alignment: .leading)

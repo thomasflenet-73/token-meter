@@ -96,6 +96,22 @@ struct AgentSwatch: View {
     }
 }
 
+/// A share in a table: its bar, as wide as the column lets it, then « 56 % ».
+struct ShareCell: View {
+    /// nil when there is none (no known price): the cell stays empty.
+    let share: Double?
+    let color: Color
+
+    var body: some View {
+        if let share {
+            HStack(spacing: Space.sm) {
+                ShareBar(fraction: share, color: color, height: ChartStyle.tableBar, least: ChartStyle.tableBar)
+                ShareText(text: Formats.percent(share))
+            }
+        }
+    }
+}
+
 /// Views one after the other, on as many lines as they need (a long legend).
 struct FlowLayout: Layout {
     /// 12 and 4 on the grid, as `Space.md` and `Space.xs` (a layout runs off the main actor).
@@ -135,8 +151,10 @@ enum ChartStyle {
     static let smallHeight: CGFloat = 148
     /// A bar fills most of its day or week: thin bars read as noise.
     static let barWidth: MarkDimension = .ratio(0.8)
-    /// A table row, a little taller than the system's so the lines breathe.
-    static let rowHeight: CGFloat = 32
+    /// A table row, taller than the system's so the lines breathe.
+    static let rowHeight: CGFloat = 40
+    /// A bar in a table row: thick enough to compare from line to line.
+    static let tableBar: CGFloat = 8
     /// The horizontal lines behind the bars: hairlines, so the bars come first.
     static let gridLine = StrokeStyle(lineWidth: 0.5)   // grid: ok a hairline, not a spacing
     /// The other bars while one is under the mouse.

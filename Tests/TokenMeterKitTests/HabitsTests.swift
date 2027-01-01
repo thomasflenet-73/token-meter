@@ -121,9 +121,9 @@ private func hourRow(_ d: String, _ hour: Int, responses: Int = 1, cost: Double 
         #expect(HabitText.hour(HourUsage(hour: 23, totals: Totals()), .dollars, lang: en) == "No responses from 11\u{202F}PM to 12\u{202F}AM")
         let unknown = HourUsage(hour: 3, totals: Totals(responses: 2, unknownPriceResponses: 2))
         #expect(HabitText.hour(unknown, .dollars, lang: fr) == "Aucun coût connu de 3 h à 4 h")
-        #expect(HabitText.hoursSubtitle(.dollars, .days30, lang: fr) == "Coût par heure, sur les 30 derniers jours")
-        #expect(HabitText.hoursSubtitle(.dollars, .days30, lang: en) == "Cost per hour, over the last 30 days")
-        #expect(HabitText.hoursSubtitle(.responses, .months12, lang: fr) == "Réponses par heure, sur les 12 derniers mois")
+        #expect(HabitText.hoursSubtitle(.dollars, lang: fr) == "coût par heure")
+        #expect(HabitText.hoursSubtitle(.dollars, lang: en) == "cost per hour")
+        #expect(HabitText.hoursSubtitle(.responses, lang: fr) == "réponses par heure")
     }
 
     /// The engine puts each response in the hour of the Mac's clock: 23 h 59

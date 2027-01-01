@@ -41,8 +41,6 @@ public struct WidgetCard: View {
     private static let mediumFiguresWidth: CGFloat = 108
     /// Projects shown: more, and none stands out.
     private static let projectCount = 3
-    /// The empty part of a bar.
-    private static let faint = 0.1
     /// The color that draws the eye: the map's, or the text's without color.
     private var strong: Color { vibrant ? .primary : HeatmapPalette.fill(level: 3) }
 
@@ -82,7 +80,7 @@ public struct WidgetCard: View {
             .accessibilityElement(children: .combine)
             Spacer(minLength: 4)
             if topic == .map {
-                squareMeaning
+                SquareMeaning()
                 MapLegend(vibrant: vibrant)
             }
             footer(snapshot).padding(.top, 4)
@@ -107,7 +105,7 @@ public struct WidgetCard: View {
             WeeksGrid(snapshot: snapshot, columns: weeks, vibrant: vibrant)
             Spacer(minLength: 8)
             HStack(spacing: 8) {
-                squareMeaning
+                SquareMeaning()
                 Spacer(minLength: 8)
                 MapLegend(vibrant: vibrant)
             }
@@ -157,14 +155,6 @@ public struct WidgetCard: View {
         }
     }
 
-    private var squareMeaning: some View {
-        Text("One square per day", comment: "Under the widget’s heatmap, beside its legend from Less to More")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.85)
-    }
-
     private func projectList(_ snapshot: WidgetSnapshot) -> some View {
         VStack(alignment: .leading, spacing: size == .medium ? 16 : 20) {
             if snapshot.topProjects.isEmpty {
@@ -198,12 +188,7 @@ public struct WidgetCard: View {
                     .fixedSize()
             }
             .font(size == .medium ? .callout : .body)
-            GeometryReader { proxy in
-                Capsule().fill(Color.primary.opacity(Self.faint))
-                Capsule().fill(strong)
-                    .frame(width: total > 0 ? proxy.size.width * min(project.cost / total, 1) : 0)
-            }
-            .frame(height: size == .medium ? 6 : 8)   // grid: ok a thinner bar in the smaller widget
+            ShareBar(fraction: total > 0 ? project.cost / total : 0, color: strong, height: size == .medium ? 6 : 8)   // grid: ok a thinner bar in the smaller widget
         }
         .accessibilityElement(children: .combine)
     }
@@ -348,30 +333,6 @@ struct WeeksGrid: View {
             kept.append(label)
         }
         return kept
-    }
-}
-
-/// "Less ▢▢▢▢▢ More": what the colors of the map say, as on the Activité page.
-struct MapLegend: View {
-    let vibrant: Bool
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Text("Less", comment: "Legend of the heatmap: Less … More")
-            HStack(spacing: 2) {   // grid: ok the gap between the map's own cases
-                ForEach(Array(HeatmapPalette.levels), id: \.self) { level in
-                    RoundedRectangle(cornerRadius: HeatmapPalette.caseRadius)
-                        .fill(HeatmapPalette.widgetFill(level: level, vibrant: vibrant))
-                        .frame(width: 8, height: 8)
-                }
-            }
-            Text("More", comment: "Legend of the heatmap: Less … More")
-        }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Legend, from less to more"))
     }
 }
 

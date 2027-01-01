@@ -1,54 +1,68 @@
 import Charts
 import TokenMeterKit
+import TokenMeterUI
 import SwiftUI
 
-/// Vue d'ensemble (S-011): the 24 last hours, the 7 and the 30 last days in
-/// dollars, each against the span before; the cost of each of the 30 last
-/// days; the 12 last weeks of the map; the projects
-/// and the models that cost the most in the 30 last days.
+/// Vue d'ensemble (S-011): the 30 last days first, with the bars they add up
+/// to; beside them, smaller, the 24 last hours, the 7 last days and the 12
+/// last weeks of the map. Under, where the money goes in the same 30 days:
+/// the projects, the models and the agents.
 struct OverviewView: View {
     @Environment(AppModel.self) private var model
     @State private var weeks = MiniMapModel(data: HeatmapData(
         layout: HeatmapLayout(today: DayKey(Store.today), columns: 12), usage: [:], measure: .dollars))
     @State private var hovered: Date?
 
-    /// Wide enough for 12 columns at the largest pitch, with the day labels.
-    private static let weeksWidth: CGFloat = 276
+    /// The column at the right: 12 weeks with the day labels, and the legend under.
+    private static let sideWidth: CGFloat = 276
+    /// The narrowest 30 days worth keeping beside it.
+    private static let mainWidth: CGFloat = 420
 
     var body: some View {
         let usage = model.usage
         let overview = usage.overview
         ScrollView {
             VStack(alignment: .leading, spacing: Space.gutter) {
-                figures(overview)
-                    .gridProbe("figures", area: "page")
-                daily(overview, today: usage.report.today)
-                    .gridProbe("daily", area: "page")
-                // Ticket 08: the share of each agent, with two agents or more and the filter on every agent.
-                if usage.comparesAgents {
-                    agents(usage.agentShares)
-                        .gridProbe("agents", area: "page")
-                }
-                // The cards share the width left by the map, so only the row is probed.
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: Space.gutter) {
-                        weeksCard
-                        topProjects(overview)
-                        models(overview, usage: usage)
+                        month(overview, today: usage.report.today)
+                            .frame(minWidth: Self.mainWidth, idealWidth: Self.mainWidth, maxWidth: .infinity)
+                        VStack(spacing: Space.gutter) {
+                            day(overview).fixedSize(horizontal: false, vertical: true)
+                            week(overview).fixedSize(horizontal: false, vertical: true)
+                            weeksCard
+                        }
+                        .frame(width: Self.sideWidth)
                     }
                     .fixedSize(horizontal: false, vertical: true)
-                    VStack(alignment: .leading, spacing: Space.gutter) {
+                    VStack(spacing: Space.gutter) {
+                        month(overview, today: usage.report.today)
                         HStack(alignment: .top, spacing: Space.gutter) {
-                            weeksCard
-                            topProjects(overview)
+                            VStack(spacing: Space.gutter) {
+                                day(overview)
+                                week(overview)
+                            }
+                            weeksCard.frame(width: Self.sideWidth)
                         }
                         .fixedSize(horizontal: false, vertical: true)
-                        models(overview, usage: usage)
                     }
-                    VStack(alignment: .leading, spacing: Space.gutter) {
-                        weeksCard
+                }
+                .gridProbe("figures", area: "page")
+                SectionHeader(title: String(localized: "Where the Money Goes", comment: "Section of the Overview: the projects, the models and the agents that cost the most"),
+                              note: UsageText.title(.days30))
+                    .padding(.top, Space.sm)
+                    .gridProbe("where", area: "page")
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: Space.gutter) {
                         topProjects(overview)
-                        models(overview, usage: usage)
+                        models(overview)
+                        agents(usage)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    VStack(spacing: Space.gutter) {
+                        topProjects(overview)
+                        models(overview)
+                        agents(usage)
                     }
                 }
                 .gridProbe("cards", area: "page")
@@ -77,42 +91,50 @@ struct OverviewView: View {
         .onChange(of: usage.miniMapData) { _, data in weeks.data = data }
     }
 
-    // MARK: 24 dernières heures, 7 et 30 derniers jours
+    // MARK: 24 dernières heures et 7 derniers jours
 
-    private func figures(_ overview: Overview) -> some View {
-        HStack(alignment: .top, spacing: Space.gutter) {
-            figure(String(localized: "Last 24 Hours", comment: "A figure of the Overview"), overview.last24h, scope: model.usage.dayScope, before: overview.previous24h,
-                   against: String(localized: "compared with the 24 hours before", comment: "After a change: +12% compared with the 24 hours before"))
-            figure(String(localized: "Last 7 Days", comment: "A figure of the Overview"), overview.last7Days, scope: model.usage.scope(.days7), before: overview.previous7Days,
-                   against: String(localized: "compared with the 7 days before", comment: "After a change: +12% compared with the 7 days before"))
-            figure(String(localized: "Last 30 Days", comment: "A figure of the Overview"), overview.last30Days, scope: model.usage.scope(.days30), before: overview.previous30Days,
-                   against: String(localized: "compared with the 30 days before", comment: "After a change: +12% compared with the 30 days before"))
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func figure(_ title: String, _ totals: Totals, scope: AmountScope, before: Totals, against: String) -> some View {
-        StatTile(title: title, value: AgentText.cost(totals), detail: UsageText.detail(totals), large: true, scope: scope) {
-            if let trend = Overview.trend(totals, before: before) {
-                TrendBadge(text: trend.text, up: trend.up, against: against)
-            }
+    private func day(_ overview: Overview) -> some View {
+        StatTile(title: String(localized: "Last 24 Hours", comment: "A figure of the Overview"), value: AgentText.cost(overview.last24h),
+                 detail: UsageText.detail(overview.last24h), scope: model.usage.dayScope) {
+            trend(overview.last24h, before: overview.previous24h,
+                  against: String(localized: "compared with the 24 hours before", comment: "After a change: +12% compared with the 24 hours before"))
         }
     }
 
-    // MARK: Coût par jour sur 30 jours
+    private func week(_ overview: Overview) -> some View {
+        StatTile(title: UsageText.title(.days7), value: AgentText.cost(overview.last7Days),
+                 detail: UsageText.detail(overview.last7Days), scope: model.usage.scope(.days7)) {
+            trend(overview.last7Days, before: overview.previous7Days,
+                  against: String(localized: "compared with the 7 days before", comment: "After a change: +12% compared with the 7 days before"))
+        }
+    }
 
-    private func daily(_ overview: Overview, today: DayKey) -> some View {
+    @ViewBuilder
+    private func trend(_ totals: Totals, before: Totals, against: String) -> some View {
+        if let trend = Overview.trend(totals, before: before) {
+            TrendBadge(text: trend.text, up: trend.up, against: against)
+        }
+    }
+
+    // MARK: 30 derniers jours, et leur coût par jour
+
+    private func month(_ overview: Overview, today: DayKey) -> some View {
         let domain = ChartStyle.domain(today.adding(days: -29)...today, bucket: .day)
         let shown = hovered.map { ChartStyle.bucketStart(of: $0, bucket: .day) }
-        let last30 = String(localized: "Last 30 Days", comment: "What a card covers")
         let shownPoint = shown.flatMap { start in overview.daily.first { $0.start == start } }
-        return Card(UsageText.chartTitle(.day), note: last30) {
+        return Card {
+            FigureBlock(title: UsageText.title(.days30), value: AgentText.cost(overview.last30Days),
+                        detail: UsageText.detail(overview.last30Days), size: .page, scope: model.usage.scope(.days30)) {
+                trend(overview.last30Days, before: overview.previous30Days,
+                      against: String(localized: "compared with the 30 days before", comment: "After a change: +12% compared with the 30 days before"))
+            }
             Chart {
                 ForEach(overview.daily) { point in
                     BarMark(x: .value("Day", ChartStyle.date(point.start), unit: .day, calendar: ChartStyle.calendar),
                             y: .value("Cost", point.totals.cost), width: ChartStyle.barWidth)
                         .foregroundStyle(Palette.accent)
                         .opacity(shown == nil || shown == point.start ? 1 : ChartStyle.dimmed)
+                        .cornerRadius(ChartStyle.barRadius)
                 }
                 if let shown {
                     RuleMark(x: .value("Day", ChartStyle.date(shown), unit: .day, calendar: ChartStyle.calendar))
@@ -140,7 +162,8 @@ struct OverviewView: View {
                     AxisValueLabel { if let dollars = value.as(Double.self) { Text(ChartStyle.axisDollars(dollars)).fixedSize() } }
                 }
             }
-            .frame(height: ChartStyle.height)
+            // As tall as the column beside it.
+            .frame(minHeight: ChartStyle.height, idealHeight: ChartStyle.height, maxHeight: .infinity)
             .explainsBars(hovered: hovered, spoken: overview.daily.map { point in
                 SpokenBar(text: UsageText.bar(point.totals, start: point.start, bucket: .day), scope: model.usage.scope(.days30).bar(point.start, .day))
             }) { date in
@@ -152,76 +175,27 @@ struct OverviewView: View {
         }
     }
 
-    // MARK: La part de chaque agent sur 30 jours
-
-    private func agents(_ shares: [AgentShare]) -> some View {
-        let priced = shares.filter { $0.totals.cost > 0 }
-        let total = priced.reduce(0) { $0 + $1.totals.cost }
-        return Card(String(localized: "Agents", comment: "Card of the Overview: the share of each agent"),
-                    note: String(localized: "Last 30 Days", comment: "What a card covers")) {
-            if shares.isEmpty {
-                Text(UsageText.noResponsesShort(.days30))
-                    .foregroundStyle(.secondary)
-            } else {
-                VStack(alignment: .leading, spacing: Space.md) {
-                    if total > 0 {
-                        GeometryReader { proxy in
-                            HStack(spacing: 2) {
-                                ForEach(priced) { item in
-                                    Rectangle()
-                                        .fill(AgentColor.color(item.id))
-                                        .frame(width: max(2, (proxy.size.width - CGFloat(priced.count - 1) * 2) * item.totals.cost / total))
-                                }
-                            }
-                        }
-                        .frame(height: Space.sm)
-                        .clipShape(.capsule)
-                        .accessibilityHidden(true)
-                    }
-                    // One agent per line, its color, its cost and its share: never cut, whatever the width.
-                    VStack(alignment: .leading, spacing: Space.sm) {
-                        ForEach(shares) { item in
-                            HStack(spacing: Space.sm) {
-                                AgentSwatch(agent: item.id)
-                                Text(item.name).lineLimit(1)
-                                Spacer(minLength: Space.md)
-                                Text(UsageText.detail(item.totals))
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                Amount(AgentText.cost(item.totals), model.usage.scope(.days30).with(agent: item.id))
-                                    .frame(minWidth: 72, alignment: .trailing)
-                                Text(item.share.map { Formats.percent($0) } ?? "")
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 52, alignment: .trailing)
-                            }
-                            .monospacedDigit()
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     // MARK: Les 12 dernières semaines
 
     private var weeksCard: some View {
-        Card(String(localized: "Last 12 Weeks", comment: "Card of the Overview: the small heatmap")) {
-            HeatmapView(activity: weeks, takesKeyboard: false)
-                .frame(width: Self.weeksWidth, alignment: .leading)
+        let data = model.usage.miniMapData
+        return Card {
+            FigureBlock(title: String(localized: "Last 12 Weeks", comment: "Card of the Overview: the small heatmap"), value: HeatmapText.totalValue(data),
+                        dimmed: !data.hasData, scope: data.measure == .dollars && data.activeDays > 0 ? model.usage.weeksScope : nil)
+            VStack(alignment: .leading, spacing: Space.sm) {
+                HeatmapView(activity: weeks, takesKeyboard: false)
+                MapFootnote(columns: data.layout.columns, underLabels: true)
+            }
         }
-        .fixedSize(horizontal: true, vertical: false)
     }
 
     // MARK: Projets les plus chers sur 30 jours
 
     private func topProjects(_ overview: Overview) -> some View {
         let most = overview.topProjects.map(\.cost).max() ?? 0
-        return Card(String(localized: "Most Expensive Projects", comment: "Card of the Overview"),
-                    note: String(localized: "Last 30 Days", comment: "What a card covers")) {
+        return Card(String(localized: "Most Expensive Projects", comment: "Card of the Overview")) {
             if overview.topProjects.isEmpty {
-                Text(UsageText.noResponsesShort(.days30))
-                    .foregroundStyle(.secondary)
+                nothing
             } else {
                 VStack(alignment: .leading, spacing: Space.md) {
                     ForEach(overview.topProjects) { project in
@@ -239,7 +213,7 @@ struct OverviewView: View {
                                 .help("Open \(project.name) in Projects")
                                 Amount(AgentText.cost(project.totals), model.usage.scope(.days30).with(project: project.id))
                             }
-                            ShareBar(fraction: most > 0 ? project.cost / most : 0)
+                            ShareBar(fraction: most > 0 ? project.cost / most : 0, color: Palette.accent, least: 4)
                                 .contentShape(.rect)
                                 .onTapGesture { open(project) }
                         }
@@ -247,7 +221,7 @@ struct OverviewView: View {
                 }
             }
         }
-        .frame(minWidth: 240)
+        .frame(minWidth: 240, idealWidth: 240, maxWidth: .infinity)
     }
 
     private func open(_ project: ProjectUsage) {
@@ -255,53 +229,36 @@ struct OverviewView: View {
         model.sidebar = .projets
     }
 
-    // MARK: Modèles sur 30 jours
+    // MARK: Modèles et agents sur 30 jours
 
-    private func models(_ overview: Overview, usage: UsageModel) -> some View {
-        let priced = overview.models.filter { $0.hasPrice && $0.cost > 0 }
-        let total = priced.reduce(0) { $0 + $1.cost }
-        return Card(String(localized: "Models", comment: "Card of the Overview"),
-                    note: String(localized: "Last 30 Days", comment: "What a card covers")) {
+    private func models(_ overview: Overview) -> some View {
+        Card(String(localized: "Models", comment: "Card of the Overview")) {
             if overview.models.isEmpty {
-                Text(UsageText.noResponsesShort(.days30))
-                    .foregroundStyle(.secondary)
+                nothing
             } else {
-                VStack(alignment: .leading, spacing: Space.md) {
-                    if total > 0 {
-                        // One strip cut in shares, the most expensive model first.
-                        GeometryReader { proxy in
-                            HStack(spacing: 2) {
-                                ForEach(priced) { item in
-                                    Rectangle()
-                                        .fill(usage.color(of: item.id))
-                                        .frame(width: max(2, (proxy.size.width - CGFloat(priced.count - 1) * 2) * item.cost / total))
-                                }
-                            }
-                        }
-                        .frame(height: Space.sm)
-                        .clipShape(.capsule)
-                        .accessibilityHidden(true)
-                    }
-                    VStack(alignment: .leading, spacing: Space.sm) {
-                        ForEach(overview.models.prefix(Overview.topCount)) { item in
-                            HStack(spacing: Space.sm) {
-                                ModelSwatch(color: usage.color(of: item.id))
-                                Text(item.name).lineLimit(1)
-                                Spacer(minLength: Space.md)
-                                Amount(UsageText.cost(item), usage.scope(.days30).with(model: item.id))
-                                    .foregroundStyle(item.hasPrice ? .primary : .secondary)
-                                Text(UsageText.share(item))
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 52, alignment: .trailing)
-                            }
-                            .monospacedDigit()
-                            .help(item.id)
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
-                }
+                ModelSplit(models: overview.models, listed: Overview.topCount, scope: model.usage.scope(.days30))
             }
         }
-        .frame(minWidth: 240)
+        .frame(minWidth: 240, idealWidth: 240, maxWidth: .infinity)
+    }
+
+    /// Ticket 08: with two agents or more and the filter on every agent.
+    @ViewBuilder
+    private func agents(_ usage: UsageModel) -> some View {
+        if usage.comparesAgents {
+            Card(String(localized: "Agents", comment: "Card of the Overview: the share of each agent")) {
+                if usage.agentShares.isEmpty {
+                    nothing
+                } else {
+                    AgentSplit(shares: usage.agentShares, detailed: true, scope: usage.scope(.days30))
+                }
+            }
+            .frame(minWidth: 240, idealWidth: 240, maxWidth: .infinity)
+        }
+    }
+
+    private var nothing: some View {
+        Text(UsageText.noResponsesShort(.days30))
+            .foregroundStyle(.secondary)
     }
 }

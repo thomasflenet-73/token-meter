@@ -26,16 +26,20 @@ enum Radius {
 }
 
 /// The sizes of text, from the loudest to the quietest. A page has one
-/// `pageValue`; a section title is smaller, a card title smaller again, so
-/// the eye goes from the page's figure to the sections, then to the cards.
+/// `pageFigure`, and nothing else comes near its size: the eye lands on it,
+/// then goes to the cards' figures, the section titles and the lists.
 enum TextStyle {
-    /// The figure a page adds up to.
+    /// The one figure a page adds up to (`FigureBlock`, size `.page`).
+    static let pageFigure = Font.system(size: 44, weight: .semibold)
+    /// What it covers, above it: « 30 derniers jours ».
+    static let pagePeriod = Font.title3
+    /// The figure of the panel that explains an amount.
     static let pageValue = Font.title.weight(.semibold)
     /// The words after it, on the same line.
     static let pageCaption = Font.title3
-    /// The big figure of a Vue d'ensemble card.
+    /// The figure of a card (Vue d'ensemble, a detail panel).
     static let figure = Font.largeTitle.weight(.semibold)
-    /// The figure of a small tile.
+    /// A figure among others, side by side.
     static let tileFigure = Font.title2.weight(.semibold)
     /// The title of a group of cards (« Mes habitudes »).
     static let section = Font.title2.weight(.semibold)

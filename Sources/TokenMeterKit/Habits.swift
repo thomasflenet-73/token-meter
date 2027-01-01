@@ -184,23 +184,21 @@ public enum HabitText {
         }
     }
 
-    /// "Cost per hour, over the last 30 days"
-    public static func hoursSubtitle(_ measure: Measure, _ period: Period, lang: Lang = .current) -> String {
-        let span = UsageText.span(period, lang: lang)
-        return switch measure {
-        case .dollars: lang.text("Cost per hour, \(span)", comment: "Subtitle of the busiest hours chart; the hole is a period, as in: over the last 30 days")
-        case .tokens: lang.text("Tokens per hour, \(span)", comment: "Subtitle of the busiest hours chart; the hole is a period, as in: over the last 30 days")
-        case .responses: lang.text("Responses per hour, \(span)", comment: "Subtitle of the busiest hours chart; the hole is a period, as in: over the last 30 days")
+    /// "cost per hour"
+    public static func hoursSubtitle(_ measure: Measure, lang: Lang = .current) -> String {
+        switch measure {
+        case .dollars: lang.text("cost per hour", comment: "In gray after the title of a chart: Busiest Hours, cost per hour")
+        case .tokens: lang.text("tokens per hour", comment: "In gray after the title of a chart: Busiest Hours, tokens per hour")
+        case .responses: lang.text("responses per hour", comment: "In gray after the title of a chart: Busiest Hours, responses per hour")
         }
     }
 
-    /// "Average cost per active day, over the last 30 days"
-    public static func weekdaysSubtitle(_ measure: Measure, _ period: Period, lang: Lang = .current) -> String {
-        let span = UsageText.span(period, lang: lang)
-        return switch measure {
-        case .dollars: lang.text("Average cost per active day, \(span)", comment: "Subtitle of the busiest days chart; the hole is a period")
-        case .tokens: lang.text("Average tokens per active day, \(span)", comment: "Subtitle of the busiest days chart; the hole is a period")
-        case .responses: lang.text("Average responses per active day, \(span)", comment: "Subtitle of the busiest days chart; the hole is a period")
+    /// "average cost per active day"
+    public static func weekdaysSubtitle(_ measure: Measure, lang: Lang = .current) -> String {
+        switch measure {
+        case .dollars: lang.text("average cost per active day", comment: "In gray after the title of a chart: Busiest Days, average cost per active day")
+        case .tokens: lang.text("average tokens per active day", comment: "In gray after the title of a chart")
+        case .responses: lang.text("average responses per active day", comment: "In gray after the title of a chart")
         }
     }
 

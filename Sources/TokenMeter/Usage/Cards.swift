@@ -1,4 +1,5 @@
 import TokenMeterKit
+import TokenMeterUI
 import SwiftUI
 
 extension View {
@@ -14,9 +15,9 @@ extension View {
 
 /// A titled card. Every block of Vue d'ensemble, of the Activité page and of
 /// a chart is one, so the pages read as a set of panels and not as text on a
-/// blank window. The title is on the left; what the card covers (`note`) or a
-/// control (`accessory`) is on the same line at the right, and goes under the
-/// title when the card is too narrow.
+/// blank window. The title is on the left, with what the card counts (`note`)
+/// in gray after it; a control (`accessory`) is at the right. They go under
+/// the title when the card is too narrow.
 struct Card<Content: View, Accessory: View>: View {
     let title: String?
     let note: String?
@@ -39,14 +40,16 @@ struct Card<Content: View, Accessory: View>: View {
         VStack(alignment: .leading, spacing: Space.lg) {
             if let title {
                 ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: Space.md) {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                         heading(title)
-                        Spacer(minLength: Space.md)
-                        trailing
+                        noteText
+                        Spacer(minLength: 0)
+                        accessory
                     }
                     VStack(alignment: .leading, spacing: Space.xs) {
                         heading(title)
-                        trailing
+                        noteText
+                        accessory
                     }
                 }
             }
@@ -63,26 +66,99 @@ struct Card<Content: View, Accessory: View>: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    @ViewBuilder private var trailing: some View {
+    @ViewBuilder private var noteText: some View {
         if let note {
             Text(note)
                 .font(TextStyle.note)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
-        accessory
     }
 }
 
-/// The line on top of a page: the figure the page adds up to, large, with the
-/// words that say over what; a quieter line of detail under it; and the
-/// choice that changes it at the right. In a narrow window the choice goes
-/// under, so the sentence is never cut.
-struct PageHeader<Control: View>: View {
+/// The rank of a figure, from the loudest.
+enum FigureSize { case page, card, mark }
+
+/// A figure as every page writes it: what it covers above, quiet; the figure,
+/// loud; one line of detail under, the quietest. The size says its rank: one
+/// `.page` figure per page, `.card` for the figure of a card, `.mark` for
+/// figures side by side.
+struct FigureBlock<Badge: View>: View {
+    /// "Last 30 Days"
+    let title: String
     /// "$16.03"
     let value: String
-    /// "over the last 30 days"
-    let caption: String
+    var detail: String?
+    var size: FigureSize
+    var dimmed: Bool
+    /// What a click on the figure explains (P-025), nil for a figure that is not an amount.
+    var scope: AmountScope?
+    @ViewBuilder let badge: Badge
+
+    init(title: String, value: String, detail: String? = nil, size: FigureSize = .card, dimmed: Bool = false, scope: AmountScope? = nil,
+         @ViewBuilder badge: () -> Badge = { EmptyView() }) {
+        self.title = title
+        self.value = value
+        self.detail = detail
+        self.size = size
+        self.dimmed = dimmed
+        self.scope = scope
+        self.badge = badge()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: size == .page ? 0 : Space.xs) {
+            Text(title)
+                .font(size == .page ? TextStyle.pagePeriod : TextStyle.note)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            // A figure is never cut: in a narrow card, its badge goes under it.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: size == .page ? Space.md : Space.sm) {
+                    figure.fixedSize()
+                    badge
+                }
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    figure.lineLimit(1).minimumScaleFactor(0.5)
+                    badge
+                }
+            }
+            if let detail {
+                Text(detail)
+                    .font(size == .page ? TextStyle.note : TextStyle.fine)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(size == .page ? .isHeader : [])
+    }
+
+    private var figure: some View {
+        Amount(value, scope)
+            .font(font)
+            .foregroundStyle(dimmed ? .secondary : .primary)
+            .contentTransition(.numericText())
+    }
+
+    private var font: Font {
+        switch size {
+        case .page: TextStyle.pageFigure
+        case .card: TextStyle.figure
+        case .mark: TextStyle.tileFigure
+        }
+    }
+}
+
+/// The top of a page: its figure, with the choice that changes it at the
+/// right. In a narrow window the choice goes under, so nothing is cut.
+struct PageHeader<Control: View>: View {
+    /// "Last 30 Days"
+    let period: String
+    /// "$16.03"
+    let value: String
     var detail: String?
     var dimmed = false
     /// What a click on the figure explains (P-025), nil for a figure that is not an amount.
@@ -91,46 +167,35 @@ struct PageHeader<Control: View>: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.lg) {
-                text.lineLimit(1)
+            HStack(alignment: .top, spacing: Space.lg) {
+                figure.fixedSize()
                 Spacer(minLength: Space.lg)
                 control
             }
             VStack(alignment: .leading, spacing: Space.md) {
-                text
+                figure
                 control
             }
         }
     }
 
-    private var text: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
-                Amount(value, scope)
-                    .font(TextStyle.pageValue)
-                    .foregroundStyle(dimmed ? .secondary : .primary)
-                    .lineLimit(1)
-                    .fixedSize()
-                Text(caption)
-                    .font(TextStyle.pageCaption)
-                    .foregroundStyle(.secondary)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            if let detail {
-                Text(detail)
-                    .font(TextStyle.note)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-        }
+    private var figure: some View {
+        FigureBlock(title: period, value: value, detail: detail, size: .page, dimmed: dimmed, scope: scope)
     }
 }
 
 /// The title of a group of cards, with the choice that changes them at the right.
 struct SectionHeader<Control: View>: View {
     let title: String
+    /// What every card under it covers, said once: « 30 derniers jours ».
+    var note: String?
     @ViewBuilder let control: Control
+
+    init(title: String, note: String? = nil, @ViewBuilder control: () -> Control = { EmptyView() }) {
+        self.title = title
+        self.note = note
+        self.control = control()
+    }
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -147,35 +212,47 @@ struct SectionHeader<Control: View>: View {
     }
 
     private var text: some View {
-        Text(title)
-            .font(TextStyle.section)
-            .accessibilityAddTraits(.isHeader)
+        HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
+            Text(title)
+                .font(TextStyle.section)
+            if let note {
+                Text(note)
+                    .font(TextStyle.note)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
-/// A thin bar filled to a share of its width: how much one line weighs next
-/// to the others.
-struct ShareBar: View {
-    /// 0 to 1.
-    let fraction: Double
-    var color: Color = Palette.accent
+/// One strip cut in shares, above the lines it sums up (the models, the agents).
+struct ShareStrip: View {
+    struct Part: Identifiable {
+        let id: String
+        let color: Color
+        let value: Double
+    }
 
-    static let height: CGFloat = 4
+    let parts: [Part]
 
     var body: some View {
-        GeometryReader { proxy in
-            Capsule()
-                .fill(.quaternary)
-                .overlay(alignment: .leading) {
-                    if fraction > 0 {
-                        Capsule()
-                            .fill(color)
-                            .frame(width: max(Self.height, proxy.size.width * min(1, fraction)))
+        let shown = parts.filter { $0.value > 0 }
+        let total = shown.reduce(0) { $0 + $1.value }
+        if total > 0 {
+            GeometryReader { proxy in
+                HStack(spacing: 2) {
+                    ForEach(shown) { part in
+                        Rectangle()
+                            .fill(part.color)
+                            .frame(width: max(4, (proxy.size.width - CGFloat(shown.count - 1) * 2) * part.value / total))
                     }
                 }
+            }
+            .frame(height: Space.sm)
+            .clipShape(.capsule)
+            .accessibilityHidden(true)
         }
-        .frame(height: Self.height)
-        .accessibilityHidden(true)
     }
 }
 
@@ -201,69 +278,18 @@ struct TrendBadge: View {
     }
 }
 
-/// One figure in a card: its name above, quiet; the figure, loud; one line of
-/// detail under, the quietest. Large for the three figures of Vue d'ensemble,
-/// small for the tiles of the Activité page.
+/// One figure alone in its card.
 struct StatTile<Badge: View>: View {
-    let title: String
-    let value: String
-    var detail: String?
-    var symbol: String?
-    var large = false
-    /// What a click on the figure explains (P-025), nil for a figure that is not an amount.
-    var scope: AmountScope?
-    @ViewBuilder let badge: Badge
+    let figure: FigureBlock<Badge>
 
-    init(title: String, value: String, detail: String? = nil, symbol: String? = nil, large: Bool = false, scope: AmountScope? = nil,
+    init(title: String, value: String, detail: String? = nil, scope: AmountScope? = nil,
          @ViewBuilder badge: () -> Badge = { EmptyView() }) {
-        self.title = title
-        self.value = value
-        self.detail = detail
-        self.symbol = symbol
-        self.large = large
-        self.scope = scope
-        self.badge = badge()
+        figure = FigureBlock(title: title, value: value, detail: detail, scope: scope, badge: badge)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.sm) {
-            Label {
-                Text(title)
-            } icon: {
-                if let symbol { Image(systemName: symbol).foregroundStyle(.tint) }
-            }
-            .font(TextStyle.note)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            VStack(alignment: .leading, spacing: Space.xs) {
-                // A figure is never cut: in a narrow tile, its badge goes under it.
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
-                        figure.fixedSize()
-                        badge
-                    }
-                    VStack(alignment: .leading, spacing: Space.xs) {
-                        figure.lineLimit(1).minimumScaleFactor(0.6)
-                        badge
-                    }
-                }
-                Text(detail ?? " ")
-                    .font(TextStyle.fine)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .cardSurface()
-        .accessibilityElement(children: .combine)
-    }
-
-    private var figure: some View {
-        Amount(value, scope)
-            .font(large ? TextStyle.figure : TextStyle.tileFigure)
-            .monospacedDigit()
-            .contentTransition(.numericText())
+        figure
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .cardSurface()
     }
 }

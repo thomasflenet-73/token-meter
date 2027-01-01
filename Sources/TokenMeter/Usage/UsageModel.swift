@@ -326,6 +326,9 @@ final class UsageModel {
                            usage: activity.usage, measure: activity.measure, scale: year.scale)
     }
 
+    /// The cases the 12 weeks show, as an amount (P-025): from the first one to today.
+    var weeksScope: AmountScope { AmountScope(.lastDays(miniMapData.layout.days.count, today: report.today), agent: agent) }
+
     /// The days the charts start and end on.
     var chartRange: ClosedRange<DayKey> { chartRange(of: report) }
 

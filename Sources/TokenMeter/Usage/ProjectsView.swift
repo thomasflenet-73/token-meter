@@ -1,5 +1,6 @@
 import Charts
 import TokenMeterKit
+import TokenMeterUI
 import SwiftUI
 
 /// Projets (S-012): every project of the period, the most expensive first,
@@ -42,7 +43,7 @@ struct ProjectsView: View {
     private func header(_ usage: UsageModel) -> some View {
         let totals = usage.periodTotals
         let count = usage.projects.count
-        return PageHeader(value: AgentText.cost(totals), caption: UsageText.span(usage.period),
+        return PageHeader(period: UsageText.title(usage.period), value: AgentText.cost(totals),
                           detail: String(localized: "\(count) projects", comment: "A count of projects") + Formats.separator + UsageText.detail(totals),
                           scope: usage.scope()) {
             PeriodPicker()
@@ -55,22 +56,25 @@ struct ProjectsView: View {
         return Table(usage.sortedProjects, selection: $usage.selectedProject, sortOrder: $usage.projectOrder) {
             TableColumn("Project", value: \.sortName) { project in
                 ProjectName(project: project)
+                    .fontWeight(.medium)
             }
-            .width(min: 140, ideal: 240)
+            .width(min: 140, ideal: 260)
             TableColumn("Cost", value: \.cost) { project in
-                HStack(spacing: Space.sm) {
-                    ShareBar(fraction: most > 0 ? project.cost / most : 0)
-                        .frame(width: 56)
-                    Amount(AgentText.cost(project.totals), usage.scope().with(project: project.id))
-                        .frame(minWidth: 64, alignment: .trailing)
-                }
+                Amount(AgentText.cost(project.totals), usage.scope().with(project: project.id))
+                    .fontWeight(.semibold)
             }
-            .width(min: 136, ideal: 148)
+            .width(min: 80, ideal: 88)
             .alignment(.numeric)
+            // Against the dearest project, so the longest bar is always the first. It needs no title: the cost is beside it.
+            TableColumn(Text(verbatim: "")) { project in
+                ShareBar(fraction: most > 0 ? project.cost / most : 0, color: Palette.accent, height: ChartStyle.tableBar, least: ChartStyle.tableBar)
+            }
+            .width(min: 48, ideal: 160)
             // Ticket 08: the agents that worked on each project, with two agents or more.
             if columns.agents {
                 TableColumn("Agents", value: \.agentSort) { project in
                     Text(AgentText.list(project.agents))
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .help(AgentText.list(project.agents))
                 }
@@ -78,21 +82,21 @@ struct ProjectsView: View {
             }
             if columns.tokens {
                 TableColumn("Tokens", value: \.tokenTotal) { project in
-                    Text(Formats.tokenCount(project.tokenTotal)).monospacedDigit()
+                    Text(Formats.tokenCount(project.tokenTotal)).monospacedDigit().foregroundStyle(.secondary)
                 }
                 .width(min: 56, ideal: 72)
                 .alignment(.numeric)
             }
             if columns.responses {
                 TableColumn("Responses", value: \.responses) { project in
-                    Text(Formats.integer(project.responses)).monospacedDigit()
+                    Text(Formats.integer(project.responses)).monospacedDigit().foregroundStyle(.secondary)
                 }
                 .width(min: 64, ideal: 76)
                 .alignment(.numeric)
             }
             if columns.sessions {
                 TableColumn("Sessions", value: \.sessions) { project in
-                    Text(Formats.integer(project.sessions)).monospacedDigit()
+                    Text(Formats.integer(project.sessions)).monospacedDigit().foregroundStyle(.secondary)
                 }
                 .width(min: 60, ideal: 72)
                 .alignment(.numeric)
@@ -100,6 +104,7 @@ struct ProjectsView: View {
             TableColumn("Last Used", value: \.lastUsedSort) { project in
                 Text(project.lastUsed.map { Formats.shortDate(DayKey($0)) } ?? "")
                     .monospacedDigit()
+                    .foregroundStyle(.secondary)
             }
             // Wide enough for its French title, « Dernière utilisation », with the sort arrow.
             .width(min: 140, ideal: 140)
@@ -117,8 +122,8 @@ struct ProjectsView: View {
 /// open beside the list, drops them instead of hiding Last Used past the
 /// table's edge. The detail shows them for the chosen project.
 struct ProjectColumns {
-    /// Project, Cost and Last Used at their ideal widths, with the table's spacing.
-    static let base: CGFloat = 460
+    /// Project, Cost, its bar and Last Used at their least widths, with the table's spacing.
+    static let base: CGFloat = 480
     /// What each more column needs, with its spacing.
     static let more: CGFloat = 92
 
@@ -171,13 +176,18 @@ struct ProjectDetailView: View {
                     header(head)
                         .padding(.bottom, Space.xs)
                     if let project = usage.selected {
-                        figures(project, period: usage.period)
                         let scope = usage.scope().with(project: id)
-                        CostBarsCard(series: usage.series(project: id), scope: scope)
+                        CostBarsCard(totals: project.totals,
+                                     detail: UsageText.detail(project.totals) + Formats.separator + HeatmapText.sessions(project.sessions),
+                                     series: usage.series(project: id), scope: scope)
                         if usage.comparesAgents, project.agents.count > 1 {
-                            AgentSplitCard(shares: usage.agentShares(project: id), scope: scope)
+                            Card(String(localized: "By Agent", comment: "Card of a project’s detail: what each agent made in it")) {
+                                AgentSplit(shares: usage.agentShares(project: id), scope: scope)
+                            }
                         }
-                        ModelSplitCard(models: usage.models(project: id), scope: scope)
+                        Card(String(localized: "By Model", comment: "Card of a project’s detail")) {
+                            ModelSplit(models: usage.models(project: id), scope: scope)
+                        }
                     } else {
                         Text(UsageText.noResponsesShort(usage.period))
                             .foregroundStyle(.secondary)
@@ -209,12 +219,5 @@ struct ProjectDetailView: View {
                     .foregroundStyle(.secondary)
             }
         }
-    }
-
-    private func figures(_ project: ProjectUsage, period: Period) -> some View {
-        StatTile(title: String(localized: "Cost \(UsageText.span(period))", comment: "A tile; the hole is a period, as in: over the last 30 days"),
-                 value: AgentText.cost(project.totals),
-                 detail: UsageText.detail(project.totals) + Formats.separator + HeatmapText.sessions(project.sessions),
-                 scope: model.usage.scope(period).with(project: project.id))
     }
 }

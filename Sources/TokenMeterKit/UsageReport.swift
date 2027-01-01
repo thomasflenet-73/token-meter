@@ -614,6 +614,26 @@ public enum UsageText {
             : lang.text("Cost per Week, by Model", comment: "Title of the stacked chart of the Models page")
     }
 
+    /// Above a figure: "Last 30 Days", "Last 12 Months", "Since the Beginning"
+    public static func title(_ period: Period, lang: Lang = .current) -> String {
+        switch period {
+        case .days7: lang.text("Last 7 Days", comment: "Above a figure: what it covers")
+        case .days30: lang.text("Last 30 Days", comment: "Above a figure: what it covers")
+        case .months12: lang.text("Last \(12) Months", comment: "Above a figure: what it covers")
+        case .all: lang.text("Since the Beginning", comment: "Above a figure: what it covers")
+        }
+    }
+
+    /// Above the figure of the heatmap: "Last 365 Days"
+    public static func lastDaysTitle(_ count: Int, lang: Lang = .current) -> String {
+        lang.text("Last \(count) Days", comment: "Above the figure of the heatmap: what it covers")
+    }
+
+    /// Under a chart whose bars are weeks; nil for days, which need no word.
+    public static func barMeaning(_ bucket: Bucket, lang: Lang = .current) -> String? {
+        bucket == .week ? lang.text("One bar per week", comment: "Under a chart of costs over a long period") : nil
+    }
+
     /// "over the last 30 days", "over the last 12 months", "since the beginning"
     public static func span(_ period: Period, lang: Lang = .current) -> String {
         switch period {

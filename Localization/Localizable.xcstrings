@@ -1488,16 +1488,6 @@
         }
       }
     },
-    "Average cost per active day, %@" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coût moyen par jour actif, %@"
-          }
-        }
-      }
-    },
     "Average per Active Day" : {
       "comment" : "Tile above the heatmap",
       "localizations" : {
@@ -1505,26 +1495,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Moyenne par jour actif"
-          }
-        }
-      }
-    },
-    "Average responses per active day, %@" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Réponses en moyenne par jour actif, %@"
-          }
-        }
-      }
-    },
-    "Average tokens per active day, %@" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tokens en moyenne par jour actif, %@"
           }
         }
       }
@@ -2001,17 +1971,6 @@
         }
       }
     },
-    "Cost %@" : {
-      "comment" : "A tile; the hole is a period, as in: over the last 30 days",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coût %@"
-          }
-        }
-      }
-    },
     "Cost of each of the last %lld days" : {
       "localizations" : {
         "fr" : {
@@ -2068,16 +2027,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Coût par jour sur les 30 derniers jours"
-          }
-        }
-      }
-    },
-    "Cost per hour, %@" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coût par heure, %@"
           }
         }
       }
@@ -2678,6 +2627,26 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Last %lld Days" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld derniers jours"
+          }
+        }
+      }
+    },
+    "Last %lld Months" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld derniers mois"
           }
         }
       }
@@ -3479,8 +3448,18 @@
         }
       }
     },
+    "One bar per week" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une barre par semaine"
+          }
+        }
+      }
+    },
     "One square per day" : {
-      "comment" : "Under the widget’s heatmap, beside its legend from Less to More",
+      "comment" : "Under a heatmap, beside its legend from Less to More",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -3961,16 +3940,6 @@
         }
       }
     },
-    "Responses per hour, %@" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Réponses par heure, %@"
-          }
-        }
-      }
-    },
     "Responses whose project is not known" : {
       "localizations" : {
         "fr" : {
@@ -4185,6 +4154,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Affiche de nouveau les noms de projets"
+          }
+        }
+      }
+    },
+    "Since the Beginning" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuis le début"
           }
         }
       }
@@ -4544,16 +4523,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les tokens de chaque sorte, avec dessous le prix du million."
-          }
-        }
-      }
-    },
-    "Tokens per hour, %@" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tokens par heure, %@"
           }
         }
       }
@@ -4978,6 +4947,17 @@
         }
       }
     },
+    "Where the Money Goes" : {
+      "comment" : "Section of the Overview: the projects, the models and the agents that cost the most",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Où part l’argent"
+          }
+        }
+      }
+    },
     "Without a known price among them: %@. They are in the agent’s figure, not in ours." : {
       "localizations" : {
         "fr" : {
@@ -5018,6 +4998,36 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "average cost per active day" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "coût moyen par jour actif"
+          }
+        }
+      }
+    },
+    "average responses per active day" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "réponses en moyenne par jour actif"
+          }
+        }
+      }
+    },
+    "average tokens per active day" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tokens en moyenne par jour actif"
           }
         }
       }
@@ -5072,6 +5082,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "par rapport aux 7 jours d’avant"
+          }
+        }
+      }
+    },
+    "cost per hour" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "coût par heure"
           }
         }
       }
@@ -5278,6 +5298,16 @@
         }
       }
     },
+    "responses per hour" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "réponses par heure"
+          }
+        }
+      }
+    },
     "served in the United States" : {
       "localizations" : {
         "fr" : {
@@ -5304,6 +5334,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "depuis le début"
+          }
+        }
+      }
+    },
+    "tokens per hour" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tokens par heure"
           }
         }
       }

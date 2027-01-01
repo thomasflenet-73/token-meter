@@ -1,5 +1,6 @@
 import Charts
 import TokenMeterKit
+import TokenMeterUI
 import SwiftUI
 
 /// Modèles (S-014): what each model cost over the period, in a table grouped
@@ -22,12 +23,11 @@ struct ModelsView: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 0) {
-                    VStack(alignment: .leading, spacing: Space.lg) {
+                    Card(fills: false) {
                         header(usage)
-                            .gridProbe("header", area: "page")
                         chart(usage)
-                            .gridProbe("chart", area: "page")
                     }
+                    .gridProbe("chart", area: "page")
                     .padding(Space.margin)
                     Divider()
                     table
@@ -44,7 +44,7 @@ struct ModelsView: View {
     private func header(_ usage: UsageModel) -> some View {
         let totals = usage.periodTotals
         let count = usage.models.count
-        return PageHeader(value: AgentText.cost(totals), caption: UsageText.span(usage.period),
+        return PageHeader(period: UsageText.title(usage.period), value: AgentText.cost(totals),
                           detail: String(localized: "\(count) models", comment: "A count of models") + Formats.separator + UsageText.detail(totals),
                           scope: usage.scope()) {
             PeriodPicker()
@@ -60,55 +60,48 @@ struct ModelsView: View {
                 HStack(spacing: Space.sm) {
                     ModelSwatch(color: self.model.usage.color(of: model.id))
                     // Codex's names are long (gpt-5.1-codex-mini): cut in the middle, the end tells them apart.
-                    Text(model.name).lineLimit(1).truncationMode(.middle)
+                    Text(model.name).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
                 }
                 .help(model.id)
             }
             .width(min: 112, ideal: 176)
             TableColumn("Cost", value: \.cost) { model in
                 Amount(UsageText.cost(model), self.model.usage.scope().with(model: model.id))
+                    .fontWeight(model.hasPrice ? .semibold : .regular)
                     .foregroundStyle(model.hasPrice ? .primary : .secondary)
             }
             // Wide enough for « Unknown price » beside the sort arrow.
             .width(min: 104, ideal: 116)
             .alignment(.numeric)
+            TableColumn("Share", value: \.shareSort) { model in
+                ShareCell(share: model.share, color: self.model.usage.color(of: model.id))
+            }
+            .width(min: 124, ideal: 200)
             TableColumn("Input", value: \.input) { model in
-                Text(Formats.tokenCount(model.input)).monospacedDigit()
+                Text(Formats.tokenCount(model.input)).monospacedDigit().foregroundStyle(.secondary)
             }
             .width(min: 56, ideal: 68)
             .alignment(.numeric)
             TableColumn("Output", value: \.output) { model in
-                Text(Formats.tokenCount(model.output)).monospacedDigit()
+                Text(Formats.tokenCount(model.output)).monospacedDigit().foregroundStyle(.secondary)
             }
             .width(min: 56, ideal: 68)
             .alignment(.numeric)
             TableColumn("Cache Write", value: \.cacheWrite) { model in
-                Text(Formats.tokenCount(model.cacheWrite)).monospacedDigit()
+                Text(Formats.tokenCount(model.cacheWrite)).monospacedDigit().foregroundStyle(.secondary)
             }
             .width(min: 72, ideal: 84)
             .alignment(.numeric)
             TableColumn("Cache Read", value: \.cacheRead) { model in
-                Text(Formats.tokenCount(model.cacheRead)).monospacedDigit()
+                Text(Formats.tokenCount(model.cacheRead)).monospacedDigit().foregroundStyle(.secondary)
             }
             // Wide enough for the French « Lecture du cache » and its sort arrow.
             .width(min: 116, ideal: 124)
             .alignment(.numeric)
             TableColumn("Responses", value: \.responses) { model in
-                Text(Formats.integer(model.responses)).monospacedDigit()
+                Text(Formats.integer(model.responses)).monospacedDigit().foregroundStyle(.secondary)
             }
             .width(min: 64, ideal: 76)
-            .alignment(.numeric)
-            TableColumn("Share", value: \.shareSort) { model in
-                HStack(spacing: Space.sm) {
-                    ShareBar(fraction: model.share ?? 0, color: self.model.usage.color(of: model.id))
-                        .frame(width: 56)
-                        .opacity(model.share == nil ? 0 : 1)
-                    Text(UsageText.share(model))
-                        .monospacedDigit()
-                        .frame(width: 52, alignment: .trailing)
-                }
-            }
-            .width(min: 124, ideal: 132)
             .alignment(.numeric)
         } rows: {
             // The sort of the headers applies inside each provider.
@@ -163,8 +156,7 @@ struct ModelsView: View {
         let legend = pieces.sorted { ($0.order, $0.name) < ($1.order, $1.name) }.filter { seen.insert($0.model).inserted }
         @Bindable var hover = usage
         let shown = usage.hoveredModelDate.map { ChartStyle.bucketStart(of: $0, bucket: bucket) }
-        return Card(UsageText.chartTitleByModel(bucket), fills: false) {
-            VStack(alignment: .leading, spacing: Space.md) {
+        return VStack(alignment: .leading, spacing: Space.md) {
             // Every model of the period, its provider's models together.
             FlowLayout {
                 ForEach(legend) { model in
@@ -210,7 +202,7 @@ struct ModelsView: View {
                     AxisValueLabel { if let dollars = value.as(Double.self) { Text(ChartStyle.axisDollars(dollars)).fixedSize() } }
                 }
             }
-            .frame(height: ChartStyle.height)
+            .frame(height: ChartStyle.smallHeight)
             .explainsBars(hovered: usage.hoveredModelDate, spoken: Dictionary(grouping: pieces, by: \.start).sorted { $0.key < $1.key }.map { start, pieces in
                 SpokenBar(text: UsageText.bar(Totals(responses: 1, cost: pieces.reduce(0) { $0 + $1.cost }), start: start, bucket: bucket),
                           scope: usage.scope().bar(start, bucket))
@@ -222,7 +214,7 @@ struct ModelsView: View {
             .accessibilityValue(legend.map { model in
                 "\(model.name) \(Formats.dollars(pieces.filter { $0.model == model.model }.reduce(0) { $0 + $1.cost }))"
             }.joined(separator: ", "))
-            }
+            BarMeaning(bucket: bucket)
         }
     }
 
