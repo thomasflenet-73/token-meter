@@ -89,13 +89,13 @@ struct WelcomeSheet: View {
                     .gridProbe("title", area: "welcome")
                     found
                         .gridProbe("found", area: "welcome")
-                    Divider()
+                    Divider().frame(height: 0)   // grid: ok the line takes no room, the gaps stay on the grid
                     // Before the agents it cannot read: their number varies, and
                     // these four must be seen without scrolling.
                     PrivacyNotes()
                         .gridProbe("notes", area: "welcome")
                     if let others = model.look?.unreadable, !others.isEmpty {
-                        Divider()
+                        Divider().frame(height: 0)   // grid: ok the line takes no room, the gaps stay on the grid
                         VStack(alignment: .leading, spacing: Space.md) {
                             UnreadableTitle()
                             UnreadableAgents(agents: others)

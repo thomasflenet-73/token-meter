@@ -24,13 +24,13 @@ struct AboutView: View {
                         .textSelection(.enabled)
                 }
             }
-            .padding(Space.margin)
             .gridProbe("title", area: "about")
+            .padding(Space.margin)
             Text("Not affiliated with Anthropic, OpenAI, Google, GitHub or the other publishers named.")
                 .fixedSize(horizontal: false, vertical: true)
+                .gridProbe("link", area: "about")
                 .padding(.horizontal, Space.margin)
                 .padding(.bottom, Space.margin)
-                .gridProbe("link", area: "about")
             Divider()
             ScrollView {
                 Group { if showsTexts { licenses } else { credits } }
