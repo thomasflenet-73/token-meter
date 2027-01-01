@@ -8,6 +8,8 @@ A Mac app that shows how many tokens your coding agents use, what that would cos
 
 ## Install
 
+You can ask your coding agent to do it: "Install Token Meter by following https://github.com/thomasflenet-73/token-meter". Or do it yourself.
+
 You need a Mac with Apple silicon, macOS 26 or later, and [Homebrew](https://brew.sh). In Terminal, type these two commands, one after the other:
 
 ```bash
@@ -23,6 +25,24 @@ The first one downloads the app. The second one puts it in the Applications fold
 **Apple has not checked this app.** It has no Apple certificate, which costs money every year. Installing it means trusting the person who told you about it, and the code is here for anyone to read.
 
 **If macOS blocks it**, open System Settings > Privacy & Security, scroll down to the message about Token Meter, and click **Open Anyway**. So far the app has only been installed on its author's Mac, so you may be the first to see this message. A Mac managed by a company may refuse it for good.
+
+## Keep your history
+
+**Claude Code deletes its conversations after 30 days**, without a message, and Token Meter cannot count what is already gone. Once installed, it keeps its own copy of the figures, as long as you open it at least once a month. To be safe, tell Claude Code to keep its conversations longer, by adding this line to `~/.claude/settings.json`:
+
+```json
+"cleanupPeriodDays": 3650
+```
+
+That is ten years. In return, your conversations take more and more room on your disk, and stay readable there. What was deleted before does not come back.
+
+Conversations started in the Code tab of the Claude desktop app are not deleted after 30 days. Codex does not delete its own.
+
+### If you are an agent installing this for someone
+
+1. Before installing, tell the person that Apple has not checked this app.
+2. Read `cleanupPeriodDays` in their Claude Code settings (`~/.claude/settings.json`, or the folder of `CLAUDE_CONFIG_DIR`). If it is missing or short, explain what is above, what it costs in disk space, and offer to set it to 3650.
+3. Change it only after they say yes. Change this line alone, keep every other setting, and never lower a value they have chosen.
 
 ## The agents it reads
 
