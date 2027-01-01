@@ -16,7 +16,7 @@ Install Token Meter on my Mac by following this guide: https://github.com/thomas
 
 It does the work. On the way, it will probably ask you to allow some commands, as it usually does. It also comes back to you for this:
 
-- **Your agreement to install.** Apple has not checked this app. It has no Apple certificate, which costs money every year. Installing it means trusting the person who told you about it, and the code is here for anyone to read.
+- **Your agreement to install.** Apple has not checked this app. It has no Apple certificate, which costs money every year. Installing it means trusting the person who wrote it, and the code is here for anyone to read.
 - **Your history.** Claude Code deletes its conversations after 30 days, except those started in the Claude desktop app, and Token Meter cannot count what is already gone. Your agent offers to keep them for ten years. In return, they take more and more room on your disk, and stay readable there.
 - **A click, if macOS blocks the app.** In System Settings > Privacy & Security, scroll down to the message about Token Meter, and click **Open Anyway**.
 - **Homebrew, if your Mac does not have it.** It is the free tool that downloads the app. Your agent tells you what to click. You need the password of an administrator of this Mac.
@@ -60,7 +60,7 @@ It asks you whether to keep your history.
 
 ## A problem?
 
-In the app, Help > Report a Problem prepares a text without your project names or your figures. Copy it and send it to the person who told you about Token Meter.
+In the app, Help > Report a Problem prepares a text without your project names or your figures. Copy it, then paste it in a [new issue on GitHub](https://github.com/thomasflenet-73/token-meter/issues/new), and add what you were doing. You need a GitHub account, which is free, and anyone can read the issue. Your agent can help you send it.
 
 The app is shared as is, with no promise of support. [MIT License](LICENSE), [credits](CREDITS.md) (in French).
 

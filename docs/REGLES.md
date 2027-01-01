@@ -231,6 +231,7 @@ Un agent est « installé » quand son app est dans un dossier Applications ou q
 ## Signaler un problème (P-035)
 
 - Aide > Signaler un problème… (⇧⌘R) montre un texte, puis le copie. Rien n'est envoyé, même après un plantage.
+- « Ouvrir GitHub » ouvre dans le navigateur un nouveau message public (« issue ») du dépôt `token-meter`, vide : la personne y colle le texte elle-même, rien n'est mis dans l'adresse. Le projet est public, et la plupart des gens ne connaissent pas son auteur : aucun texte ne suppose le contraire.
 - Le texte contient : la version de Token Meter et celle de macOS ; chaque agent (trouvé, coupé, sans journaux, forme des journaux changée) ; les trois dernières erreurs ; le dernier plantage. Aucun nombre de tokens, de réponses ni de dollars, mode discret ou non.
 - Une erreur est retenue par sa date, ce que l'app faisait et son code, jamais par la phrase de macOS, qui nomme des fichiers. La même erreur répétée ne compte qu'une fois, à sa dernière date.
 - Le dernier plantage vient des rapports que macOS garde sur le Mac, s'il a moins de 30 jours : date, version, sorte, et cinq noms de fonctions au plus (les nôtres, sinon celles de macOS).

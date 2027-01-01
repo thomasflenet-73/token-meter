@@ -8,9 +8,10 @@ Token Meter is a Mac app that shows how many tokens coding agents use, and what 
 
 Ask, and wait for a clear yes, before each of these:
 
-1. **Installing.** Tell them first that Apple has not checked this app: installing it means trusting the person who told them about it.
+1. **Installing.** Tell them first that Apple has not checked this app: installing it means trusting the person who wrote it. The code is public, in this repository.
 2. **Changing a setting of Claude Code** (step 3).
 3. **Erasing their history**, when removing the app.
+4. **Reporting a problem** on GitHub: it is public, and it goes out under their name. Show them the text first.
 
 Run `brew`, `token-meter` and `open` **outside your sandbox**, if you have one, with the approval you usually ask for: they write in the Applications folder and look at which apps are open. Inside a sandbox they fail, and what they say of the Mac is wrong.
 
@@ -50,7 +51,7 @@ token-meter status
   ```
 
   Ask them to scroll down to the message about Token Meter, click **Open Anyway**, and type their password if macOS asks. Then run `token-meter` again. On a Mac managed by a company, this may be refused for good: stop there.
-- **Still `no`, and no such message**: repair once (see below). If that changes nothing, stop, and give the person the output of `token-meter status` and `sw_vers`, to send to whoever told them about Token Meter.
+- **Still `no`, and no such message**: repair once (see below). If that changes nothing, stop, tell the person, and offer to report it (see "Report a problem").
 
 If `token-meter` itself ends with an error, the reason is printed: see "When something goes wrong".
 
@@ -136,4 +137,12 @@ It ends with 0 when all went well, 1 when something failed (the reason is printe
 - **"The copy failed"**, or « La copie a échoué »: the disk is full, or the package is damaged (see Repair).
 - **"Another app is already named Token Meter"**: leave that app alone, and ask the person.
 - **No figures in the app**: it reads `~/.claude/projects` and `~/.config/claude/projects` (or `CLAUDE_CONFIG_DIR`), and `~/.codex` (or `CODEX_HOME`). It cannot read Cursor, Warp, Kiro, Devin, Windsurf or Amp.
-- **Anything else**: in the app, Help > Report a Problem prepares a text without project names or figures, which the person can send to whoever told them about Token Meter.
+- **Anything else**: report it, as below.
+
+## Report a problem
+
+Problems are reported as issues, on <https://github.com/thomasflenet-73/token-meter/issues>. Look there first: the answer may already be written.
+
+1. If the app opens, ask the person to choose Help > Report a Problem and to click Copy: that text holds no project name and no usage figure. Otherwise, take the output of `token-meter status` and `sw_vers`, and replace the name of their account in the paths with `someone`.
+2. Add what they were doing, and the exact message. Leave out project names, amounts, file contents and anything else that is theirs.
+3. Show them the whole text, and say that anyone will be able to read it. With a clear yes, send it with `gh issue create --repo thomasflenet-73/token-meter` if `gh` is signed in to their account. Otherwise open <https://github.com/thomasflenet-73/token-meter/issues/new> for them to paste it: they need a GitHub account, which is free.

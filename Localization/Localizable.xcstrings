@@ -2058,12 +2058,12 @@
         }
       }
     },
-    "Copy this text and paste it in a message to the person who shared Token Meter with you, and add what you were doing. It holds no project name and no usage figure. Nothing is sent by itself." : {
+    "Copy this text, open GitHub, paste it there, and add what you were doing. Anyone can read what you post on GitHub. This text holds no project name and no usage figure, and nothing is sent by itself." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Copiez ce texte, collez-le dans un message à la personne qui vous a fait connaître Token Meter, et ajoutez ce que vous étiez en train de faire. Il ne contient ni nom de projet ni chiffre de consommation. Rien ne part tout seul."
+            "value" : "Copiez ce texte, ouvrez GitHub, collez-le là-bas et ajoutez ce que vous étiez en train de faire. Tout le monde peut lire ce que vous publiez sur GitHub. Ce texte ne contient ni nom de projet ni chiffre de consommation, et rien ne part tout seul."
           }
         }
       }
@@ -3749,6 +3749,16 @@
         }
       }
     },
+    "Open GitHub" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir GitHub"
+          }
+        }
+      }
+    },
     "Open System Settings" : {
       "localizations" : {
         "fr" : {
@@ -3765,6 +3775,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrir Token Meter à la connexion"
+          }
+        }
+      }
+    },
+    "Open the page where problems with Token Meter are reported. You need a GitHub account, which is free" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir la page où se signalent les problèmes de Token Meter. Il faut un compte GitHub, gratuit"
           }
         }
       }

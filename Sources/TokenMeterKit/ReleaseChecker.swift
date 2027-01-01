@@ -20,6 +20,12 @@ public enum ReleaseSource {
         "brew update && brew upgrade \(account)/apps/token-meter && token-meter"
     }
 
+    /// Where a problem is reported: a new public issue, empty. The person pastes
+    /// the text themselves (P-035), nothing goes in the address.
+    public static func newIssue(account: String) -> URL {
+        URL(string: "https://github.com/\(account)/token-meter/issues/new")!
+    }
+
     /// What the person gives to their coding agent, which updates the app for
     /// them: most people who have Token Meter never open Terminal. The guide
     /// says the rest, so the sentence stays true for the versions to come.

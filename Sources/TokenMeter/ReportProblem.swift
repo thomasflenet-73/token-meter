@@ -59,7 +59,7 @@ struct ReportSheet: View {
         VStack(alignment: .leading, spacing: Space.lg) {
             VStack(alignment: .leading, spacing: Space.sm) {
                 Text("Report a Problem").font(.headline)
-                Text("Copy this text and paste it in a message to the person who shared Token Meter with you, and add what you were doing. It holds no project name and no usage figure. Nothing is sent by itself.")
+                Text("Copy this text, open GitHub, paste it there, and add what you were doing. Anyone can read what you post on GitHub. This text holds no project name and no usage figure, and nothing is sent by itself.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -80,6 +80,10 @@ struct ReportSheet: View {
                 Spacer()
                 Button("Close") { dismiss() }
                     .keyboardShortcut(.cancelAction)
+                if let account = ReleaseSource.account {
+                    Button("Open GitHub") { NSWorkspace.shared.open(ReleaseSource.newIssue(account: account)) }
+                        .help("Open the page where problems with Token Meter are reported. You need a GitHub account, which is free")
+                }
                 CopyButton(title: String(localized: "Copy", comment: "Button: copies the text of the problem report"),
                            help: String(localized: "Copy the text above, exactly as it is", comment: "Hover help of Copy")) {
                     if let text { Clipboard.copy(text) }

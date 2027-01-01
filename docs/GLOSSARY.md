@@ -86,7 +86,7 @@ Les mots vivent dans le catalogue `Localization/Localizable.xcstrings` : la clé
 | Copier la commande de mise à jour | Copy Update Command | Dans le menu seulement : mettre dans le presse-papiers la commande, à coller dans Terminal | installer, télécharger / install, download |
 | Retirer Token Meter | Remove Token Meter | Mettre l'app à la corbeille et arrêter son ouverture à la connexion, avec `token-meter uninstall` dans Terminal. Les données restent, sauf si la personne répond oui | désinstaller, supprimer / delete |
 | Ignorer cette version | Ignore This Version | Retirer le bandeau jusqu'à la version suivante ; Réglages > Général garde le bouton pour l'agent | plus tard, fermer / later, dismiss |
-| Signaler un problème… | Report a Problem… | Montrer puis copier un texte sans nom de projet ni chiffre (menu Aide, ⇧⌘R). Rien n'est envoyé | envoyer un rapport, assistance / send report, support |
+| Signaler un problème… | Report a Problem… | Montrer puis copier un texte sans nom de projet ni chiffre (menu Aide, ⇧⌘R), et ouvrir la page GitHub où le coller. Rien n'est envoyé | envoyer un rapport, assistance / send report, support |
 | Quitter Token Meter | Quit Token Meter | Fermer l'app complètement (mot d'Apple) | sortir, arrêter / exit |
 
 ## Formats

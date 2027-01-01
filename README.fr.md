@@ -16,7 +16,7 @@ Installe Token Meter sur mon Mac en suivant ce guide : https://github.com/thomas
 
 Il fait le travail. En route, il vous demandera sans doute d'autoriser des commandes, comme d'habitude. Il revient aussi vers vous pour ceci :
 
-- **Votre accord pour installer.** Apple n'a pas vérifié cette app. Elle n'a pas de certificat Apple, qui se paie chaque année. L'installer, c'est faire confiance à la personne qui vous en a parlé, et le code est ici, lisible par tous.
+- **Votre accord pour installer.** Apple n'a pas vérifié cette app. Elle n'a pas de certificat Apple, qui se paie chaque année. L'installer, c'est faire confiance à la personne qui l'a écrite, et son code est ici, lisible par tous.
 - **Votre historique.** Claude Code efface ses conversations après 30 jours, sauf celles commencées dans l'app de bureau Claude, et Token Meter ne peut pas compter ce qui a déjà disparu. Votre agent vous propose de les garder dix ans. En échange, elles prennent de plus en plus de place sur le disque, et y restent lisibles.
 - **Un clic, si macOS bloque l'app.** Dans Réglages Système > Confidentialité et sécurité, descendez jusqu'au message qui parle de Token Meter, et cliquez sur **Ouvrir quand même**.
 - **Homebrew, si votre Mac ne l'a pas.** C'est l'outil gratuit qui télécharge l'app. Votre agent vous dit où cliquer. Il faut le mot de passe d'un administrateur du Mac.
@@ -60,7 +60,7 @@ Il vous demande si vous voulez garder votre historique.
 
 ## Un problème ?
 
-Dans l'app, Aide > Signaler un problème prépare un texte sans vos noms de projets ni vos chiffres. Copiez-le et envoyez-le à la personne qui vous a parlé de Token Meter.
+Dans l'app, Aide > Signaler un problème prépare un texte sans vos noms de projets ni vos chiffres. Copiez-le, puis collez-le dans un [nouveau message sur GitHub](https://github.com/thomasflenet-73/token-meter/issues/new), en ajoutant ce que vous étiez en train de faire. Il faut un compte GitHub, gratuit, et tout le monde peut lire ce message. Votre agent peut vous aider à l'envoyer.
 
 L'app est partagée telle quelle, sans promesse d'assistance. [Licence MIT](LICENSE), [crédits](CREDITS.md).
 

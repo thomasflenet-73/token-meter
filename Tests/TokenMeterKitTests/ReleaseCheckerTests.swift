@@ -160,5 +160,6 @@ import Testing
                 == "Mets à jour Token Meter sur mon Mac en suivant ce guide\u{a0}: https://github.com/example/token-meter/blob/main/INSTALL.md")
         #expect(ReleaseSource.command(account: "example") == "brew update && brew upgrade example/apps/token-meter && token-meter")
         #expect(ReleaseSource.url(account: "example").absoluteString == "https://raw.githubusercontent.com/example/homebrew-apps/HEAD/version.json")
+        #expect(ReleaseSource.newIssue(account: "example").absoluteString == "https://github.com/example/token-meter/issues/new")
     }
 }
