@@ -33,7 +33,7 @@ Pages de la fenêtre : Vue d'ensemble, Activité (carte de chaleur et habitudes)
 Sources aujourd'hui : les journaux de Claude Code (`~/.claude/projects`, sous-agents compris) et ceux de Codex (`~/.codex`), lus sans jamais être modifiés. Token Meter garde sa propre copie de l'historique pour ne rien perdre quand un agent fait le ménage, et ne relit que ce qui a changé. Les autres agents arrivent un par un.
 
 ## Installation
-Par Homebrew, sans compte Apple Developer : l'app est signée sur la machine qui la fabrique, sans certificat. macOS demande donc une confirmation au premier lancement.
+Par Homebrew, sans compte Apple Developer : l'app est signée sur la machine qui la fabrique, sans certificat. `brew install` télécharge un paquet déjà fabriqué, puis la commande `token-meter` met l'app dans le dossier Applications de la personne et l'ouvre. Installée ainsi, elle s'est ouverte sans alerte de macOS dans nos essais ; aucun autre Mac n'a encore été essayé. `token-meter uninstall` la retire, et demande avant de toucher aux données.
 
 ## Pas dans la première version
 - Les limites du forfait (fenêtre de 5 heures, semaine).
