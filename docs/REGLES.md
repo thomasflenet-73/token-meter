@@ -291,3 +291,5 @@ Un jour est une `DayKey` dans le fuseau du Mac. Les snapshots et l'auto-test fix
 - Une nouvelle version d'un lecteur qui change la clé d'une réponse compte deux fois une réponse dont l'ancienne clé venait d'un journal effacé depuis : la réponse gardée n'est jamais retirée, et la relecture lui donne une autre clé. La version 2 ne change aucune clé.
 - Sans autorisation d'enregistrement d'écran, les captures rendent la barre latérale et le segment choisi en blanc : c'est la capture de secours, pas l'app. Pour ces zones, regarder l'app elle-même.
 - Avertissement AppKit « reentrant operation in its NSTableView delegate » pendant les captures, quand le détail d'un projet s'ouvre par programme.
+- Carte d'Activité : le chiffre compte 365 jours, et la carte dessine des semaines entières. Sa première colonne peut donc montrer jusqu'à six jours de plus, hors du total.
+- Captures `palette-vueEnsemble` : les cinq agents et quinze modèles inventés n'alimentent pas la carte des 12 semaines, dont le montant est alors plus petit que celui des 30 jours. C'est la capture, pas l'app.

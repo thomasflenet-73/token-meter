@@ -23,8 +23,8 @@ Les mots vivent dans le catalogue `Localization/Localizable.xcstrings` : la clé
 | Forme des journaux | Format of its logs | La façon dont un agent écrit ses journaux ; quand elle change, le bandeau dit que ses chiffres sont sans doute trop bas | format de fichier, structure, schéma / file format, schema |
 | Relevé de tokens | Token reading | Une ligne d'un journal qui donne des tokens (un relevé de Codex, une réponse de Claude Code) | compteur, mesure / counter, record |
 | Réflexion | Reasoning | Les tokens qu'un modèle passe à réfléchir, déjà comptés dans la sortie | raisonnement, pensée / thinking |
-| Carte de chaleur | Heatmap | La grille de l'année, une case par jour, plus foncée quand on a plus consommé | calendrier, grille de contributions / calendar, contribution graph |
-| Case | Square | Un jour sur la carte de chaleur | cellule, carré, pixel / cell, tile |
+| Carte de chaleur | Heatmap | La grille de l'année, un carré par jour, plus foncée quand on a plus consommé | calendrier, grille de contributions / calendar, contribution graph |
+| Carré | Square | Un jour sur la carte de chaleur (« Un carré par jour ») | case, cellule, pixel / cell, tile |
 | Mesure | Measure | Ce que compte la carte de chaleur : Dollars, Tokens ou Réponses | métrique, unité, mode / metric, unit |
 | Série | Streak | Des jours d'affilée avec au moins une réponse | suite, chaîne / run, chain |
 | Widget | Widget | Un des trois panneaux à poser sur le bureau du Mac : Carte de chaleur, Projets, Jour par jour (mot d'Apple) | gadget, vignette |
