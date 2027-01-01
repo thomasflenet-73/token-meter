@@ -33,7 +33,7 @@ struct ActivityView: View {
                         .gridProbe("habits", area: "page")
                 }
             }
-            .animation(.default, value: activity.banner)
+            .animation(reduceMotion ? nil : .default, value: activity.banner)
             .animation(reduceMotion ? nil : .default, value: usage.dayDetail?.day)
             .padding(Space.margin)
             .frame(maxWidth: .infinity, alignment: .topLeading)

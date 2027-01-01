@@ -12,6 +12,7 @@ import SwiftUI
 //   TokenMeter --login              what the login agent runs: opens the app with --fond and quits (LoginRelay)
 //   TokenMeter --selftest           run the self-test on a /tmp store and quit with 0 or 1 (tools/selftest.sh)
 //   APP_CRASHES=<dir> TokenMeter    the crash reports Help > Report a Problem reads (only with APP_STORE, else none)
+//   APP_WELCOME=1 TokenMeter        show the welcome of the first launch in a test run (only with APP_STORE)
 //   APP_ACCENT=<id> TokenMeter      run with another accent from Theme.all (UI/Theme.swift)
 //   APP_SHOW_WINDOWS=1 TokenMeter   show the windows of a test run (with APP_STORE they are transparent and stay behind: TestWindows)
 //   APP_GRID=1 TokenMeter           draw the 8 pt grid and the layout probes over the window
@@ -59,6 +60,7 @@ struct TokenMeterApp: App {
             SidebarCommands()
             ToolbarCommands()
             CommandGroup(replacing: .newItem) {}
+            AboutCommands()
             HelpCommands(model: model)
             OriginCommands(model: model)
             // P-031: what the banner of a new version does, without the mouse.
@@ -125,6 +127,15 @@ struct TokenMeterApp: App {
                     .disabled(model.repairNotice == nil)
             }
         }
+
+        Window("About Token Meter", id: AboutCommands.window) {
+            AboutView()
+                .themed()
+        }
+        .windowResizability(.contentSize)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.suppressed)
+        .commandsRemoved()
 
         Settings {
             SettingsView()

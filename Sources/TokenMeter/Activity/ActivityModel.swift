@@ -78,6 +78,8 @@ final class ActivityModel: HeatmapSource {
     /// New answers arrived while no window was open (ticket 09).
     @ObservationIgnored private(set) var staleWhileHidden = false
     private(set) var banner: Banner = .hidden
+    /// The engine found no journal of any agent and waits for the first one (P-020).
+    private(set) var noLogs = false
     /// Paths of journals the engine could not open.
     private(set) var unreadable: [String] = []
     private(set) var data: HeatmapData
@@ -163,6 +165,7 @@ final class ActivityModel: HeatmapSource {
             if Date.now.timeIntervalSince(lastRefresh) > 0.5 { refreshIfSomeoneLooks() }
         case .finished(let sessions, let paths):
             if readFinishedAt == nil { readFinishedAt = .now }
+            noLogs = false
             unreadable = paths
             requestRefresh()
             guard sawReading || !paths.isEmpty else { return }
@@ -179,6 +182,7 @@ final class ActivityModel: HeatmapSource {
             refreshIfSomeoneLooks()
         case .noLogs:
             if readFinishedAt == nil { readFinishedAt = .now }
+            noLogs = true
             banner = .hidden
             // The database may have changed without any log (an erase finished at launch).
             requestRefresh()

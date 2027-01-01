@@ -68,9 +68,11 @@ enum Snapshot {
                 if only?.contains("origine") ?? true { await originExtras(model, dir: dir, mode: mode) }
                 if only?.contains("agents") ?? true { await agentExtras(model, dir: dir, mode: mode) }
                 if only?.contains("palette") ?? true { await paletteExtras(model, dir: dir, mode: mode) }
+                if only?.contains("accueil") ?? true { await firstLaunchExtras(model, dir: dir, mode: mode) }
                 if only?.contains("format") ?? true { await formatExtras(model, dir: dir, mode: mode) }
             }
             if only == nil || only?.contains("discret") == true { await discreetShots(model, dir: dir) }
+            if only == nil || only?.contains("contraste") == true { await contrastShots(model, dir: dir, openSettings: openSettings) }
             if only == nil || only?.contains("settings") == true {
                 let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
                 // Réglages > Prix with a price set by hand, on the test run's own files (never the network).
@@ -678,7 +680,7 @@ enum Snapshot {
     /// permission for the app that started this one (your terminal, or Claude).
     /// Without it, falls back to drawing the view hierarchy, which leaves
     /// sidebars and glass blank.
-    private static func capture(to path: String, window: NSWindow? = nil) {
+    static func capture(to path: String, window: NSWindow? = nil) {
         // Another app can hide this one while snapshots run (computer use hides
         // apps it does not control). Hidden windows cannot be captured.
         if NSApp.isHidden { NSApp.unhideWithoutActivation() }

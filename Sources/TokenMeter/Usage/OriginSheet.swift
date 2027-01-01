@@ -374,9 +374,9 @@ private struct OriginResponses: View {
         }
         .frame(width: OriginColumn.tokens, alignment: .trailing)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: name))
-        .accessibilityValue(Text(verbatim: ([Formats.tokenCount(tokens)] + (tokens > 0 ? price.map { [Formats.pricePerMillion($0)] } ?? [] : []))
-            .joined(separator: Formats.separator)))
+        // All in the label: a row read in one go keeps the labels of its parts, and drops their values.
+        .accessibilityLabel(Text(verbatim: ([name, Formats.tokens(tokens)] + (tokens > 0 ? price.map { [Formats.pricePerMillion($0)] } ?? [] : []))
+            .joined(separator: ", ")))
     }
 
     private func cost(_ text: String) -> some View {
@@ -428,6 +428,7 @@ private struct OriginPrices: View {
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Text(Formats.integer(kind.count(line.tokens)))
+                            .accessibilityLabel(Text("\(kind.count(line.tokens)) tokens"))
                         Text(verbatim: "× " + Formats.pricePerMillion(kind.price(line.applied) ?? 0))
                             .foregroundStyle(.secondary)
                         Text(OriginText.amount(line.costs[kind.rawValue], cents: parts[kind.rawValue]))

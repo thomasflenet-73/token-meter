@@ -54,3 +54,12 @@ ReleaseChecker.swift | bad release | an internal reason code of a refused versio
 LoginAgent.swift | Label | a key of the login agent's file, never shown
 LoginAgent.swift | Aqua | the kind of session the login agent runs in, macOS's own word
 WidgetSnapshot.swift | Library/Application Support/Token Meter/Widget | the folder of the widget's file
+FirstLaunch.swift | Cursor | the name of an agent: a proper name, the same in every language
+FirstLaunch.swift | Warp | the name of an agent: a proper name, the same in every language
+FirstLaunch.swift | Kiro | the name of an agent: a proper name, the same in every language
+FirstLaunch.swift | Devin | the name of an agent: a proper name, the same in every language
+FirstLaunch.swift | Windsurf | the name of an agent: a proper name, the same in every language
+FirstLaunch.swift | Amp | the name of an agent: a proper name, the same in every language
+About.swift | Token Meter | the name of a project: a proper name, the same in every language
+About.swift | Codex | the name of a project: a proper name, the same in every language
+About.swift | Zstandard | the name of a project: a proper name, the same in every language

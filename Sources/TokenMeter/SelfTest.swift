@@ -50,6 +50,8 @@ enum SelfTest {
             // tools/speed.sh: only the speed checks of ticket 09, on 4 GB or on the real journals.
             if let megabytes = ProcessInfo.processInfo.environment["APP_SELFTEST_SPEED_ONLY"].flatMap(Int.init) {
                 await speedChecks(megabytes: megabytes)
+            } else if let part = ProcessInfo.processInfo.environment["APP_SELFTEST_FIRST"] {
+                await firstLaunchChecks(model, part: part, openSettings: openSettings)
             } else if ProcessInfo.processInfo.environment["APP_SELFTEST_ORIGIN_ONLY"] != nil {
                 await engineReady(model)
                 await originChecks(model)

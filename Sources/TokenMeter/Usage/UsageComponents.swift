@@ -112,6 +112,26 @@ struct ShareCell: View {
     }
 }
 
+/// A count in a column whose title says what it counts. VoiceOver reads the
+/// cell alone, so it says the unit too: « 185 », read "185 responses".
+struct CountCell: View {
+    let text: String
+    let spoken: String
+
+    static func tokens(_ count: Int, of kind: String? = nil) -> CountCell {
+        CountCell(text: Formats.tokenCount(count), spoken: [kind, Formats.tokens(count)].compactMap(\.self).joined(separator: ", "))
+    }
+    static func responses(_ count: Int) -> CountCell { CountCell(text: Formats.integer(count), spoken: Formats.responses(count)) }
+    static func sessions(_ count: Int) -> CountCell { CountCell(text: Formats.integer(count), spoken: HeatmapText.sessions(count)) }
+
+    var body: some View {
+        Text(text)
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .accessibilityLabel(Text(verbatim: spoken))
+    }
+}
+
 /// Views one after the other, on as many lines as they need (a long legend).
 struct FlowLayout: Layout {
     /// 12 and 4 on the grid, as `Space.md` and `Space.xs` (a layout runs off the main actor).

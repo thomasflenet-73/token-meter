@@ -26,6 +26,9 @@ enum Background {
     /// opening the app by hand then brought no window at all (tools/selftest-login.sh).
     fileprivate(set) static var closesFirstWindow = launchedHidden
 
+    /// Until that window is closed: what it shows, nobody sees (the welcome waits for the next one).
+    fileprivate(set) static var firstWindowGoesAway = launchedHidden
+
     /// True while the app wants its Dock icon (a window is open).
     private(set) static var dockWanted = !launchedHidden
 
@@ -79,6 +82,7 @@ struct FirstWindowCloser: NSViewRepresentable {
                 }
                 window.close()
                 window.alphaValue = 1
+                Background.firstWindowGoesAway = false
             }
         }
     }

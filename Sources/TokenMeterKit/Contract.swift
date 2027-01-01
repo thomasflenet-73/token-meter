@@ -49,7 +49,7 @@ public enum Precision: String, Sendable, CaseIterable {
     case perSession = "per-session"
     /// Some responses are not in the logs.
     case incomplete
-    /// The agent keeps its numbers online: nothing to show.
+    /// Token Meter cannot read its tokens: nothing to show.
     case unreadable
 }
 

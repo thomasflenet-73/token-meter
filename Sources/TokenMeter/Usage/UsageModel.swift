@@ -40,6 +40,9 @@ final class UsageModel {
     var agentOrder = [KeyPathComparator(\AgentUsage.cost, order: .reverse)]
     /// False until the first snapshot arrived (the pages show nothing before).
     private(set) var loaded = false
+    /// True once a load started after the first read was over: an agent
+    /// without a response then has none, and not « not yet ».
+    private(set) var loadedAfterRead = false
     private(set) var overview = UsageReport.empty.overview(last24h: Totals())
     /// The 24 last hours, to the second; they slide even when nothing new arrives.
     @ObservationIgnored private var last24h: [AgentID: Totals] = [:]
@@ -148,6 +151,7 @@ final class UsageModel {
 
     /// Awaits one load. For the self-test and snapshots.
     func refreshNow() async {
+        let readIsOver = activity.readFinishedAt != nil
         guard !showsSample, let snapshot = try? await engine.usageSnapshot(), !showsSample else { return }
         let now = Store.today
         last24h = (try? await engine.totalsByAgent(since: now.addingTimeInterval(-24 * 3600))) ?? [:]
@@ -161,6 +165,7 @@ final class UsageModel {
         countedAgents = snapshot.agentsWithResponses
         report = fullReport.only(agent)
         loaded = true
+        loadedAfterRead = readIsOver
         rebuild()
         onLoaded?()
         startTicking()
@@ -182,6 +187,9 @@ final class UsageModel {
         report = fullReport.only(agent)
         rebuild()
     }
+
+    /// Snapshots only: an agent in a state the fake logs do not have.
+    func showStatuses(_ statuses: [AgentStatus]) { agentStatuses = statuses }
 
     /// Shows one agent on every page, or every agent (nil). The pages are
     /// built again from the snapshot already loaded: nothing is read again.

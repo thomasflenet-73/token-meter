@@ -152,7 +152,14 @@ final class AppModel {
 
     /// The sheet of the main window, one at a time: the problem report, or
     /// « D'où vient ce chiffre ? » (`explain`).
-    var sheet: MainSheet?
+    var sheet: MainSheet? {
+        // However it is closed, the welcome is shown once.
+        didSet { if oldValue == .welcome, sheet != .welcome { Welcome.seen = true } }
+    }
+    /// What was last found on this Mac (the welcome, the screen without agents, Settings > Agents).
+    var look: AgentLook?
+    /// Snapshots and the self-test only: what `lookForAgents` finds, in place of this Mac.
+    var sampleLook: AgentLook?
     /// Snapshots only: made-up figures for the panel that explains an amount.
     @ObservationIgnored var sampleOrigin: AmountOrigin?
 

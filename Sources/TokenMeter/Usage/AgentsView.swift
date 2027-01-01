@@ -77,7 +77,7 @@ struct AgentsView: View {
             }
             if columns.tokens {
                 TableColumn("Tokens", value: \.tokenTotal) { agent in
-                    AgentFigure(agent: agent, text: Formats.tokenCount(agent.tokenTotal))
+                    AgentFigure(agent: agent, text: Formats.tokenCount(agent.tokenTotal), spoken: Formats.tokens(agent.tokenTotal))
                         .foregroundStyle(.secondary)
                 }
                 .width(min: 60, ideal: 72)
@@ -85,7 +85,7 @@ struct AgentsView: View {
             }
             if columns.responses {
                 TableColumn("Responses", value: \.responses) { agent in
-                    AgentFigure(agent: agent, text: Formats.integer(agent.responses))
+                    AgentFigure(agent: agent, text: Formats.integer(agent.responses), spoken: Formats.responses(agent.responses))
                         .foregroundStyle(.secondary)
                 }
                 .width(min: 64, ideal: 76)
@@ -94,9 +94,7 @@ struct AgentsView: View {
             if columns.sessions {
                 TableColumn("Sessions", value: \.shownSessions) { agent in
                     // Sessions with a response in the period; an agent with no reading shows every session it has.
-                    Text(Formats.integer(agent.shownSessions))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                    CountCell.sessions(agent.shownSessions)
                 }
                 .width(min: 60, ideal: 72)
                 .alignment(.numeric)
@@ -140,6 +138,8 @@ struct AgentName: View {
 private struct AgentFigure: View {
     let agent: AgentUsage
     let text: String
+    /// What VoiceOver reads, unit included: a cell is read without its column.
+    var spoken: String?
     /// Set for its cost: a click explains it, « Inconnu » included.
     var scope: AmountScope?
 
@@ -152,6 +152,7 @@ private struct AgentFigure: View {
                 .help(AgentText.unknownHelp(agent))
         } else {
             Amount(text, scope)
+                .accessibilityLabel(Text(verbatim: spoken ?? text))
         }
     }
 }

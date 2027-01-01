@@ -184,7 +184,7 @@ public enum AgentText {
         case .exact: lang.text("Exact", comment: "Accuracy of an agent: every response has its tokens and its date")
         case .perSession: lang.text("Per Session", comment: "Accuracy of an agent: right totals, split by day approximate")
         case .incomplete: lang.text("Incomplete", comment: "Accuracy of an agent: some responses are not in its logs")
-        case .unreadable: lang.text("Unreadable", comment: "Accuracy of an agent: it keeps its numbers online")
+        case .unreadable: lang.text("Unreadable", comment: "Accuracy of an agent: nothing of it can be shown")
         }
     }
 
@@ -204,7 +204,7 @@ public enum AgentText {
                             comment: "Help of the accuracy Incomplete; the hole is a count of sessions")
                 : lang.text("Incomplete: some responses are not in the logs.", comment: "Help of the accuracy Incomplete")
         case .unreadable:
-            meaning = lang.text("Unreadable: this agent keeps its numbers online. Token Meter shows nothing for it.",
+            meaning = lang.text("Unreadable: Token Meter cannot read the tokens of this agent, and shows nothing for it.",
                                 comment: "Help of the accuracy Unreadable")
         }
         guard !agent.verified else { return meaning }

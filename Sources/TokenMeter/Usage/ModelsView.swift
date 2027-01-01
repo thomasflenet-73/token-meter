@@ -80,28 +80,28 @@ struct ModelsView: View {
             // The bar says where the money goes: it takes what a window of the usual size has left.
             .width(min: 132, ideal: 200)
             TableColumn("Input", value: \.input) { model in
-                Text(Formats.tokenCount(model.input)).monospacedDigit().foregroundStyle(.secondary)
+                CountCell.tokens(model.input, of: String(localized: "Input"))
             }
             .width(min: 56, ideal: 68)
             .alignment(.numeric)
             TableColumn("Output", value: \.output) { model in
-                Text(Formats.tokenCount(model.output)).monospacedDigit().foregroundStyle(.secondary)
+                CountCell.tokens(model.output, of: String(localized: "Output"))
             }
             .width(min: 56, ideal: 68)
             .alignment(.numeric)
             TableColumn("Cache Write", value: \.cacheWrite) { model in
-                Text(Formats.tokenCount(model.cacheWrite)).monospacedDigit().foregroundStyle(.secondary)
+                CountCell.tokens(model.cacheWrite, of: String(localized: "Cache Write"))
             }
             .width(min: 72, ideal: 84)
             .alignment(.numeric)
             TableColumn("Cache Read", value: \.cacheRead) { model in
-                Text(Formats.tokenCount(model.cacheRead)).monospacedDigit().foregroundStyle(.secondary)
+                CountCell.tokens(model.cacheRead, of: String(localized: "Cache Read"))
             }
             // Wide enough for the French « Lecture du cache » and its sort arrow.
             .width(min: 116, ideal: 124)
             .alignment(.numeric)
             TableColumn("Responses", value: \.responses) { model in
-                Text(Formats.integer(model.responses)).monospacedDigit().foregroundStyle(.secondary)
+                CountCell.responses(model.responses)
             }
             .width(min: 64, ideal: 76)
             .alignment(.numeric)
@@ -175,8 +175,6 @@ struct ModelsView: View {
                             y: .value("Cost", piece.cost), width: ChartStyle.barWidth)
                         .foregroundStyle(by: .value("Model", piece.model))
                         .opacity(shown == nil || shown == piece.start ? 1 : ChartStyle.dimmed)
-                        .accessibilityLabel(Text(verbatim: piece.name))
-                        .accessibilityValue(UsageText.bar(Totals(responses: 1, cost: piece.cost), start: piece.start, bucket: bucket))
                 }
                 if let shown {
                     RuleMark(x: .value("Day", ChartStyle.date(shown), unit: unit, calendar: ChartStyle.calendar))

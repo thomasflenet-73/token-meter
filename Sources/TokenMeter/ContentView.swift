@@ -27,17 +27,21 @@ struct ContentView: View {
                     UpdateBanner(release: release, command: AppModel.updateCommand,
                                  copy: { model.copyUpdateCommand() }, ignore: { model.ignoreRelease() })
                 }
-                switch model.sidebar ?? .vueEnsemble {
-                case .vueEnsemble:
-                    OverviewView()
-                case .activite:
-                    ActivityView()
-                case .projets:
-                    ProjectsView()
-                case .agents:
-                    AgentsView()
-                case .modeles:
-                    ModelsView()
+                if model.showsNoAgent {
+                    NoAgentView()
+                } else {
+                    switch model.sidebar ?? .vueEnsemble {
+                    case .vueEnsemble:
+                        OverviewView()
+                    case .activite:
+                        ActivityView()
+                    case .projets:
+                        ProjectsView()
+                    case .agents:
+                        AgentsView()
+                    case .modeles:
+                        ModelsView()
+                    }
                 }
             }
             // P-027: the sign stays in the title bar, under the page's name, so it
@@ -54,12 +58,18 @@ struct ContentView: View {
             switch sheet {
             case .report: ReportSheet()
             case let .origin(scope): OriginSheet(scope: scope, sample: model.sampleOrigin)
+            case .welcome: WelcomeSheet()
             }
         }
         .task {
             model.activity.start()
             SelfTest.runIfRequested(model: model, openSettings: openSettings)
             Snapshot.runIfRequested(model: model, openSettings: openSettings)
+            await model.welcomeIfNeeded()
+        }
+        // Started at login, the first window goes away unseen: the next one shows the welcome.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            Task { await model.welcomeIfNeeded() }
         }
     }
 
@@ -86,7 +96,7 @@ struct ContentView: View {
                 .accessibilityLabel("Discreet Mode is on")
                 .accessibilityHint("Shows the project names again")
             }
-            if let loadedAt = model.usage.loadedAt {
+            if let loadedAt = model.usage.loadedAt, !model.showsNoAgent {
                 // When the figures were last read, so a number never passes for fresher than it is.
                 Label("Up to date at \(Formats.clock(loadedAt))", systemImage: "checkmark.circle")
                     .font(.caption)

@@ -82,21 +82,21 @@ struct ProjectsView: View {
             }
             if columns.tokens {
                 TableColumn("Tokens", value: \.tokenTotal) { project in
-                    Text(Formats.tokenCount(project.tokenTotal)).monospacedDigit().foregroundStyle(.secondary)
+                    CountCell.tokens(project.tokenTotal)
                 }
                 .width(min: 56, ideal: 72)
                 .alignment(.numeric)
             }
             if columns.responses {
                 TableColumn("Responses", value: \.responses) { project in
-                    Text(Formats.integer(project.responses)).monospacedDigit().foregroundStyle(.secondary)
+                    CountCell.responses(project.responses)
                 }
                 .width(min: 64, ideal: 76)
                 .alignment(.numeric)
             }
             if columns.sessions {
                 TableColumn("Sessions", value: \.sessions) { project in
-                    Text(Formats.integer(project.sessions)).monospacedDigit().foregroundStyle(.secondary)
+                    CountCell.sessions(project.sessions)
                 }
                 .width(min: 60, ideal: 72)
                 .alignment(.numeric)

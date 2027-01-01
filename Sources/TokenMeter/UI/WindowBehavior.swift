@@ -18,6 +18,23 @@ extension View {
     }
 }
 
+extension View {
+    /// A sheet that Command-Q may close with the app. Only for a sheet with nothing to lose.
+    func letsAppQuit() -> some View { background(QuitHook()) }
+}
+
+private struct QuitHook: NSViewRepresentable {
+    final class Probe: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            window?.preventsApplicationTerminationWhenModal = false
+        }
+    }
+
+    func makeNSView(context: Context) -> Probe { Probe() }
+    func updateNSView(_ view: Probe, context: Context) {}
+}
+
 private struct FitsContent: ViewModifier {
     var max: CGFloat
     @State private var height: CGFloat?

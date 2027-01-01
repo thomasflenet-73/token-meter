@@ -8,21 +8,24 @@ enum MainSheet: Identifiable, Hashable {
     case report
     /// « D'où vient ce chiffre ? » (P-025).
     case origin(AmountScope)
+    /// The first launch (P-020).
+    case welcome
 
     var id: Self { self }
 }
 
 extension AppModel {
     /// Opens the panel that explains an amount. Nothing happens over the
-    /// problem report: one sheet at a time.
+    /// problem report or the welcome: one sheet at a time.
     func explain(_ scope: AmountScope) {
-        guard sheet != .report else { return }
+        guard sheet != .report, sheet != .welcome else { return }
         sheet = .origin(scope)
     }
 
     /// The main amount of the page on screen (menu bar, without the mouse):
     /// the open project or agent when there is one, else the page's total.
     func explainPage() {
+        guard !showsNoAgent else { return }
         switch sidebar ?? .vueEnsemble {
         case .vueEnsemble: explain(usage.scope(.days30))
         case .activite: explain(usage.yearScope)
@@ -110,7 +113,8 @@ extension View {
 /// A bar as VoiceOver names it, and what it explains.
 struct SpokenBar {
     let text: String
-    let scope: AmountScope
+    /// nil for a bar of tokens or of responses: read, with nothing to open.
+    let scope: AmountScope?
 }
 
 struct SpokenBars: ViewModifier {
@@ -118,11 +122,22 @@ struct SpokenBars: ViewModifier {
     let bars: [SpokenBar]
 
     func body(content: Content) -> some View {
-        content.accessibilityActions {
-            ForEach(bars, id: \.scope) { bar in
-                Button(bar.text) { model.explain(bar.scope) }
+        content
+            // Left to itself, a chart groups its bars by spans of days and reads the dates without the amounts.
+            .accessibilityChildren {
+                ForEach(Array(bars.enumerated()), id: \.offset) { _, bar in
+                    if let scope = bar.scope {
+                        Button(bar.text) { model.explain(scope) }
+                    } else {
+                        Text(bar.text)
+                    }
+                }
             }
-        }
+            .accessibilityActions {
+                ForEach(bars.filter { $0.scope != nil }, id: \.scope) { bar in
+                    Button(bar.text) { if let scope = bar.scope { model.explain(scope) } }
+                }
+            }
     }
 }
 

@@ -6,10 +6,22 @@ extension View {
     /// The surface of a card: a quiet fill with a hairline, the same in every
     /// page. Content, so no glass. The inner margin is the same on every side.
     func cardSurface() -> some View {
-        self
+        modifier(CardSurface())
+    }
+}
+
+private struct CardSurface: ViewModifier {
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        content
             .padding(Space.card)
             .background(.fill.quaternary, in: .rect(cornerRadius: Radius.card))
-            .overlay { RoundedRectangle(cornerRadius: Radius.card).strokeBorder(.separator.opacity(0.5)) }
+            .overlay {
+                // Increase Contrast: the edge of a card is seen, not guessed.
+                RoundedRectangle(cornerRadius: Radius.card)
+                    .strokeBorder(contrast == .increased ? AnyShapeStyle(.secondary) : AnyShapeStyle(.separator.opacity(0.5)))
+            }
     }
 }
 
@@ -84,6 +96,7 @@ enum FigureSize { case page, card, mark }
 /// `.page` figure per page, `.card` for the figure of a card, `.mark` for
 /// figures side by side.
 struct FigureBlock<Badge: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// "Last 30 Days"
     let title: String
     /// "$16.03"
@@ -141,7 +154,7 @@ struct FigureBlock<Badge: View>: View {
         Amount(value, scope)
             .font(font)
             .foregroundStyle(dimmed ? .secondary : .primary)
-            .contentTransition(.numericText())
+            .contentTransition(reduceMotion ? .identity : .numericText())
     }
 
     private var font: Font {

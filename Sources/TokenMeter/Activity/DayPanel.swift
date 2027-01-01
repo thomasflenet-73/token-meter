@@ -80,6 +80,7 @@ struct DayPanel: View {
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
             rows()
         }
         .frame(minWidth: 220, maxWidth: 360, alignment: .leading)

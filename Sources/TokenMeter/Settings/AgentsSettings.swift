@@ -16,6 +16,19 @@ struct AgentsSettings: View {
         ForEach(model.agents, id: \.info.id) { agent in
             section(agent)
         }
+        if let others = model.look?.unreadable, !others.isEmpty {
+            Section("Installed, but Not Readable") {
+                ForEach(others) { agent in
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text(agent.name)
+                        Text(agent.reason())
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
     }
 
     private var found: [AgentID: [URL]] { model.agentFoldersFound }
@@ -93,16 +106,10 @@ struct AgentsSettings: View {
     }
 
     private func pick(_ agent: AgentStatus, current: URL?) {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.prompt = String(localized: "Choose", comment: "Button of the folder panel")
-        panel.message = String(localized: "Choose the folder of \(agent.info.name)’s logs.", comment: "The hole is an agent's name")
         // In discreet mode the panel opens on the home folder: the agent's folder
         // lists every project's path.
-        panel.directoryURL = model.discreet ? URL.homeDirectory : current ?? existing(found[agent.info.id] ?? []).first
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let start = model.discreet ? nil : current ?? existing(found[agent.info.id] ?? []).first
+        guard let url = FolderPanel.choose(for: agent.info.name, startingAt: start) else { return }
         Task { await change(agent.info.id, to: url) }
     }
 

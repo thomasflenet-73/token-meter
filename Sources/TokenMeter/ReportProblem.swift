@@ -103,6 +103,10 @@ struct HelpCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .help) {
+            Button("Welcome to Token Meter") {
+                openWindow(id: "main")
+                model.showWelcome()
+            }
             Button("Report a Problem…") {
                 // The sheet belongs to the main window: it may be closed, or behind Settings.
                 openWindow(id: "main")

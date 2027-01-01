@@ -16,6 +16,7 @@ extension AppModel {
     /// What Réglages > Agents shows when it opens: the agents, then the folders found.
     func loadAgentsTab() async {
         await loadAgents()
+        await lookForAgents()
         let ids = agents.map(\.info.id)
         agentFoldersFound = await Task.detached { Dictionary(uniqueKeysWithValues: ids.map { ($0, Store.foundFolders($0)) }) }.value
     }

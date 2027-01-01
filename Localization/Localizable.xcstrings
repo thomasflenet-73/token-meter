@@ -1320,6 +1320,16 @@
         }
       }
     },
+    "About Token Meter" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À propos de Token Meter"
+          }
+        }
+      }
+    },
     "Accent Color" : {
       "localizations" : {
         "fr" : {
@@ -1398,7 +1408,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajouter les jours que Compteur a gardés et que les journaux n'ont plus"
+            "value" : "Ajouter les jours que Compteur a gardés et que les journaux n’ont plus"
           }
         }
       }
@@ -1473,6 +1483,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "À autoriser dans Réglages Système > Général > Ouverture et extensions"
+          }
+        }
+      }
+    },
+    "An Amount Is Not a Bill" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un montant n’est pas une facture"
           }
         }
       }
@@ -1606,6 +1626,39 @@
         }
       }
     },
+    "By Berri AI, MIT License. The prices models.dev does not have." : {
+      "comment" : "About: credit",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De Berri AI, licence MIT. Les prix que models.dev n’a pas."
+          }
+        }
+      }
+    },
+    "By Dave Ebbelaar, MIT License. The way the project is laid out, built and checked." : {
+      "comment" : "About: credit",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De Dave Ebbelaar, licence MIT. La façon dont le projet est rangé, fabriqué et vérifié."
+          }
+        }
+      }
+    },
+    "By Meta, BSD License. Its decoder comes with the app, to read compressed logs." : {
+      "comment" : "About: credit",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De Meta, licence BSD. Son décodeur est livré avec l’app, pour lire les journaux compressés."
+          }
+        }
+      }
+    },
     "By Model" : {
       "comment" : "Card of a project’s detail",
       "localizations" : {
@@ -1617,6 +1670,17 @@
         }
       }
     },
+    "By OpenAI, Apache 2.0 License. Its code says how its logs are written. None of it is copied." : {
+      "comment" : "About: credit",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’OpenAI, licence Apache 2.0. Son code dit comment ses journaux sont écrits. Rien n’en est copié."
+          }
+        }
+      }
+    },
     "By Project" : {
       "comment" : "Card of an agent’s detail: what it cost in each project",
       "localizations" : {
@@ -1624,6 +1688,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Par projet"
+          }
+        }
+      }
+    },
+    "By ryoppippi, MIT License. The rules for reading the logs of Claude Code and Codex, written again in Swift." : {
+      "comment" : "About: credit",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De ryoppippi, licence MIT. Les règles de lecture des journaux de Claude Code et de Codex, réécrites en Swift."
           }
         }
       }
@@ -1736,6 +1811,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changer de dossier…"
+          }
+        }
+      }
+    },
+    "Choose Folder…, %@" : {
+      "comment" : "VoiceOver: the button, then the agent it is for",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer de dossier…, %@"
           }
         }
       }
@@ -1865,6 +1951,16 @@
         }
       }
     },
+    "Closing the Window Does Not Quit" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermer la fenêtre ne quitte pas l’app"
+          }
+        }
+      }
+    },
     "Compteur" : {
       "localizations" : {
         "fr" : {
@@ -1880,7 +1976,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La base de Compteur est seulement lue. Une réponse déjà comptée ne l'est jamais deux fois."
+            "value" : "La base de Compteur est seulement lue. Une réponse déjà comptée ne l’est jamais deux fois."
           }
         }
       }
@@ -2375,6 +2471,16 @@
         }
       }
     },
+    "Get Started" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commencer"
+          }
+        }
+      }
+    },
     "Graphite" : {
       "comment" : "Accent color",
       "localizations" : {
@@ -2437,6 +2543,16 @@
         }
       }
     },
+    "How many tokens your coding agents use, and what that would cost at API prices." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combien de tokens vos agents de code consomment, et ce que cela coûterait au prix de l’API."
+          }
+        }
+      }
+    },
     "Ignore This Version" : {
       "comment" : "Button and menu item of the banner of a new version",
       "localizations" : {
@@ -2453,7 +2569,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Importer l'historique de Compteur"
+            "value" : "Importer l’historique de Compteur"
           }
         }
       }
@@ -2609,12 +2725,33 @@
         }
       }
     },
+    "Installed, but Not Readable" : {
+      "comment" : "Title of the agents Token Meter cannot read",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installés, mais pas lisibles"
+          }
+        }
+      }
+    },
     "It counts credits, not tokens." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il compte des crédits, pas des tokens."
+          }
+        }
+      }
+    },
+    "It is what your tokens would cost at API prices, even if you pay for a subscription." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C’est ce que vos tokens coûteraient au prix de l’API, même si vous payez un abonnement."
           }
         }
       }
@@ -2860,6 +2997,37 @@
         }
       }
     },
+    "Look for the agents’ logs again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chercher de nouveau les journaux des agents"
+          }
+        }
+      }
+    },
+    "Looking for your agents…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche de vos agents…"
+          }
+        }
+      }
+    },
+    "MIT License. The price table, downloaded once a day." : {
+      "comment" : "About: credit",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licence MIT. La table des prix, téléchargée une fois par jour."
+          }
+        }
+      }
+    },
     "Make today’s backup again with the figures of now" : {
       "comment" : "Help",
       "localizations" : {
@@ -2993,6 +3161,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Semaine suivante"
+          }
+        }
+      }
+    },
+    "No Agent Found on This Mac" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun agent trouvé sur ce Mac"
           }
         }
       }
@@ -3332,6 +3510,17 @@
         }
       }
     },
+    "None of its sessions has a token reading: Token Meter shows nothing for it." : {
+      "comment" : "Welcome: under the name of an agent",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune de ses sessions n’a de relevé de tokens : Token Meter n’affiche rien pour lui."
+          }
+        }
+      }
+    },
     "None on This Mac" : {
       "localizations" : {
         "fr" : {
@@ -3352,12 +3541,42 @@
         }
       }
     },
+    "Not affiliated with Anthropic, OpenAI, Google, GitHub or the other publishers named." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans lien avec Anthropic, OpenAI, Google, GitHub ni les autres éditeurs cités."
+          }
+        }
+      }
+    },
     "Not yet verified: Token Meter reads this agent as its documentation and other tools describe it, but has never been checked on real logs with token readings." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pas encore vérifié : Token Meter lit cet agent comme le décrivent sa documentation et d’autres outils, mais n’a encore jamais été contrôlé sur de vrais journaux avec des relevés de tokens."
+          }
+        }
+      }
+    },
+    "Nothing About You Leaves This Mac" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien sur vous ne sort de ce Mac"
+          }
+        }
+      }
+    },
+    "Nothing You Write Is Kept" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien de ce que vous écrivez n’est gardé"
           }
         }
       }
@@ -3395,7 +3614,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le %1$@, la table de %2$@ a été refusée : un prix de %3$@ changeait de plus de dix fois. Les prix d'avant restent."
+            "value" : "Le %1$@, la table de %2$@ a été refusée : un prix de %3$@ changeait de plus de dix fois. Les prix d’avant restent."
           }
         }
       }
@@ -3412,7 +3631,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le %1$@, la table de %2$@ a été refusée : un prix de %3$@ n'était pas valable. Les prix d'avant restent."
+            "value" : "Le %1$@, la table de %2$@ a été refusée : un prix de %3$@ n’était pas valable. Les prix d’avant restent."
           }
         }
       }
@@ -3429,7 +3648,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le %1$@, la table de %2$@ a été refusée : elle était illisible. Les prix d'avant restent."
+            "value" : "Le %1$@, la table de %2$@ a été refusée : elle était illisible. Les prix d’avant restent."
           }
         }
       }
@@ -3446,7 +3665,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le %1$@, la table de %2$@ a été refusée : elle avait %3$lld modèles au lieu de %4$lld. Les prix d'avant restent."
+            "value" : "Le %1$@, la table de %2$@ a été refusée : elle avait %3$lld modèles au lieu de %4$lld. Les prix d’avant restent."
           }
         }
       }
@@ -3463,7 +3682,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le %1$@, la table de %2$@ a été refusée : elle n'avait aucun prix pour %3$@. Les prix d'avant restent."
+            "value" : "Le %1$@, la table de %2$@ a été refusée : elle n’avait aucun prix pour %3$@. Les prix d’avant restent."
           }
         }
       }
@@ -3473,7 +3692,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une fois par jour, Token Meter télécharge la table publique des prix de models.dev (ou de LiteLLM en cas d'échec). Rien sur vous ni sur votre usage n'est envoyé."
+            "value" : "Une fois par jour, Token Meter télécharge la table publique des prix de models.dev (ou de LiteLLM en cas d’échec). Rien sur vous ni sur votre usage n’est envoyé."
           }
         }
       }
@@ -3483,7 +3702,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une fois par jour, Token Meter lit sur GitHub un petit fichier public qui donne la dernière version. Rien sur vous ni sur votre usage n'est envoyé."
+            "value" : "Une fois par jour, Token Meter lit sur GitHub un petit fichier public qui donne la dernière version. Rien sur vous ni sur votre usage n’est envoyé."
           }
         }
       }
@@ -4073,6 +4292,17 @@
         }
       }
     },
+    "Sessions Found on This Mac" : {
+      "comment" : "Welcome: above the number of sessions of every agent",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessions trouvées sur ce Mac"
+          }
+        }
+      }
+    },
     "Set Price" : {
       "localizations" : {
         "fr" : {
@@ -4109,7 +4339,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Corriger à la main le prix d'un modèle"
+            "value" : "Corriger à la main le prix d’un modèle"
           }
         }
       }
@@ -4135,6 +4365,17 @@
         }
       }
     },
+    "Show Credits" : {
+      "comment" : "About: button back to the credits",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les crédits"
+          }
+        }
+      }
+    },
     "Show Day Detail" : {
       "localizations" : {
         "fr" : {
@@ -4152,6 +4393,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Afficher le détail"
+          }
+        }
+      }
+    },
+    "Show Licenses" : {
+      "comment" : "About: button that shows the text of the licenses",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les licences"
           }
         }
       }
@@ -4322,6 +4574,16 @@
         }
       }
     },
+    "The figures show up by themselves as soon as one of these agents has worked." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les chiffres s’afficheront tout seuls dès qu’un de ces agents aura travaillé."
+          }
+        }
+      }
+    },
     "The heatmap keeps its raspberry color, whatever the accent color." : {
       "localizations" : {
         "fr" : {
@@ -4349,7 +4611,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La table reçue a été refusée : les prix d'avant restent."
+            "value" : "La table reçue a été refusée : les prix d’avant restent."
           }
         }
       }
@@ -4391,7 +4653,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Leurs réponses comptent dans les tokens, pas dans le coût, tant qu'ils n'ont pas de prix."
+            "value" : "Leurs réponses comptent dans les tokens, pas dans le coût, tant qu’ils n’ont pas de prix."
           }
         }
       }
@@ -4463,6 +4725,16 @@
         }
       }
     },
+    "Token Meter Builds On" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token Meter s’appuie sur"
+          }
+        }
+      }
+    },
     "Token Meter could not finish erasing its data: “%@” cannot be deleted. It tries again at each launch. Delete this file in the Finder, then open Token Meter again." : {
       "comment" : "Banner after an erase cut short; the hole is a file name",
       "localizations" : {
@@ -4490,7 +4762,27 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Token Meter garde d'abord une copie de la base telle qu'elle est, nommée « Avant une restauration » avec la date et l'heure : la restaurer la fait revenir. Puis il relit les journaux, et les jours qu'ils contiennent encore reviennent aussi."
+            "value" : "Token Meter garde d’abord une copie de la base telle qu’elle est, nommée « Avant une restauration » avec la date et l’heure : la restaurer la fait revenir. Puis il relit les journaux, et les jours qu’ils contiennent encore reviennent aussi."
+          }
+        }
+      }
+    },
+    "Token Meter goes online only to download the public price table and to look for a new version." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token Meter ne va en ligne que pour télécharger la table publique des prix et chercher une nouvelle version."
+          }
+        }
+      }
+    },
+    "Token Meter goes online only to download the public price table." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token Meter ne va en ligne que pour télécharger la table publique des prix."
           }
         }
       }
@@ -4510,7 +4802,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Token Meter garde une copie de la base chaque jour, les sept dernières. Restaurer garde une copie de la base d'avant, pour pouvoir revenir en arrière."
+            "value" : "Token Meter garde une copie de la base chaque jour, les sept dernières. Restaurer garde une copie de la base d’avant, pour pouvoir revenir en arrière."
           }
         }
       }
@@ -4525,12 +4817,32 @@
         }
       }
     },
+    "Token Meter reads the logs without changing them, and keeps only the tokens, the model, the date and the project’s folder. Never your sign-in details, nor what the agent answers." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token Meter lit les journaux sans les modifier, et ne garde que les tokens, le modèle, la date et le dossier du projet. Jamais vos identifiants de connexion, ni ce que répond l’agent."
+          }
+        }
+      }
+    },
     "Token Meter starts with no window and no icon in the Dock, to keep the desktop widget up to date. Closing the window does not quit it either: Command-Q quits it." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Token Meter démarre sans fenêtre ni icône dans le Dock, pour tenir le widget du bureau à jour. Fermer la fenêtre ne le quitte pas non plus : Commande-Q le quitte."
+          }
+        }
+      }
+    },
+    "Token Meter stays in the background for its desktop widgets. To add one, Control-click the desktop, then Edit Widgets. Command-Q quits." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token Meter reste en fond pour ses widgets de bureau. Pour en poser un, faites Contrôle-clic sur le bureau, puis Modifier les widgets. Commande-Q quitte l’app."
           }
         }
       }
@@ -4588,6 +4900,16 @@
         }
       }
     },
+    "Try Again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réessayer"
+          }
+        }
+      }
+    },
     "Turn back on to read this agent again and count it in every total." : {
       "comment" : "Help of a cut agent's switch",
       "localizations" : {
@@ -4626,6 +4948,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Coupé"
+          }
+        }
+      }
+    },
+    "Turned off in Settings > Agents: it counts in no total." : {
+      "comment" : "Welcome: under the name of an agent",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coupé dans Réglages > Agents : il ne compte dans aucun total."
           }
         }
       }
@@ -4689,7 +5022,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de joindre models.dev ou LiteLLM. Les prix d'avant restent."
+            "value" : "Impossible de joindre models.dev ou LiteLLM. Les prix d’avant restent."
           }
         }
       }
@@ -4700,7 +5033,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de lire la base de Compteur. Rien n'a été ajouté."
+            "value" : "Impossible de lire la base de Compteur. Rien n’a été ajouté."
           }
         }
       }
@@ -4856,12 +5189,12 @@
         }
       }
     },
-    "Unreadable: this agent keeps its numbers online. Token Meter shows nothing for it." : {
+    "Unreadable: Token Meter cannot read the tokens of this agent, and shows nothing for it." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pas lisible : cet agent garde ses chiffres en ligne. Token Meter n’affiche rien pour lui."
+            "value" : "Pas lisible : Token Meter ne sait pas lire les tokens de cet agent, et n’affiche rien pour lui."
           }
         }
       }
@@ -4922,7 +5255,18 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Revenir aux dossiers d'origine"
+            "value" : "Revenir aux dossiers d’origine"
+          }
+        }
+      }
+    },
+    "Use Original Folders, %@" : {
+      "comment" : "VoiceOver: the button, then the agent it is for",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenir aux dossiers d’origine, %@"
           }
         }
       }
@@ -4932,7 +5276,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Revenir au prix d'origine"
+            "value" : "Revenir au prix d’origine"
           }
         }
       }
@@ -4947,12 +5291,38 @@
         }
       }
     },
+    "Version %@ (%@), MIT License" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Version %1$@ (%2$@), MIT License"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %@ (%@), licence MIT"
+          }
+        }
+      }
+    },
     "Web Searches" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recherches web"
+          }
+        }
+      }
+    },
+    "Welcome to Token Meter" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bienvenue dans Token Meter"
           }
         }
       }
@@ -4993,6 +5363,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "D’où vient ce chiffre ?"
+          }
+        }
+      }
+    },
+    "Where Token Meter Looked" : {
+      "comment" : "Card shown when no agent is found",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Où Token Meter a cherché"
           }
         }
       }
@@ -5048,6 +5429,17 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "at %@" : {
+      "comment" : "After the title of a card: when Token Meter last looked for the agents",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "à %@"
           }
         }
       }
