@@ -11,11 +11,10 @@ agents come one by one. The app goes on the
 network for two things, each once a day, each a bare request with fixed headers
 and nothing about the person: the price table from models.dev (LiteLLM if that
 fails), turned off by the `prices.autoUpdate` preference, and `version.json` on
-GitHub, turned off by `updates.autoCheck`. The second one is asleep while
-`ReleaseSource.account` is nil. Tests, snapshots and the self-test never do. The app speaks English and French.
+GitHub, turned off by `updates.autoCheck`. Tests, snapshots and the self-test never do. The app speaks English and French.
 
-This repository is public. Nothing personal goes in: no name, no e-mail
-address, no home folder other than `/Users/demo`, no real project names.
+This repository is public. Nothing personal goes in: no name (except the exact
+name of the GitHub account, `ReleaseSource.account`), no e-mail address, no home folder other than `/Users/demo`, no real project names.
 `tools/traces.py` checks it (see below).
 
 ## Layout
@@ -38,7 +37,7 @@ address, no home folder other than `/Users/demo`, no real project names.
 - `Sources/TokenMeterKit/Backups.swift` the daily backups (seven kept, in `Backups/` next to the database) and the repair of a damaged or lost database. `CompteurImport.swift` imports the history of Compteur, the app this one comes from. A change of database format is a new step in the `migrations` list of `Database.swift`, with its test.
 - `Sources/TokenMeterKit/FormatWatch.swift` the banner "an agent changed the format of its logs" and its thresholds. `AgentReport.swift` the Agents page, the shares, and the filter by agent (`UsageReport.only`, done in memory; the widget always shows every agent). `DataControl.swift` restoring, erasing, chosen folders, the numbers of discreet mode, and `TestSafety`, which refuses in any test run to touch a database outside a temporary folder.
 - `Sources/TokenMeterKit/ModelCatalog.swift` the provider of a model from its id, the groups of the Models page, and the order the models were first seen, which gives each its color. `Sources/TokenMeter/UI/UsagePalette.swift` the colors of the agents and the models: one per model, the same on every page. `Sources/TokenMeter/SampleUsage.swift` made-up figures for the snapshots only (five agents, fifteen models: the `palette-*` pictures).
-- `Sources/TokenMeterKit/ReleaseChecker.swift` a new version (P-031): the address and the command (`ReleaseSource`, the only place with the GitHub account's name), `version.json`, the daily check, the ignored version. `Sources/TokenMeter/Updates.swift` its banner, `Clipboard` (a test run has its own, never the person's), and `CopyButton`. While `ReleaseSource.account` is nil, the app shows neither the switch nor the menu items; test runs use the made-up account `example`.
+- `Sources/TokenMeterKit/ReleaseChecker.swift` a new version (P-031): the address and the command (`ReleaseSource`, the only place with the GitHub account's name), `version.json`, the daily check, the ignored version. `Sources/TokenMeter/Updates.swift` its banner, `Clipboard` (a test run has its own, never the person's), and `CopyButton`. Test runs use the made-up account `example`, never the real one.
 - `version.json`, in the `homebrew-apps` repository, written by the release script. `Fixtures/release/version.json` is the model:
   `{"version": "1.1", "date": "2027-01-15", "summary": {"en": "One sentence.", "fr": "Une phrase."}}`.
   `version` is digits and dots, the same as `CFBundleShortVersionString` in `Info.plist.in`; `date` is `yyyy-MM-dd`; each sentence is at most 240 characters (a longer one is dropped), `en` is required. Unknown keys are ignored. A file without a valid version, date or `en` sentence is refused and nothing new shows.
@@ -51,6 +50,7 @@ address, no home folder other than `/Users/demo`, no real project names.
 - `Sources/TokenMeter/SelfTest.swift` and `SelfTest+Settings.swift`, `SelfTest+Agents.swift`, `SelfTest+Updates.swift` (new version, problem report), `SelfTest+Origin.swift` (clicks the amounts of every page; `APP_SELFTEST_ORIGIN_ONLY=1 tools/selftest.sh` runs it alone), `SelfTest+Speed.swift` (speed of the first and next reading, at every run). `TestWindows.swift` keeps the windows of a test run invisible.
 - Prices: `Pricing.swift` (dated prices, our rules on top), `PriceSources.swift`, `PriceUpdater.swift` (the daily update, which refuses an abnormal table), `BundledPrices.swift` (the table shipped with the app, made by `tools/make-prices.py`, never edited by hand). `tools/official-prices.py` and `tools/prices/official.json` hold the prices read on the publishers' own pages, each with its address and date. Prices live in files in `Prices/`, next to the database, and the database stores no cost.
 - `Fixtures/<agent>/` fake logs of each agent, same format as the real ones, with their totals in `reference.json`, computed outside the app. `Fixtures/claude/projects/` is made by `tools/make-fixtures.py` (fixed seed) and `tools/reference.py`; `Fixtures/claude/README.md` lists every special case. `Fixtures/codex/` is made by `tools/make-codex-fixtures.py`, with ccusage's output to compare. `Fixtures/both/reference.json` holds the totals of the two agents together and of each one, made by `tools/reference-both.py`. `Fixtures/test-agent/` is made by `tools/make-test-agent.py`, `Fixtures/compteur/` (a fake Compteur database) by `tools/make-compteur-fixture.py`, `Fixtures/prices/` (recorded price tables) by `tools/make-price-fixtures.py`.
+- `README.md` and `README.fr.md` the notice people read before installing, the same in both languages: change both together, and every time an agent, a command or a download changes. Their picture (`docs/images/overview-<en|fr>.png`) is the Overview of `tools/snap.sh`, cut to the page (the sidebar comes out blank without the Screen Recording permission) and converted to sRGB, so it does not name the screen it was taken on.
 - `LICENSE` MIT. `CREDITS.md` the projects Token Meter builds on; add one there when you take its rules or its test files.
 
 ## Build and check

@@ -4,9 +4,9 @@ import Foundation
 /// repositories is written here and nowhere else.
 public enum ReleaseSource {
     /// The GitHub account that holds `token-meter` and `homebrew-apps`.
-    /// nil until the first version is put online (ticket 16): the app then
-    /// asks nothing, and Settings shows no switch for a check that cannot work.
-    public static let account: String? = nil
+    /// With nil, the app asks nothing, and Settings shows no switch for a check
+    /// that cannot work.
+    public static let account: String? = "thomasflenet-73"
 
     /// `version.json`, beside the Homebrew formula.
     public static func url(account: String) -> URL {

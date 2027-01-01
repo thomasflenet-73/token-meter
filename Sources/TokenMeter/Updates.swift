@@ -12,7 +12,7 @@ enum AppVersion {
 /// a banner says it, and the person copies the command that installs it.
 extension AppModel {
     /// The GitHub account of the releases; test runs have a made-up one, and never go on the network.
-    static var releaseAccount: String? { ReleaseSource.account ?? (Store.isOverridden ? "example" : nil) }
+    static var releaseAccount: String? { Store.isOverridden ? "example" : ReleaseSource.account }
 
     /// The check has somewhere to look: without it, Settings shows no switch.
     static var canCheckReleases: Bool { releaseAccount != nil }

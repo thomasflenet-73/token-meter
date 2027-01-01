@@ -9,7 +9,8 @@
 
 A trace is anything that tells who made the app or on which Mac: a word of
 the private list, an e-mail address, or a home folder (/Users/<account>)
-other than the fake one of the test logs. The app is searched byte by byte,
+other than the fake one of the test logs. One exception: the exact name of the
+GitHub account the versions are published from (ReleaseSource.account). The app is searched byte by byte,
 the program included: a build can keep the folders it was made in.
 
 The private list is itself a trace, so it never enters this repo. It is read
@@ -42,8 +43,10 @@ ALLOWED_HOMES = {b"demo", b"shared"}
 # holds no address itself.
 ALLOWED_GIT_EMAILS = {b"noreply" + b"@" + domain for domain in (b"token-meter.invalid", b"anthropic.com")}
 
-# Once the GitHub account is chosen (ReleaseSource.account), the anonymous
-# address GitHub gives it is allowed in the history too, and no other.
+# The GitHub account of the releases (ReleaseSource.account) is public: its
+# exact name is not a trace, even when it holds a word of the list. Nothing
+# looser: the same word alone, in capitals or in a longer name still is one.
+# The anonymous address GitHub gives it is allowed too, in the history only.
 RELEASE_SOURCE = os.path.join(REPO, "Sources", "TokenMeterKit", "ReleaseChecker.swift")
 
 EMAIL = re.compile(rb"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
@@ -73,6 +76,15 @@ def release_account():
     return m.group(1) if m else None
 
 
+def account_places(data):
+    """Where the exact name of the account is written."""
+    account = release_account()
+    if not account:
+        return []
+    exact = rb"(?<![A-Za-z0-9._-])" + re.escape(account.encode()) + rb"(?![A-Za-z0-9_-])"
+    return [m.span() for m in re.finditer(exact, data)]
+
+
 def is_allowed_address(address, allowed):
     if address in allowed:
         return True
@@ -87,8 +99,13 @@ def is_email(match):
 
 
 def scan(data, words, place, found, allowed_emails=frozenset()):
+    public = None   # looked up at the first word found: most files hold none
     for name, pattern in words:
         for m in pattern.finditer(data):
+            if public is None:
+                public = account_places(data)
+            if any(start <= m.start() and m.end() <= end for start, end in public):
+                continue
             found.append((place, "word « %s »" % name, context(data, m.start(), m.end())))
     for m in EMAIL.finditer(data):
         if is_email(m.group(0)) and not is_allowed_address(m.group(0).lower(), allowed_emails):

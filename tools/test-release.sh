@@ -116,5 +116,22 @@ if (( result == 0 )) && [[ "$text" == *"STOPPED before publishing"* && "$made" =
 else
   echo "FAIL prepares everything and stops (exit $result; made: $made): ${text[-600,-1]}"; code=1
 fi
+# The account's exact name may hold a forbidden word, and nothing else may.
+# public <yes|no> <what> <text written in a file>
+public() {
+  rm -rf $work/repo && cp -R $work/start $work/repo && cd $work/repo
+  sed -i '' -E "s/(account: String\\? = ).*/\\1\"$WORD-73\"/" Sources/TokenMeterKit/ReleaseChecker.swift
+  print -r -- "$3" > a.txt
+  git add -A; me commit -qm a
+  python3 tools/traces.py --repo-only > /dev/null; local result=$?
+  if [[ $1 == yes && $result == 0 || $1 == no && $result == 1 ]]; then echo "PASS $2"; else echo "FAIL $2 (exit $result)"; code=1; fi
+}
+public yes "accepts the exact name of the account" "brew install $WORD-73/apps/token-meter, https://github.com/$WORD-73"
+public no "refuses the forbidden word alone, beside the account's name" "$WORD-73 $WORD"
+public no "refuses a longer name" "$WORD-731"
+public no "refuses the name with something before it" "my-$WORD-73"
+public no "refuses the name in capitals" "${(U)WORD}-73"
+public no "refuses the account's anonymous address in a file" "1+$WORD-73@"users.noreply.github.com
+
 (( code == 0 )) && echo "RELEASE PASS" || echo "RELEASE FAIL"
 exit $code
