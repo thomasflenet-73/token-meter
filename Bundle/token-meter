@@ -42,18 +42,24 @@ login="$home/Library/LaunchAgents/$id.login.plist"
 
 # The processes whose program is exactly this path, or is under this folder (with a final /).
 # By path and never by name: another copy of Token Meter is not ours to quit.
+# Fails when the programs cannot be listed: the sandbox of a coding agent forbids it.
 running() {
-  ps -xwwo pid=,comm= | while read -r pid program; do
+  programs=$(ps -xwwo pid=,comm= 2>/dev/null) || return 1
+  printf '%s\n' "$programs" | while read -r pid program; do
     case "$1" in
       */) case "$program" in "$1"*) echo "$pid" ;; esac ;;
       *) [ "$program" = "$1" ] && echo "$pid" ;;
     esac
   done
+  return 0
 }
 
 # Quits the installed app the way Command-Q does, and waits for the end.
 quit_app() {
   program="$app/Contents/MacOS/TokenMeter"
+  running "$program" >/dev/null \
+    || fail "This Mac does not let this command see which apps are open. A coding agent must run it outside its sandbox. Nothing was changed." \
+            "Ce Mac ne laisse pas cette commande voir quelles apps sont ouvertes. Un agent de code doit la lancer hors de son bac à sable. Rien n’a été changé."
   for pid in $(running "$program"); do
     osascript -l JavaScript -e 'ObjC.import("AppKit"); function run(a) { var app = $.NSRunningApplication.runningApplicationWithProcessIdentifier(parseInt(a[0])); return app.isNil() ? false : app.terminate }' "$pid" >/dev/null 2>&1
   done
@@ -155,7 +161,9 @@ status() {
     echo "running: no"
   else
     echo "installed: $(version_of "$app" || echo none)"
-    if [ -n "$(running "$app/Contents/MacOS/TokenMeter")" ]; then echo "running: yes"; else echo "running: no"; fi
+    if ! open_now=$(running "$app/Contents/MacOS/TokenMeter"); then echo "running: unknown (run this outside your sandbox)"
+    elif [ -n "$open_now" ]; then echo "running: yes"
+    else echo "running: no"; fi
   fi
   echo "app: $app"
   if [ -d "$support" ]; then echo "history: $support"; else echo "history: none"; fi

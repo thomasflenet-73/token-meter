@@ -34,7 +34,7 @@ import Testing
             try pack("1.0")
             try tool("open", #"echo "open $1" >> "$LOG""#)
             try tool("trash", #"echo "trash $1" >> "$LOG"; mkdir -p "$HOME/.Trash" && mv "$1" "$HOME/.Trash/""#)
-            try tool("ps", #"cat "$PROCESSES" 2>/dev/null"#)
+            try tool("ps", #"[ ! -e "$HOME/sandboxed" ] || exit 126; cat "$PROCESSES" 2>/dev/null || true"#)
             try tool("osascript", #"for last; do :; done; echo "quit $last" >> "$LOG"; grep -v "^$last " "$PROCESSES" > "$PROCESSES.new"; mv "$PROCESSES.new" "$PROCESSES""#)
             try tool("codesign", #"[ ! -e "$HOME/broken-signature" ]"#)
             try tool("defaults", #"if [ "$1" = read ]; then printf '(\n    "\#(language)",\n    "de-DE"\n)\n'; else echo "defaults $*" >> "$LOG"; fi"#)
@@ -256,6 +256,19 @@ import Testing
         #expect(mac.installed == "1.0" && mac.asked().isEmpty)
     }
 
+    /// In the sandbox of a coding agent, `ps` is refused: an open app must not be said closed, nor replaced while it runs.
+    @Test func inASandboxItSaysSoAndChangesNothing() throws {
+        let mac = try installedWithData()
+        try mac.pack("1.1")
+        try mac.write(mac.home.appending(path: "sandboxed"))
+        #expect(try mac.command("status").text.contains("running: unknown"))
+        for arguments in [[], ["uninstall", "--keep-data"]] {
+            let result = try mac.command(arguments)
+            #expect(result.code == 1 && result.text.contains("outside its sandbox"))
+        }
+        #expect(mac.installed == "1.0" && mac.applications.count == 2 && mac.exists(mac.login) && mac.asked().isEmpty)
+    }
+
     /// « Token Meter » is a plain name: someone else's app may have it.
     @Test(arguments: [[], ["uninstall"]]) func anotherAppOfTheSameNameIsLeftAlone(arguments: [String]) throws {
         let mac = try Mac()
@@ -268,6 +281,7 @@ import Testing
         #expect(result.code == 1)
         #expect(result.text.contains("Another app is already named Token Meter"))
         #expect(mac.installed == "theirs")
+        #expect(try mac.command("status").text.contains("installed: another app has this name\nrunning: no\n"))
         #expect(mac.asked().isEmpty)
     }
 

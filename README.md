@@ -14,11 +14,12 @@ You need a Mac with Apple silicon and macOS 26 or later. Copy this sentence, and
 Install Token Meter on my Mac by following this guide: https://github.com/thomasflenet-73/token-meter/blob/main/INSTALL.md
 ```
 
-It does the work, and comes back to you for three things:
+It does the work. On the way, it will probably ask you to allow some commands, as it usually does. It also comes back to you for this:
 
 - **Your agreement to install.** Apple has not checked this app. It has no Apple certificate, which costs money every year. Installing it means trusting the person who told you about it, and the code is here for anyone to read.
-- **Your history.** Claude Code deletes its conversations after 30 days, and Token Meter cannot count what is already gone. Your agent offers to keep them for ten years. In return, they take more and more room on your disk, and stay readable there.
-- **A click, if macOS blocks the app.** In System Settings > Privacy & Security, scroll down to the message about Token Meter, and click **Open Anyway**. It may also ask you to install Homebrew, a free tool it needs, which asks for your password.
+- **Your history.** Claude Code deletes its conversations after 30 days, except those started in the Claude desktop app, and Token Meter cannot count what is already gone. Your agent offers to keep them for ten years. In return, they take more and more room on your disk, and stay readable there.
+- **A click, if macOS blocks the app.** In System Settings > Privacy & Security, scroll down to the message about Token Meter, and click **Open Anyway**.
+- **Homebrew, if your Mac does not have it.** It is the free tool that downloads the app. Your agent tells you what to click. You need the password of an administrator of this Mac.
 
 So far the app has only been installed on its author's Mac. A Mac managed by a company may refuse it.
 
@@ -81,14 +82,10 @@ To update:
 brew update && brew upgrade thomasflenet-73/apps/token-meter && token-meter
 ```
 
-To remove, in this order:
+To remove:
 
 ```bash
-token-meter uninstall
-```
-
-```bash
-brew uninstall token-meter
+token-meter uninstall && brew uninstall token-meter
 ```
 
 To keep the conversations of Claude Code longer than 30 days, add `"cleanupPeriodDays": 3650` to `~/.claude/settings.json`. The rest is in the [guide](INSTALL.md).

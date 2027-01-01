@@ -12,7 +12,9 @@ Ask, and wait for a clear yes, before each of these:
 2. **Changing a setting of Claude Code** (step 3).
 3. **Erasing their history**, when removing the app.
 
-Only they can type their Mac password or click **Open Anyway** in System Settings. Never turn off or get around a protection of macOS (Gatekeeper, the quarantine mark) for this app.
+Run `brew`, `token-meter` and `open` **outside your sandbox**, if you have one, with the approval you usually ask for: they write in the Applications folder and look at which apps are open. Inside a sandbox they fail, and what they say of the Mac is wrong.
+
+Only the person can type their Mac password or click **Open Anyway** in System Settings. Never turn off or get around a protection of macOS (Gatekeeper, the quarantine mark) for this app.
 
 ## Install
 
@@ -22,11 +24,13 @@ Only they can type their Mac password or click **Open Anyway** in System Setting
 sysctl -n hw.optional.arm64
 sw_vers -productVersion
 command -v brew || ls /opt/homebrew/bin/brew
+xcode-select -p
 ```
 
 - The first line must be `1` (Apple silicon), the second `26` or higher. Otherwise stop: the app cannot run there. Tell the person which of the two is missing.
 - If `brew` is only in `/opt/homebrew/bin`, run `eval "$(/opt/homebrew/bin/brew shellenv)"` first, in every new shell.
-- With no Homebrew at all, the person has to install it, because it asks for their Mac password. The simplest way for them is the installer to double-click, the `.pkg` file on <https://github.com/Homebrew/brew/releases/latest>. Ask before you download it or open that page, then wait until they say it is done.
+- With no Homebrew at all, the person has to install it, because it asks for the password of an administrator of the Mac. The simplest way for them is the installer to double-click, the `.pkg` file on <https://github.com/Homebrew/brew/releases/latest>. Ask before you download it or open that page, then wait until they say it is done.
+- If `xcode-select -p` fails, Homebrew lacks Apple's Command Line Tools. Run `xcode-select --install`: a window of Apple opens, where the person clicks Install. It takes a few minutes; wait until they say it is done.
 
 ### 2. Install and open
 
@@ -38,33 +42,37 @@ token-meter status
 
 `token-meter` copies the app into `~/Applications` and opens it. It asks nothing. `token-meter status` must say `running: yes`.
 
-If it says `running: no`, wait five seconds and ask again. If it is still `no`, macOS has probably blocked the app. Open the right place for the person:
+- **`running: unknown`**: you are in a sandbox. Run it again outside.
+- **`running: no`**: wait five seconds and ask again. If it is still `no`, macOS has probably blocked the app. Open the right place for the person:
 
-```bash
-open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
-```
+  ```bash
+  open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
+  ```
 
-Ask them to scroll down to the message about Token Meter, click **Open Anyway**, and type their password if macOS asks. Then run `token-meter` again. On a Mac managed by a company, this may be refused for good: stop there.
+  Ask them to scroll down to the message about Token Meter, click **Open Anyway**, and type their password if macOS asks. Then run `token-meter` again. On a Mac managed by a company, this may be refused for good: stop there.
+- **Still `no`, and no such message**: repair once (see below). If that changes nothing, stop, and give the person the output of `token-meter status` and `sw_vers`, to send to whoever told them about Token Meter.
+
+If `token-meter` itself ends with an error, the reason is printed: see "When something goes wrong".
 
 ### 3. Keep the history of Claude Code
 
-Do this if the person uses Claude Code. It deletes its conversations after 30 days, without a message, and Token Meter cannot count what is already gone. Once installed, Token Meter keeps its own copy of the figures, as long as it is opened at least once a month.
+Do this if the person uses Claude Code. By default, it deletes its conversations after 30 days, without a message, and Token Meter cannot count what is already gone. Those started in the Claude desktop app are normally kept, and Codex does not delete its own. Once installed, Token Meter keeps its own copy of the figures, as long as it is opened at least once a month.
+
+Read the setting:
 
 ```bash
-plutil -extract cleanupPeriodDays raw "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
+f="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
+if [ -e "$f" ]; then osascript -l JavaScript -e 'function run(a) { const v = JSON.parse(a[0]).cleanupPeriodDays; return v === undefined ? "missing" : v }' "$(cat "$f")"; else echo "no file"; fi
 ```
 
-- **A number of 365 or more**: nothing to do.
+- **365 or more**: nothing to do.
+- **`missing` or `no file`**: the 30 days apply. Offer to change it, as below.
 - **A smaller number**: someone chose it, perhaps to keep little on this Mac. Say so, and ask whether to raise it. Never lower it.
-- **An error**: the setting or the file is missing, so the 30 days apply.
+- **An error**: the file is not valid JSON. Do not touch it and do not rewrite it: tell the person, and go on without this step.
 
-Tell the person: conversations can be kept for ten years instead of 30 days; in return they take more and more room on the disk and stay readable there; what was deleted before does not come back. If they say yes, set `"cleanupPeriodDays": 3650` at the top level of that file. Change nothing else in it, and check that it is still valid JSON:
+Tell the person: conversations can be kept for ten years instead of 30 days; in return they take more and more room on the disk and stay readable there; what was deleted before does not come back.
 
-```bash
-plutil -convert json -o /dev/null "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" && echo valid
-```
-
-Conversations started in the Code tab of the Claude desktop app are kept anyway. Codex does not delete its own.
+Only if they say yes, add `"cleanupPeriodDays": 3650` at the top level of that file. Change nothing else in it. With no file, create it with `{"cleanupPeriodDays": 3650}`. Then run the command above again: it must print `3650`. If your own rules do not let you change this file, do not go around them: tell the person. On a Mac managed by a company, the company's value wins.
 
 ### 4. Tell the person what they have
 
@@ -82,16 +90,30 @@ token-meter status
 
 `brew upgrade` alone is not enough: `token-meter` is what replaces the app in `~/Applications`, then opens it again. In the end, `package` and `installed` must show the same version. The history is kept.
 
-## Remove
+If `token-meter status` shows how to use the command instead, it is version 1.0.1 or older: the update brings `status`.
 
-Ask whether to erase the history too. Once erased, the days whose logs are gone are lost. Without a clear yes, keep it. In this order, because the second command removes the first one:
+## Repair
+
+When the app does not open, or is damaged. The history is kept:
 
 ```bash
-token-meter uninstall --keep-data
-brew uninstall token-meter
+token-meter uninstall --keep-data && brew reinstall thomasflenet-73/apps/token-meter && token-meter
 ```
 
-With a clear yes, use `token-meter uninstall --erase-data` instead: the history goes to the Trash. The logs of the agents are never touched.
+If the app used to open at login, the person turns it on again in Settings > General.
+
+## Remove
+
+Ask whether to erase the history too. Once erased, the days whose logs are gone are lost. Without a clear yes, keep it:
+
+```bash
+brew update && brew upgrade thomasflenet-73/apps/token-meter
+token-meter uninstall --keep-data && brew uninstall token-meter
+```
+
+The first line brings the options below to an older version. Keep the `&&` of the second one: `brew uninstall` removes the `token-meter` command itself, so **never run it when `token-meter uninstall` has failed**, or the app stays on the Mac with nothing to remove it.
+
+With a clear yes, use `--erase-data` instead of `--keep-data`: the history goes to the Trash. The logs of the agents are never touched.
 
 If a widget was used, macOS keeps a small protected folder, `~/Library/Containers/org.tokenmeter.app.widget`. It is harmless, and only the person can remove it, from the Finder.
 
@@ -109,7 +131,9 @@ It ends with 0 when all went well, 1 when something failed (the reason is printe
 
 ## When something goes wrong
 
-- **"could not be changed"**, or « n’a pas pu être modifié »: macOS did not let your terminal replace the app. The person allows it in System Settings > Privacy & Security > App Management, then you run `token-meter` again.
+- **"outside its sandbox"**, or « hors de son bac à sable »: run the command again outside your sandbox. Nothing was changed.
+- **"could not be changed"**, or « n’a pas pu être modifié »: first make sure you are outside your sandbox. If you are, macOS did not let your terminal replace the app: the person allows it in System Settings > Privacy & Security > App Management, then you run `token-meter` again.
+- **"The copy failed"**, or « La copie a échoué »: the disk is full, or the package is damaged (see Repair).
 - **"Another app is already named Token Meter"**: leave that app alone, and ask the person.
 - **No figures in the app**: it reads `~/.claude/projects` and `~/.config/claude/projects` (or `CLAUDE_CONFIG_DIR`), and `~/.codex` (or `CODEX_HOME`). It cannot read Cursor, Warp, Kiro, Devin, Windsurf or Amp.
 - **Anything else**: in the app, Help > Report a Problem prepares a text without project names or figures, which the person can send to whoever told them about Token Meter.
