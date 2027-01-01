@@ -32,6 +32,7 @@ Les mots vivent dans le catalogue `Localization/Localizable.xcstrings` : la clé
 | Lecture des journaux | Reading logs | Le passage où Token Meter lit les journaux pour remplir sa base | import, indexation, synchronisation / import, indexing, sync |
 | Activité | Activity | La page de la carte de chaleur et des habitudes | Heatmap, Historique / History |
 | Vue d'ensemble | Overview | La page des totaux récents | Accueil, Tableau de bord / Home, Dashboard |
+| Où part l'argent | Where the Money Goes | Sur la Vue d'ensemble, les projets, les modèles et les agents qui ont coûté le plus sur les 30 derniers jours | répartition, classement / breakdown, top |
 | Projets | Projects | La page qui classe les projets par coût | Dossiers / Folders |
 | Modèles | Models | La page qui compare les modèles | IA, Moteurs / Engines |
 | Fournisseur | Provider | L'entreprise qui fait un modèle (Anthropic, OpenAI, Google…) ; les modèles sont regroupés par fournisseur sur la page Modèles | éditeur, marque, famille / vendor, brand, family |

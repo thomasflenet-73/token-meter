@@ -247,6 +247,17 @@ Un jour est une `DayKey` dans le fuseau du Mac. Les snapshots et l'auto-test fix
 - Heures : somme sur la période. Jours de la semaine : moyenne par jour actif. La nuit du passage à l'heure d'hiver, les deux « 2 h » vont dans la barre 2 h.
 - Série en cours : jours d'affilée jusqu'à aujourd'hui, ou jusqu'à hier quand aujourd'hui n'a pas encore de réponse. À égalité, la plus longue série est la plus récente. Les jours après aujourd'hui ne comptent pas.
 
+## La hiérarchie d'une page
+
+- Chaque page ouvre sur **un seul gros chiffre** (`PageHeader`, 44 points) : sa période en petit au-dessus, son détail en gris dessous. Aucun autre chiffre de la page ne s'en approche.
+- Ce chiffre est **le total du dessin d'à côté, sur la même période** : les barres, les carrés ou la liste de la même carte. `PageFigureTests` le vérifie. Un chiffre sans son dessin, ou un dessin sans son total, ne dit pas ce qu'il compte.
+- Les autres chiffres restent visibles, plus petits (`FigureBlock` : `.page`, `.card`, `.mark`). Ranger une page ne veut pas dire la vider : les pages ne sont pas des widgets, elles gardent leurs cartes et leurs informations. Trois maquettes dépouillées ont été refusées le 2027-01-01.
+- Une période s'écrit une fois : au-dessus du chiffre, ou à côté du titre du groupe de cartes (`SectionHeader`), pas sur chaque carte.
+- Dans une liste ou un tableau, le nom, le montant et sa barre se lisent d'abord et se touchent ; tokens, réponses, sessions et dates suivent, en gris.
+- La couleur est pour ce qui compte : barres, carrés, pastilles de modèles et d'agents. Pas d'icône colorée à côté d'un chiffre.
+- Ce que l'app et les widgets dessinent tous les deux (barre de part, légende de la carte, « Un carré par jour ») est dans `SharedMarks.swift`, une seule fois.
+- Barres : sur Projets, la longueur se compare au projet le plus cher ; sur Agents et Modèles, c'est la part du total, écrite à côté.
+
 ## Couleurs, graphique et tableau de Modèles
 
 - Un segment par modèle : jamais de regroupement en « Autres », même au quinzième. La bulle passe sur deux colonnes au-delà de 8 modèles.
