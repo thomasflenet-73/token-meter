@@ -308,7 +308,8 @@ enum Snapshot {
         await settle()
     }
 
-    static let sampleRelease = Release(version: "1.1", date: "2027-01-15", summary: [
+    /// Far above any real number: the self-test needs it newer than the app, whatever version is being made.
+    static let sampleRelease = Release(version: "99.1", date: "2027-01-15", summary: [
         "en": "Token Meter now reads Copilot, and the heatmap opens faster.",
         "fr": "Token Meter lit maintenant Copilot, et la carte de chaleur s’ouvre plus vite.",
     ])

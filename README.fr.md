@@ -29,7 +29,7 @@ La première télécharge l'app. La seconde la met dans le dossier Applications 
 | Agent | Précision | Vérifié |
 | --- | --- | --- |
 | Claude Code | Exact : chaque réponse a ses tokens et sa date | Sur de vrais journaux |
-| Codex | Exact | Pas encore sur de vrais journaux, seulement sur des journaux d'essai, face à un autre outil (ccusage) |
+| Codex | Exact, ou Incomplet quand des sessions n'ont gardé aucun compte de tokens (celles de `codex exec`, par exemple) | Pas encore sur de vrais journaux, seulement sur des journaux d'essai, face à un autre outil (ccusage) |
 
 Elle ne sait pas lire Cursor, Warp, Kiro, Devin, Windsurf ni Amp. Quand l'un d'eux est sur votre Mac, l'app dit pourquoi.
 
@@ -45,7 +45,7 @@ Elle ne sait pas lire Cursor, Warp, Kiro, Devin, Windsurf ni Amp. Quand l'un d'e
 ## Bon à savoir
 
 - Trois widgets se posent sur le bureau : Carte de chaleur, Projets et Jour par jour. Faites Contrôle-clic sur le bureau, choisissez Modifier les widgets, et cherchez Token Meter.
-- Fermer la fenêtre ne quitte pas l'app : elle reste en fond pour tenir les widgets à jour. Commande-Q la quitte.
+- Fermer la fenêtre ne quitte pas l'app : elle reste en fond pour tenir les widgets à jour. Commande-Q la quitte. Après un redémarrage du Mac, rouvrez-la, ou activez Ouvrir Token Meter à la connexion dans Réglages > Général.
 
 ## Mettre à jour
 
@@ -67,7 +67,7 @@ token-meter uninstall
 brew uninstall token-meter
 ```
 
-La première met l'app à la corbeille, et demande avant d'effacer votre historique. Si vous avez utilisé un widget, macOS garde aussi un petit dossier protégé, `org.tokenmeter.app.widget`, dans le dossier `Library/Containers` de votre compte (`Bibliothèque/Containers` dans le Finder). Vous pouvez le jeter depuis le Finder.
+La première met l'app à la corbeille, et demande avant d'effacer votre historique. Si vous avez utilisé un widget, macOS garde aussi un petit dossier protégé. Pour le jeter : dans le Finder, choisissez Aller > Aller au dossier, tapez `~/Library/Containers`, et cherchez `org.tokenmeter.app.widget` (le Finder peut l'afficher sous le nom Token Meter). Il ne gêne pas si vous le laissez.
 
 ## Un problème ?
 

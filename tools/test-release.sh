@@ -130,6 +130,8 @@ public yes "accepts the exact name of the account" "brew install $WORD-73/apps/t
 public no "refuses the forbidden word alone, beside the account's name" "$WORD-73 $WORD"
 public no "refuses a longer name" "$WORD-731"
 public no "refuses the name with something before it" "my-$WORD-73"
+public no "refuses a site of that name" "$WORD-73.fr"
+public yes "accepts the name at the end of a sentence" "The account is $WORD-73."
 public no "refuses the name in capitals" "${(U)WORD}-73"
 public no "refuses the account's anonymous address in a file" "1+$WORD-73@"users.noreply.github.com
 

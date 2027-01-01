@@ -81,7 +81,7 @@ def account_places(data):
     account = release_account()
     if not account:
         return []
-    exact = rb"(?<![A-Za-z0-9._-])" + re.escape(account.encode()) + rb"(?![A-Za-z0-9_-])"
+    exact = rb"(?<![A-Za-z0-9._-])" + re.escape(account.encode()) + rb"(?![A-Za-z0-9_+\xc3-]|\.[A-Za-z0-9])"   # \xc3: an accented letter
     return [m.span() for m in re.finditer(exact, data)]
 
 

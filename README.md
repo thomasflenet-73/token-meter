@@ -29,7 +29,7 @@ The first one downloads the app. The second one puts it in the Applications fold
 | Agent | Precision | Checked |
 | --- | --- | --- |
 | Claude Code | Exact: each response has its tokens and its date | On real logs |
-| Codex | Exact | Not yet on real logs, only on test logs, against another tool (ccusage) |
+| Codex | Exact, or Incomplete when some sessions kept no token counts (those of `codex exec`, for example) | Not yet on real logs, only on test logs, against another tool (ccusage) |
 
 It cannot read Cursor, Warp, Kiro, Devin, Windsurf or Amp. When one of them is on your Mac, the app says why.
 
@@ -45,7 +45,7 @@ It cannot read Cursor, Warp, Kiro, Devin, Windsurf or Amp. When one of them is o
 ## Good to know
 
 - There are three desktop widgets: Heatmap, Projects, and Day by Day. To add one, Control-click the desktop, choose Edit Widgets, and look for Token Meter.
-- Closing the window does not quit the app: it stays in the background to keep the widgets up to date. Command-Q quits it.
+- Closing the window does not quit the app: it stays in the background to keep the widgets up to date. Command-Q quits it. After a restart, open it again, or turn on Open Token Meter at Login in Settings > General.
 
 ## Update
 
@@ -67,7 +67,7 @@ token-meter uninstall
 brew uninstall token-meter
 ```
 
-The first one puts the app in the Trash, and asks before erasing your history. If you used a widget, macOS also keeps a small protected folder, `org.tokenmeter.app.widget`, in the `Library/Containers` folder of your account. You can put it in the Trash from the Finder.
+The first one puts the app in the Trash, and asks before erasing your history. If you used a widget, macOS also keeps a small protected folder. To put it in the Trash: in the Finder, choose Go > Go to Folder, type `~/Library/Containers`, and look for `org.tokenmeter.app.widget` (the Finder may show it as Token Meter). It does no harm if you leave it.
 
 ## A problem?
 
