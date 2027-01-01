@@ -75,6 +75,7 @@ Les mots vivent dans le catalogue `Localization/Localizable.xcstrings` : la clé
 | Importer l'historique de Compteur | Import Compteur History | Ajouter les jours que Compteur avait gardés et que les journaux n'ont plus (seulement si une base de Compteur existe) | migrer, fusionner / migrate, merge |
 | Tout effacer… | Erase All Data… | Effacer la base, ses sauvegardes et les prix corrigés, puis relire les journaux restés sur le Mac. Jamais un journal d'agent | réinitialiser, supprimer / reset, delete all |
 | Copier la commande | Copy Command | Mettre dans le presse-papiers la commande qui installe la nouvelle version, à coller dans Terminal (dans le menu : Copier la commande de mise à jour) | installer, télécharger / install, download |
+| Retirer Token Meter | Remove Token Meter | Mettre l'app à la corbeille et arrêter son ouverture à la connexion, avec `token-meter uninstall` dans Terminal. Les données restent, sauf si la personne répond oui | désinstaller, supprimer / delete |
 | Ignorer cette version | Ignore This Version | Retirer le bandeau jusqu'à la version suivante ; Réglages > Général garde la commande | plus tard, fermer / later, dismiss |
 | Signaler un problème… | Report a Problem… | Montrer puis copier un texte sans nom de projet ni chiffre (menu Aide, ⇧⌘R). Rien n'est envoyé | envoyer un rapport, assistance / send report, support |
 | Quitter Token Meter | Quit Token Meter | Fermer l'app complètement (mot d'Apple) | sortir, arrêter / exit |
