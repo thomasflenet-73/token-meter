@@ -204,6 +204,35 @@ struct DataControlTests {
         engine.stop()
     }
 
+    /// The daily copy can be made again while a restore checks it: the check
+    /// must not call it unusable because its file was replaced meanwhile.
+    @Test func aBackupReplacedWhileItIsCheckedStaysUsable() async throws {
+        let ws = try Workspace()
+        let engine = ws.engine()
+        engine.setClock { december(1) }
+        let log = EventLog(engine.start())
+        #expect(await log.waitForFinished())
+        let day1 = try #require(try await engine.backUpToday())
+        engine.stop()
+        let expected = try #require(Backups.healthyResponses(day1))
+        let replacing = Task.detached {
+            for n in 0..<40 {
+                let next = day1.path + ".next\(n)"
+                try FileManager.default.copyItem(atPath: day1.path, toPath: next)
+                try Backups.moveInPlace(next, day1.path)
+                try await Task.sleep(for: .milliseconds(40))
+            }
+        }
+        var checks = 0, unusable = 0
+        let end = ContinuousClock.now + .seconds(1.5)
+        while ContinuousClock.now < end {
+            checks += 1
+            if Backups.healthyResponses(day1) != expected { unusable += 1 }
+        }
+        try await replacing.value
+        #expect(unusable == 0, "\(unusable) of \(checks)")
+    }
+
     @Test func aDatabaseOfANewerFormatIsNeverSetAsideByARestore() async throws {
         let ws = try Workspace(copyFixtures: false)
         try ws.write("proj/a.jsonl", [answerLine("a1", timestamp: "2026-12-01T09:00:00.000Z")])

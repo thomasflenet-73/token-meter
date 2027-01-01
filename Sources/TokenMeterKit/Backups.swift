@@ -158,7 +158,21 @@ struct Backups: Sendable {
 
     /// A copy SQLite finds whole, of a format this Token Meter can open, with its tables:
     /// the number of responses it holds, nil when it cannot be used.
+    ///
+    /// Today's copy may be made again meanwhile and take this one's place: macOS
+    /// then fails the reading of the old file (`SQLITE_IOERR_VNODE`), which says
+    /// nothing about the new one. That one is read instead.
     static func healthyResponses(_ url: URL) -> Int64? {
+        func file() -> Int? { (try? FileManager.default.attributesOfItem(atPath: url.path)[.systemFileNumber] as? Int) ?? nil }
+        for _ in 0..<5 {
+            let before = file()
+            if let count = responsesOfHealthyFile(url) { return count }
+            if file() == before { return nil }
+        }
+        return nil
+    }
+
+    private static func responsesOfHealthyFile(_ url: URL) -> Int64? {
         guard let file = try? SQLiteFile(path: url.path, readOnly: true) else { return nil }
         defer { file.close() }
         guard let check = try? file.rows("PRAGMA quick_check"), check.count == 1, check.first?.first == "ok",

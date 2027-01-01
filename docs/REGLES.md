@@ -127,6 +127,27 @@ En dollars par million de tokens. Claude : https://platform.claude.com/docs/en/a
 - Les dossiers de `CLAUDE_CONFIG_DIR` (séparés par des virgules) quand elle est réglée, puis toujours `~/.config/claude` et `~/.claude`. ccusage oublie ces deux-là quand la variable est réglée ; Token Meter les garde, pour les sessions écrites avant ou par un autre profil. Une réponse présente dans deux dossiers ne compte qu'une fois. Dans chaque dossier, les journaux sont sous `projects/`. Un dossier absent est surveillé quand même : s'il apparaît pendant que l'app tourne, il est lu aussitôt, pourvu qu'un autre dossier de l'agent ait déjà des journaux. Quand aucun journal n'existe à l'ouverture, l'app le dit et attend « Réessayer » ou la prochaine ouverture. Un dossier qui apparaît sous forme de lien symbolique n'est vu qu'à la prochaine ouverture. Deux chemins qui mènent au même dossier ne sont lus qu'une fois.
 - Une app ouverte depuis le Finder ne reçoit pas les variables du terminal. Si `CLAUDE_CONFIG_DIR` manque, Token Meter la demande au shell de connexion une fois au démarrage, avec 3 secondes au plus pour répondre ; sans réponse, il garde les dossiers habituels et arrête ce shell. Un programme que le shell laisse tourner en fond ne fait pas perdre la réponse.
 
+## Le premier lancement (P-020)
+
+Avant toute lecture, Token Meter compte les fichiers de journaux de chaque agent, sans les ouvrir (`LogEngine.survey`). S'il trouve une session, la feuille « Bienvenue dans Token Meter » s'ouvre une fois sur la fenêtre, pendant que les chiffres se remplissent derrière. La fermer, de n'importe quelle façon, la marque comme lue (préférence `welcome.seen`). Démarré à la connexion, sans fenêtre, Token Meter attend la première fenêtre ouverte pour la montrer.
+
+Sans aucun journal, l'écran « Aucun agent trouvé sur ce Mac » remplace chaque page : il donne les dossiers regardés, de quoi en choisir un et de quoi réessayer. Les dossiers restent surveillés, même ceux qui n'existent pas encore : le premier journal fait apparaître les chiffres sans relancer l'app. Aucune sauvegarde du jour ne se fait avant ce premier journal, elle serait vide.
+
+## Les agents que Token Meter ne lit pas (P-020)
+
+L'accueil, l'écran sans agent et Réglages > Agents nomment ceux qui sont installés, avec la raison, pour que personne ne prenne leur absence pour un zéro. La raison change d'un agent à l'autre, et vient de la lecture, le 2027-01-01, d'outils libres qui lisent ces agents (CodeBurn, tokscale) et des pages des éditeurs :
+
+| Agent | Raison affichée | Ce qu'on sait |
+| --- | --- | --- |
+| Cursor | Ses nombres de tokens restent sur les serveurs de Cursor | Les compteurs écrits sur le Mac sont absents ou à zéro |
+| Warp | Il écrit un total par conversation, pas les tokens de chaque réponse | Impossible de dater ces tokens, ni de leur donner un prix juste |
+| Kiro | Il compte des crédits, pas des tokens | |
+| Devin | Token Meter ne sait pas encore le lire | Sa base locale a des chiffres : un lecteur est possible |
+| Windsurf | Token Meter ne sait pas encore le lire | Rien de précis trouvé |
+| Amp | Ses versions récentes gardent leurs conversations en ligne | Déduit : d'anciennes conversations restent sur le Mac |
+
+Un agent est « installé » quand son app est dans un dossier Applications ou que sa commande est à sa place habituelle (`UnreadableAgent.places`), jamais d'après son dossier de réglages : d'autres outils écrivent dans `~/.cursor`, et ce dossier survit à l'agent.
+
 ## Codex (P-012)
 
 - Dossiers : ceux de `CODEX_HOME` (séparés par des virgules) quand la variable est réglée, sinon `~/.codex`. Dans chacun, `sessions/AAAA/MM/JJ/` et `archived_sessions/`. Comme pour `CLAUDE_CONFIG_DIR`, une app ouverte depuis le Finder demande `CODEX_HOME` au shell de connexion. Les fichiers sont ouverts en lecture seule.

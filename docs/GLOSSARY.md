@@ -51,6 +51,11 @@ Les mots vivent dans le catalogue `Localization/Localizable.xcstrings` : la clé
 | Coût annoncé | Announced cost | Le coût qu'un agent écrit lui-même dans ses journaux, montré à côté du nôtre | coût réel, vrai coût / actual cost |
 | Prix appliqué | Price applied | Le prix d'un million de tokens qui a servi pour une réponse, celui de son jour | tarif / rate |
 | Nouvelle version | New version | Une version de Token Meter plus récente que celle qui tourne ; un bandeau l'annonce | mise à niveau, release / upgrade, release |
+| Bienvenue dans Token Meter | Welcome to Token Meter | La feuille du premier lancement : les sessions trouvées, ce qui est gardé, les agents illisibles. Aide > Bienvenue dans Token Meter la rouvre | visite, assistant, démarrage / tour, onboarding, setup |
+| Sessions trouvées sur ce Mac | Sessions Found on This Mac | Les sessions dont un journal est sur le Mac, comptées avant toute lecture | conversations, fichiers / files |
+| Installés, mais pas lisibles | Installed, but Not Readable | Les agents installés dont Token Meter ne peut pas montrer les tokens, chacun avec sa raison | non pris en charge, incompatibles / unsupported |
+| Aucun agent trouvé sur ce Mac | No Agent Found on This Mac | L'écran d'un Mac sans aucun journal, à la place de chaque page | vide, rien à afficher / empty, no data |
+| À propos de Token Meter | About Token Meter | La fenêtre de la version, de la licence et des crédits (mot d'Apple) | infos, version / info |
 | Dernières erreurs | Last errors | Ce qui a échoué dans Token Meter, gardé pour le texte de « Signaler un problème » | journal, incidents / log, incidents |
 
 ## Actions
@@ -59,7 +64,9 @@ Les mots vivent dans le catalogue `Localization/Localizable.xcstrings` : la clé
 | --- | --- | --- | --- |
 | Couper un agent | Turn Off an agent | Ne plus lire un agent et le retirer des totaux, sans effacer son historique | désactiver, supprimer / disable, remove |
 | Remettre un agent | Turn Back On an agent | Faire revenir un agent coupé dans la lecture et les totaux | réactiver, restaurer / enable, restore |
-| Réessayer | Try Again | Relancer la lecture des journaux après un échec ou un dossier vide (mot d'Apple) | recharger, actualiser / reload, refresh |
+| Commencer | Get Started | Fermer l'accueil et montrer les chiffres | continuer, OK, suivant / continue, next |
+| Afficher les licences | Show Licenses | Montrer le texte des licences dans À propos ; « Afficher les crédits » y revient | voir, mentions légales / view, legal |
+| Réessayer | Try Again | Relancer la lecture des journaux après un échec, un dossier vide ou sur un Mac sans agent (mot d'Apple) | recharger, actualiser / reload, refresh |
 | Ouvrir Token Meter à la connexion | Open Token Meter at Login | Démarrer Token Meter en fond à l'ouverture de la session (Réglages > Général) | lancer au démarrage / launch at startup |
 | Afficher dans le Finder | Show in Finder | Montrer le dossier d'un projet dans le Finder (mot d'Apple) | ouvrir le dossier / reveal |
 | Afficher le détail | Show Details | Ouvrir la page Agents sur l'agent dont parle le bandeau de forme des journaux | voir plus, en savoir plus / more, learn more |
