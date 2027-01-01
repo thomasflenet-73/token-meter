@@ -89,7 +89,6 @@ run() {
   return 1
 }
 run "no personal trace in the files or the history" python3 tools/traces.py --repo-only || exit 1
-run "every text is in both languages" python3 tools/strings.py check || exit 1
 run "the grid" tools/grid-lint.sh || exit 1
 
 # 3. The build and the tests. What does not depend on the rest runs at the same time.
@@ -98,6 +97,7 @@ run "the unit tests" tools/test.sh & unit=$!
 run "the build" ./build.sh; built=$?
 wait $unit || exit 1
 (( built == 0 )) || exit 1
+# The self-test starts with tools/strings.py check: every text in both languages.
 run "the self-test of the app" tools/selftest.sh || exit 1
 run "the start at login" tools/selftest-login.sh || exit 1
 
@@ -108,9 +108,9 @@ staging=$logs/app
 run "the app to share, with its widget" env PACKAGE=$staging ./build.sh || exit 1
 app="$staging/Token Meter.app"
 [[ "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" == "$version" ]] || refuse "the app does not say version $version"
-options=(--app "$app" --account "${account:-example}" --out "$out")
-(( rehearsal )) && options+=(--base-url "file://$out")
-run "the package" python3 tools/package.py $options || exit 1
+packing=(--app "$app" --account "${account:-example}" --out "$out")
+(( rehearsal )) && packing+=(--base-url "file://$out")
+run "the package" python3 tools/package.py $packing || exit 1
 mv "$out/token-meter.rb" "$out/homebrew-apps/Formula/"
 python3 - "$version" "$english" "$french" > "$out/homebrew-apps/version.json" <<'PY'
 import datetime, json, sys

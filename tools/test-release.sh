@@ -1,0 +1,91 @@
+#!/bin/zsh
+# Checks that tools/release.sh refuses what it must (P-032), and stops before publishing.
+# Works in a small copy of this repository under /tmp, where the slow scripts (build, tests)
+# are replaced by stand-ins that pass or fail at will: the gates are real, not what is behind.
+# About a minute. Opens nothing, sends nothing.
+set -u
+here=${0:A:h:h}
+work=$(mktemp -d /tmp/TokenMeter-release-test.XXXXXX)
+work=${work:A}
+trap 'rm -rf $work' EXIT
+export LOT=release-test RELEASES=$work/releases TRACES_FILE=$work/list.txt
+# A made-up forbidden word. Cut in two everywhere here: this file is searched too.
+export WORD="zorg""lub"
+echo $WORD > $TRACES_FILE
+git clone -q --depth 1 "file://$here" $work/start || exit 1
+# What is not committed yet is checked too.
+cp "$here"/tools/{release.sh,package.py,traces.py} $work/start/tools/
+cp "$here/Bundle/token-meter" $work/start/Bundle/
+cd $work/start
+for script in test selftest selftest-login; do
+  print -r -- $'#!/bin/zsh\n[[ "${FAILS:-}" != '$script' ]]' > tools/$script.sh
+done
+cat > build.sh <<'STUB'
+#!/bin/zsh
+[[ "${FAILS:-}" == build ]] && exit 1
+[[ -n "${PACKAGE:-}" ]] || exit 0
+app="$PACKAGE/Token Meter.app/Contents"
+mkdir -p "$app/MacOS"
+cp /usr/bin/true "$app/MacOS/TokenMeter"
+[[ "${FAILS:-}" == package ]] && { mkdir -p "$app/Resources"; echo $WORD > "$app/Resources/note.txt" }
+sed -e 's/__BUILD__/1/' Info.plist.in > "$app/Info.plist"
+plutil -replace CFBundleShortVersionString -string "$APP_VERSION" "$app/Info.plist"
+codesign --force --sign - "$PACKAGE/Token Meter.app" 2>/dev/null
+STUB
+other="someone@"token-meter.invalid   # cut in two, for the same reason
+me() { git -c user.name=Test -c user.email="noreply@"token-meter.invalid "$@" }
+me commit -qam "stand-ins"
+me tag v0.8
+
+code=0
+# refuses <what> <words expected> <setup> <arguments of release.sh…>: in a fresh copy.
+refuses() {
+  local what=$1 words=$2 setup=$3 text result; shift 3
+  rm -rf $work/repo $RELEASES && cp -R $work/start $work/repo && cd $work/repo
+  eval "$setup"
+  text=$(tools/release.sh "$@" 2>&1); result=$?
+  if (( result != 0 )) && [[ "$text" == *REFUSED*"$words"* && "$text" != *"STOPPED before"* && ! -e $RELEASES/$version/TO-PUBLISH.txt ]]; then
+    echo "PASS refuses $what"
+  else
+    echo "FAIL refuses $what (exit $result): ${text[-400,-1]}"; code=1
+  fi
+}
+version=0.9
+go=(--rehearsal 0.9 "A sentence." "Une phrase.")
+refuses "a number that is not a version" "not a version" "" --rehearsal 1.x "A." "B."
+refuses "a version that exists" "already exists" "" --rehearsal 0.8 "A." "B."
+refuses "a version that exists, written another way" "already exists" "" --rehearsal 0.8.0 "A." "B."
+refuses "a version older than the last one" "older than 0.8" "" --rehearsal 0.7.9 "A." "B."
+refuses "a sentence too long" "240" "" --rehearsal 0.9 "${(l:241::a:):-}" "B."
+refuses "a missing French sentence" "French sentence is empty" "" --rehearsal 0.9 "A." " "
+refuses "work that is not committed" "not committed" "echo x > new.txt" $go
+refuses "a unit test that fails" "unit tests" "export FAILS=test" $go
+refuses "a build that fails" "the build" "export FAILS=build" $go
+refuses "a self-test that fails" "self-test" "export FAILS=selftest" $go
+refuses "a start at login that fails" "start at login" "export FAILS=selftest-login" $go
+refuses "a personal trace in the app" "in the app" "export FAILS=package" $go
+unset FAILS
+refuses "a personal trace in a file" "files or the history" "echo $WORD > a.txt; git add a.txt; me commit -qm a" $go
+refuses "a personal trace removed since, still in the history" "files or the history" \
+  "echo $WORD > a.txt; git add a.txt; me commit -qm a; git rm -q a.txt; me commit -qm b" $go
+# For real, not a rehearsal.
+refuses "to share without the GitHub account" "account is empty" \
+  "sed -i '' -E 's/(account: String\\? = ).*/\\1nil/' Sources/TokenMeterKit/ReleaseChecker.swift; me commit -qam a --allow-empty" $go[2,-1]
+account="sed -i '' -E 's/(account: String\\? = ).*/\\1\"example\"/' Sources/TokenMeterKit/ReleaseChecker.swift; git checkout -q -B main"
+refuses "to share under another version than the app's" "Info.plist.in says" "$account; me commit -qam a" $go[2,-1]
+plist="sed -i '' -E 's#(ShortVersionString</key><string>)[^<]*#\\10.9#' Info.plist.in"
+refuses "to share commits with another address" "anonymous address" \
+  "$account; $plist; me commit -qam a; git config user.email $other" $go[2,-1]
+
+# When all is well: everything is ready, and nothing leaves.
+rm -rf $work/repo $RELEASES && cp -R $work/start $work/repo && cd $work/repo
+text=$(tools/release.sh $go 2>&1); result=$?
+made=$(cd $RELEASES/0.9 2>/dev/null && print -l **/*(.N) | sort | tr '\n' ' ')
+wanted="TO-PUBLISH.txt homebrew-apps/Formula/token-meter.rb homebrew-apps/version.json token-meter-0.9.all.bottle.tar.gz token-meter-0.9.tar.gz "
+if (( result == 0 )) && [[ "$text" == *"STOPPED before publishing"* && "$made" == "$wanted" && "$(git tag)" == v0.8 ]]; then
+  echo "PASS prepares everything, tags nothing, and stops"
+else
+  echo "FAIL prepares everything and stops (exit $result; made: $made): ${text[-600,-1]}"; code=1
+fi
+(( code == 0 )) && echo "RELEASE PASS" || echo "RELEASE FAIL"
+exit $code
